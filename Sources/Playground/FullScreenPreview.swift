@@ -40,6 +40,9 @@ final class FullScreenPreview {
     /// After the view has moved either way — for the host to redraw a paused
     /// frame into a drawable that has just changed size.
     var onChange: (() -> Void)?
+    /// ← / → while full screen: step to the previous / next shader, the way
+    /// the toolbar arrows do. The host owns what "next" means.
+    var onStep: ((Int) -> Void)?
 
     init(view: NSView) {
         self.view = view
@@ -107,6 +110,10 @@ final class FullScreenPreview {
         keyMonitor = NSEvent.addLocalMonitorForEvents(matching: .keyDown) { [weak self] event in
             guard let self, isShown else { return event }
             if event.keyCode == 53 { hide(); return nil }
+            if event.keyCode == 123 || event.keyCode == 124 {
+                onStep?(event.keyCode == 123 ? -1 : 1)
+                return nil
+            }
             return event.modifierFlags.contains(.command) ? event : nil
         }
         // Moving the mouse brings the title back, the way it brings back the
@@ -231,7 +238,7 @@ private final class PreviewHUD: NSView {
 
     func show(name: String, preset: String?, still: NSImage?) {
         self.name.stringValue = name
-        detail.stringValue = (preset.map { "\($0)  ·  " } ?? "") + "Esc to return"
+        detail.stringValue = (preset.map { "\($0)  ·  " } ?? "") + "← → switch  ·  Esc to return"
         image.image = still
         image.isHidden = still == nil
     }
