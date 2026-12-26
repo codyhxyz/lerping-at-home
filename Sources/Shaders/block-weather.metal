@@ -2,7 +2,7 @@
 // Original work for Lerping@Home, drawn with Minecraft's own textures
 // (Mojang's, bound at run time; see the "Minecraft looks" section of PORTING.md).
 //
-// lerp-category: Atmosphere
+// lerp-category: Scenes
 // lerp-requires: minecraft
 // lerp-data: clock
 //

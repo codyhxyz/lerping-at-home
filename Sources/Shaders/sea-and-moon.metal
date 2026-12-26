@@ -25,7 +25,7 @@
 //   provider; `clock` pins the hour on an equinox day. Stills are midnight.
 // - GPU cost: 8 analytic waves per pixel, about the cheapest shader here.
 //
-// lerp-category: Atmosphere
+// lerp-category: Scenes
 // lerp-data: clock
 // lerp-param: gravity      float 0.2 4  = 1.0  "Gravity"
 // lerp-param: waterTension float 0 0.1  = 0.01 "Water tension"

@@ -1,5 +1,5 @@
 // Skyrim-inspired Loading Screen of Your Life: ordinary relics in a museum-lit smoky void.
-// lerp-category: Artifacts
+// lerp-category: Scenes
 // lerp-data: artifacts
 // lerp-param: relic int 0 7 = 0 "Relic (0 = auto)"
 // lerp-param: fog float 0 1 = 0.65 "Void mist"

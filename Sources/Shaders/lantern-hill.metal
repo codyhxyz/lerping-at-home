@@ -3,7 +3,7 @@
 // the game's own mobs on their own models (lerp-requires: minecraft mobs; see
 // PORTING.md).
 //
-// lerp-category: Living Worlds
+// lerp-category: Scenes
 // lerp-requires: minecraft mobs
 //
 // Villagers step one by one out of a nether portal at the foot of a terraced

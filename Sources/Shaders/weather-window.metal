@@ -1,6 +1,6 @@
 // Weather Window — an out-of-focus valley through a pane in sharp focus.
 // Analytic water lenses, two projected cloud decks, and no textures or raymarch.
-// lerp-category: Atmosphere
+// lerp-category: Scenes
 // lerp-param: hour      float 0 24 = 17.5 "Local hour"
 // lerp-param: rain      float 0 1  = 0.52 "Rain on glass"
 // lerp-param: snow      float 0 1  = 0    "Snowfall"

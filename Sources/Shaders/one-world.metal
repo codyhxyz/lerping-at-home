@@ -2,7 +2,7 @@
 // Original work for Lerping@Home, on the game's own world generator, blocks,
 // light, sky and mobs (PORTING.md "Minecraft looks", "Worlds").
 //
-// lerp-category: Living Worlds
+// lerp-category: Minecraft
 // lerp-requires: minecraft mobs world:shared
 // lerp-plan: 176
 //
