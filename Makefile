@@ -280,7 +280,7 @@ playground: install-playground
 playground-build: $(PLAYGROUND_BIN) images
 
 $(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/Playground/Info.plist LICENSE NOTICE.txt \
-                   $(HANDS_SRC) $(MEDIAPIPE_STAMP)
+                   $(HANDS_SRC) $(MEDIAPIPE_STAMP) $(BUILD)/LerpPreview $(BUNDLED_SHADERS)
 	@$(LSREGISTER) -u $(LEGACY_PLAYGROUND_APP) 2>/dev/null || true
 	rm -rf $(LEGACY_PLAYGROUND_APP)
 	@mkdir -p $(PLAYGROUND_APP)/Contents/MacOS $(PLAYGROUND_APP)/Contents/Resources $(INTENTS_DIR)
@@ -304,6 +304,12 @@ $(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/
 	rm -rf $(PLAYGROUND_APP)/Contents/Resources/Hands
 	cp -R Sources/Playground/Hands $(PLAYGROUND_APP)/Contents/Resources/Hands
 	cp -R $(MEDIAPIPE)/vendor $(MEDIAPIPE)/models $(PLAYGROUND_APP)/Contents/Resources/Hands/
+	# Bake the gallery stills in, like the saver: without them the playground
+	# re-rendered all ~125 tiles on a cold cache ("Rendering x of y…").
+	mkdir -p $(PLAYGROUND_APP)/Contents/Resources/Shaders
+	rm -f $(PLAYGROUND_APP)/Contents/Resources/Shaders/*.metal
+	cp $(BUNDLED_SHADERS) $(PLAYGROUND_APP)/Contents/Resources/Shaders/
+	$(BUILD)/LerpPreview --thumbnails $(PLAYGROUND_APP)
 	codesign --force -s - $(PLAYGROUND_APP)
 
 # Rebuilt when the pins change, which is the only time the bytes can.
