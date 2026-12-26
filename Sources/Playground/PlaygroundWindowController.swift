@@ -2304,6 +2304,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         } else if metalView.viewer != nil {
             let why = cameraUnavailable ?? "Waiting for the camera"
             live[.head] = ("Pointer", "\(why); the pointer steers the view — click to stop")
+        } else {
+            // Always present: a chip that vanishes on looks without parallax
+            // (or after one click stops it) leaves no way back except a menu.
+            live[.head] = tracksHead
+                ? ("Head", "Head tracking on — this look has no parallax; click to stop")
+                : ("Head off", "Head tracking off — click to turn on")
         }
         if workspace == .studio, hands != nil {
             live[.hands] = ("Hands", "Hand control — click to stop")
@@ -2319,7 +2325,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private func inputChipClicked(_ input: InputChips.Input, _ chip: NSView) {
         switch input {
         case .audio: stopSystemAudio(nil)
-        case .head: stopHeadTracking(nil)
+        case .head: tracksHead ? stopHeadTracking(nil) : toggleHeadTracking(nil)
         case .hands: stopHandControl(nil)
         case .midi:
             // The same menu as Shader › MIDI, so banks are chosen in one place.
