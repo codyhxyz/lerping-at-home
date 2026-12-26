@@ -7,7 +7,10 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
 
     private let scroll = NSScrollView()
     private let shelves = NSStackView()
-    private let thumbnails = RotationThumbnails(searchURLs: RepoLocation.searchURLs)
+    private let thumbnails = RotationThumbnails(
+        searchURLs: RepoLocation.searchURLs,
+        readOnlyDirectories: RotationThumbnails.bundledDirectories()
+            + RotationThumbnails.installedSaverDirectories())
     private lazy var preview = RotationPreviewPlayer(recipe: thumbnails.recipe)
     private let mood = NSSegmentedControl(labels: ["Any mood"] + EditorialCatalog.Mood.allCases.map(\.rawValue),
                                            trackingMode: .selectOne, target: nil, action: nil)
