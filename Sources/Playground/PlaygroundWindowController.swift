@@ -217,7 +217,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private static let windowAutosave = "LerpPlaygroundWindow"
     /// Bumped when the inspector added a third pane: an autosaved two-subview
     /// layout cannot describe the new one.
-    private static let splitAutosave = "LerpPlaygroundSplit3"
+    private static let splitAutosave = "LerpPlaygroundSplit4"
 
     // MARK: - Init
 
@@ -297,6 +297,11 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         inspectorItem.maximumThickness = 460
         inspectorItem.holdingPriority = .init(260)
         editorItem.canCollapse = true
+        // The render absorbs window resizes; editor and inspector keep theirs.
+        // Without this the render could be left a thin strip beside a collapsed
+        // editor pane that kept its autosaved width.
+        split.splitViewItems[1].holdingPriority = .init(1)
+        editorItem.holdingPriority = .init(270)
         let root = NSViewController()
         root.addChild(split)
         split.view.setContentHuggingPriority(.init(1), for: .vertical)
@@ -429,6 +434,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             FileHandle.standardError.write(Data("compile error in \(name):\n\(message)\n".utf8))
         }
         preview = FullScreenPreview(view: metalView)
+        preview.onStep = { [weak self] offset in self?.step(offset) }
         if !hidden { preview.stage.onPhoto = { [weak self] in self?.importPhoto($0) } }
         photoStatus.lineBreakMode = .byTruncatingTail
         gestures = RenderGestures(view: metalView)
@@ -1287,7 +1293,10 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// should never pay for them.
     private(set) var picker: ShaderPicker?
 
-    private lazy var thumbnails = RotationThumbnails(searchURLs: RepoLocation.searchURLs)
+    private lazy var thumbnails = RotationThumbnails(
+        searchURLs: RepoLocation.searchURLs,
+        readOnlyDirectories: RotationThumbnails.bundledDirectories()
+            + RotationThumbnails.installedSaverDirectories())
 
     /// The selector, built on first use.
     @discardableResult
@@ -2512,6 +2521,13 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
         metalView.start()
         if workspace == .studio { window?.makeFirstResponder(editor.textView) }
+        // Autosaved frames can restore a collapsed editor at full width,
+        // leaving the render a thin strip beside empty space. Re-assert the
+        // workspace after the restore, whatever the saved frames say.
+        DispatchQueue.main.async { [weak self] in
+            guard let self else { return }
+            editorItem.isCollapsed = workspace != .studio
+        }
         // Editor / render / inspector, but never fight a divider the user has
         // already dragged (NSSplitView autosaves that).
         guard UserDefaults.standard
