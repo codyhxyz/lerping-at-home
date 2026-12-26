@@ -160,6 +160,18 @@ public final class RotationThumbnails {
         LerpBundleResources.directories(named: bundledFolder)
     }
 
+    /// The installed screensaver's baked stills, for hosts that are not the
+    /// saver (the playground): same content-addressed filenames, so a hit is
+    /// exactly the still this host would have rendered. Without this tier the
+    /// playground re-rendered the whole gallery on a cold cache even though
+    /// `make saver` had already baked every still.
+    public static func installedSaverDirectories() -> [URL] {
+        let saver = FileManager.default.homeDirectoryForCurrentUser
+            .appendingPathComponent("Library/Screen Savers/Lerping@Home.saver/Contents/Resources")
+            .appendingPathComponent(bundledFolder, isDirectory: true)
+        return FileManager.default.fileExists(atPath: saver.path) ? [saver] : []
+    }
+
     /// The folder name `make saver` renders into and `bundledDirectories()`
     /// looks for. One constant, so the Makefile and the lookup cannot drift.
     public static let bundledFolder = "Thumbnails"
