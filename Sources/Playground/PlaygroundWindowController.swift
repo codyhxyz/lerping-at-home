@@ -184,7 +184,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
 
     /// The view owns the play/pause state; keeping a copy here is how the two
     /// drift apart.
-    private var isPaused: Bool { !metalView.isRunning }
+    var isPaused: Bool { !metalView.isRunning }
     private var lastCompiledSource: String?
     private var firstErrorLine: Int?
     private var compileWork: DispatchWorkItem?
@@ -697,17 +697,21 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private func showCurrentEverywhere() {
         picker?.gallery.showCurrent(currentEntry)
         inspector.showPreset(currentPreset)
+        if isPaused { desktopMode?.refresh() }
     }
 
-    /// Opens a (shader, preset) pair: a card in the selector, an arrow, or the
-    /// launch path's choice. The same `open` the launch path takes, plus the
-    /// unsaved-changes prompt and bringing the editor back to the front.
-    func openEntry(_ entry: LerpRotationEntry) {
-        guard entry != currentEntry else { return raise() }
-        guard confirmDiscardIfDirty(),
+    /// The remote can change a look while the editor is hidden. Don't raise it
+    /// for clean switches, but protect slider edits as well as source text.
+    func openEntry(_ entry: LerpRotationEntry, fromRemote: Bool = false) {
+        guard entry != currentEntry else {
+            if !fromRemote { raise() }
+            return
+        }
+        if fromRemote && hasUnsavedChanges { showPlayground(nil) }
+        guard confirmDiscardIfDirty(includingLook: fromRemote),
               let shader = metalView.shaderLibrary.shader(named: entry.shader) else { return }
         open(shader, preset: entry.preset)
-        raise()
+        if !fromRemote { raise() }
     }
 
     /// Records the look on screen as where to come back to. The playground's own
@@ -1962,14 +1966,35 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         captionReveal.pinned.toggle()
     }
 
-    var isAmbientFrameOn: Bool { preview?.isShown == true }
+    var playableLooks: [LerpRotationEntry] { storedSelection().playable }
 
-    @objc func toggleAmbientFrame(_ sender: Any?) {
-        if !isAmbientFrameOn {
+    @objc func openRemoteLook(_ sender: NSMenuItem) {
+        guard let entry = sender.representedObject as? LerpRotationEntry,
+              playableLooks.contains(entry) else { return }
+        openEntry(entry, fromRemote: true)
+    }
+
+    @objc func toggleRemotePreview(_ sender: Any?) {
+        if !preview.isShown {
             NSApp.activate(ignoringOtherApps: true)
             if isPaused { togglePlayPause(nil) }
         }
         togglePreview(sender)
+    }
+
+    @objc func showPlayground(_ sender: Any?) {
+        preview.hide()
+        NSApp.activate(ignoringOtherApps: true)
+        raise()
+    }
+
+    @objc func quitFromRemote(_ sender: Any?) {
+        if hasUnsavedChanges {
+            showPlayground(nil)
+            guard confirmDiscardIfDirty(includingLook: true) else { return }
+            terminationApproved = true
+        }
+        NSApp.terminate(sender)
     }
 
     @objc func togglePreview(_ sender: Any?) {
@@ -1990,6 +2015,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         } else {
             metalView.start()
         }
+        desktopMode?.refresh()
         refreshReadout()
     }
 
@@ -2390,7 +2416,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // something is animating; the drift is slow, so 20 Hz is smooth.
         timers.append(.scheduledTimer(withTimeInterval: 0.05, repeats: true) { [weak self] _ in
             guard let self else { return }
-            if !isPaused || isDesktopModeOn { updateLiveReactions() }
+            if !isPaused { updateLiveReactions() }
             if inspector.window?.isVisible == true { inspector.showLive(values: metalView.liveParameterValues) }
         })
 
@@ -2592,7 +2618,10 @@ extension PlaygroundWindowController: NSMenuItemValidation {
         case #selector(toggleCaptions(_:)):
             item.state = captionReveal.pinned ? .on : .off
             return true
-        case #selector(togglePreview(_:)):
+        case #selector(openRemoteLook(_:)):
+            guard let entry = item.representedObject as? LerpRotationEntry else { return false }
+            return entry != currentEntry && window?.attachedSheet == nil && !loopExporter.isPresenting
+        case #selector(togglePreview(_:)), #selector(toggleRemotePreview(_:)):
             item.title = preview.isShown ? "Exit Full Screen Preview" : "Preview Full Screen"
             return true
         default: return true

@@ -50,10 +50,21 @@ in one, and runs `make saver` — then the playground and the auto-updater when 
 say yes. Every choice has a flag (`--with-playground`, `--without-auto-update`,
 `--repo-dir DIR`), so it also runs non-interactively.
 
+### Menu bar remote
+
+Open the Lerping@Home menu bar icon to see the current look and pause or resume playback.
+**Next Look** steps through the active rotation. **Shuffle** picks a different enabled look once.
+Neither command changes your rotation. The menu also controls full-screen preview, Frame Mode, and Desktop Mode.
+
 ### Automatic updates
 
-The playground checks for updates itself — the Sparkle shape, no background
-daemon. On launch and every four hours while it runs, it asks the GitHub
+In a checkout build, open **LerpPlayground › Screen Saver Updates** to check for updates,
+toggle automatic checks, or open `~/Library/Logs/LerpingAutoUpdate.log`.
+The playground skips release checks for a local `make saver` installation.
+To update that installation, run `make saver` again.
+
+For a signed screen saver release, the playground checks for updates without a background daemon.
+On launch and every four hours while it runs, it asks the GitHub
 Releases API for the latest release; when the release tag is newer than the
 installed saver's `LerpBuild` stamp it downloads the prebuilt saver zip,
 verifies the Apple-anchored Developer ID Team ID and signer CN against the
@@ -63,11 +74,7 @@ update, no compiler on the receiving end. Anything that fails verification, or
 finds missing, duplicate, or non-writable system installs, fails closed and is
 logged.
 
-The menu-bar item (the circular-arrows icon) is the manual side: **Check for
-Updates** runs the same script on demand and reports the result, **Automatic
-Updates** toggles the background checks, and **Show Update Log** opens the log
-at `~/Library/Logs/LerpingAutoUpdate.log`. The toggle is on by default. The
-standalone release app has no menu-bar item; its updates come from the DMG. The
+The standalone release app has the remote but gets updates from the DMG. The
 installer asks about automatic checks too (`--with-auto-update` /
 `--without-auto-update`), defaulting to on.
 

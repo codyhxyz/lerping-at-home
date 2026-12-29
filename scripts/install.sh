@@ -74,7 +74,7 @@ if [ "$AUTOUPDATE" != "yes" ]; then
     # The playground checks for updates itself and the toggle defaults to on;
     # this records the opt-out before the first launch.
     defaults write com.hergenroeder.lerping.playground.installed LerpAutoUpdateEnabled -bool false
-    echo "Automatic update checks disabled (toggle them back on from the playground's menu-bar item)."
+    echo "Automatic update checks disabled (enable them under LerpPlayground > Screen Saver Updates)."
 fi
 
 # Retire the LaunchAgent from the brief 2026-09-16 daemon experiment: updates

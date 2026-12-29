@@ -183,7 +183,7 @@ enum PlaygroundMain {
 final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
     private var controller: PlaygroundWindowController?
     private var pendingImports: [URL] = []
-    private var updateStatusItem: UpdateStatusItem?
+    private var menus: PlaygroundMenus?
 
     func application(_ application: NSApplication, open urls: [URL]) {
         if let controller { controller.queueImports(urls) }
@@ -208,7 +208,7 @@ final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
         controller.showAndStart()
         controller.queueImports(pendingImports)
         pendingImports.removeAll()
-        updateStatusItem = UpdateStatusItem.make(for: controller)
+        menus = PlaygroundMenus.make(for: controller)
         NSApp.activate(ignoringOtherApps: true)
     }
 
@@ -413,7 +413,7 @@ enum MainMenu {
             // screen, in windows that leave with the app; never the
             // desktop picture. See DesktopMode.
             item("Desktop Mode", #selector(PlaygroundWindowController.toggleDesktopMode(_:)), ""),
-            dynamicMenu("Frame Mode", id: frameMenuID),
+            frameMenu(),
             // Off at launch: a look's caption shows for its first seconds and
             // when the pointer moves over the picture; this keeps it up.
             item("Show Captions", #selector(PlaygroundWindowController.toggleCaptions(_:)), ""),
@@ -470,6 +470,10 @@ enum MainMenu {
     static let midiMenuID = NSUserInterfaceItemIdentifier("midi-menu")
     static let frameMenuID = NSUserInterfaceItemIdentifier("frame-menu")
     static let rotationMenuID = NSUserInterfaceItemIdentifier("rotation-menu")
+
+    static func frameMenu() -> NSMenuItem {
+        dynamicMenu("Frame Mode", id: frameMenuID)
+    }
 
     private static func dynamicMenu(_ title: String, id: NSUserInterfaceItemIdentifier) -> NSMenuItem {
         let holder = submenu(title, [NSMenuItem(title: title, action: nil, keyEquivalent: "")])

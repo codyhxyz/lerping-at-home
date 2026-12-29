@@ -324,7 +324,7 @@ class DesktopMode {
         policy.decision(display: display, visible: window.occlusionState.contains(.visible))
     }
 
-    private func refresh() {
+    func refresh() {
         guard isOn else { return }
         let reason = heldBackReason()
         if reason != heldBack {
@@ -336,13 +336,20 @@ class DesktopMode {
             guard let view = window.view else { continue }
             let decision = decision(for: window, display: display)
             guard reason == nil, decision.hold == nil else { view.stop(); continue }
-            shouldPoll = true
+            shouldPoll = source.isRunning
             let scale = decision.renderScale(source.config.renderScale)
             let edr = decision.extendedDynamicRange(source.config.extendedDynamicRange)
             if view.config.renderScale != scale { view.config.renderScale = scale }
             if view.config.extendedDynamicRange != edr { view.config.extendedDynamicRange = edr }
             sync(view, display: display)
-            if view.currentEntry != nil { view.start() }
+            guard view.currentEntry != nil else { continue }
+            if source.isRunning {
+                view.start()
+            } else {
+                // A look can change while paused. Draw it once without a timer.
+                view.stop()
+                view.renderOnce()
+            }
         }
         updateInputs()
         if shouldPoll, timer == nil {
@@ -361,7 +368,7 @@ class DesktopMode {
 
     /// Whether any desktop window can be seen right now and is playing.
     var desktopIsVisible: Bool {
-        heldBack == nil && windows.contains { decision(for: $0.value, display: $0.key).hold == nil }
+        source.isRunning && heldBack == nil && windows.contains { decision(for: $0.value, display: $0.key).hold == nil }
     }
 
     /// The camera stays on only while something it steers is on screen: a

@@ -1,9 +1,9 @@
 import AppKit
 
-// MARK: - Updates from the menu bar
+// MARK: - Menu bar remote and app-menu updates
 
-/// Ambient Frame and Desktop Mode shortcuts, plus update controls in a
-/// checkout build.
+/// All builds have the playback remote. Only checkout builds have the
+/// release script, so only those get Screen Saver Updates in the app menu.
 ///
 /// Updates are in-app, the Sparkle shape — no background daemon. (A LaunchAgent
 /// briefly existed on 2026-09-16; it was ripped out the same day. Chrome and
@@ -26,24 +26,21 @@ import AppKit
 ///
 /// Automatic updates are on by default. Turning the toggle off stops the
 /// background checks; it is the supported off-switch.
-///
-/// Standalone copies still get the display controls, but not checkout updates.
-final class UpdateStatusItem: NSObject, NSMenuDelegate {
-    static func make(for controller: PlaygroundWindowController) -> UpdateStatusItem {
+@MainActor
+final class PlaygroundMenus: NSObject, NSMenuDelegate {
+    static func make(for controller: PlaygroundWindowController) -> PlaygroundMenus {
         let root: URL?
         switch RepoLocation.settled() {
         case let .found(_, foundRoot, _): root = foundRoot
         case .standalone, .missing, .unset: root = nil
         }
-        let item = UpdateStatusItem(repoRoot: root, controller: controller)
+        let item = PlaygroundMenus(repoRoot: root, controller: controller)
+        item.showRemote()
         if root != nil {
             UpdateSettings.registerDefaults()
             // A leftover agent would double-install beside the in-app checks.
             UpdateAgent.removeLegacyLaunchAgent()
-        }
-        item.show()
-        if root != nil {
-            item.refreshFooterFromLog()
+            item.installUpdatesMenu()
             item.beginAutomaticChecks()
         }
         return item
@@ -51,12 +48,9 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
 
     private let repoRoot: URL?
     private weak var controller: PlaygroundWindowController?
-    private var ambientItem: NSMenuItem?
-    private var desktopItem: NSMenuItem?
     private var statusItem: NSStatusItem?
     private var checkItem: NSMenuItem?
     private var toggleItem: NSMenuItem?
-    private var footerItem: NSMenuItem?
     private var checkTimer: Timer?
     private var checkRunning = false
 
@@ -66,12 +60,46 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
     }
 
     func menuNeedsUpdate(_ menu: NSMenu) {
-        ambientItem?.state = controller?.isAmbientFrameOn == true ? .on : .off
-        desktopItem?.state = controller?.isDesktopModeOn == true ? .on : .off
-    }
+        guard let controller else { return }
+        menu.removeAllItems()
+        @discardableResult
+        func command(_ title: String, _ symbol: String, _ action: Selector) -> NSMenuItem {
+            let item = menu.addItem(withTitle: title, action: action, keyEquivalent: "")
+            item.target = controller
+            item.image = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)
+            return item
+        }
 
-    @objc private func toggleAmbient(_ sender: Any?) { controller?.toggleAmbientFrame(sender) }
-    @objc private func toggleDesktop(_ sender: Any?) { controller?.toggleDesktopMode(sender) }
+        let current = controller.currentEntry
+        let name = current.shader.replacingOccurrences(of: "-", with: " ").localizedCapitalized
+        let look = name + (current.preset.map { " · \($0)" } ?? "")
+        menu.addItem(.sectionHeader(title: "Lerping@Home"))
+        let title = look.count > 36 ? String(look.prefix(35)) + "…" : look
+        let label = menu.addItem(withTitle: title, action: nil, keyEquivalent: "")
+        label.toolTip = look
+        menu.addItem(.separator())
+
+        let paused = controller.isPaused
+        command(paused ? "Play" : "Pause", paused ? "play.fill" : "pause.fill",
+                #selector(PlaygroundWindowController.togglePlayPause(_:)))
+        let looks = controller.playableLooks
+        let next = looks.contains(current) ? ShaderLibrary.step(in: looks, after: current, offset: 1) : looks.first
+        let change = #selector(PlaygroundWindowController.openRemoteLook(_:))
+        command("Next Look", "forward.end.fill", change).representedObject = next
+        command("Shuffle", "shuffle", change).representedObject = looks.filter { $0 != current }.randomElement()
+        menu.addItem(.separator())
+
+        command("Preview Full Screen", "arrow.up.left.and.arrow.down.right",
+                #selector(PlaygroundWindowController.toggleRemotePreview(_:)))
+        let frame = MainMenu.frameMenu()
+        frame.image = NSImage(systemSymbolName: "rectangle.on.rectangle", accessibilityDescription: nil)
+        frame.submenu?.delegate = controller
+        menu.addItem(frame)
+        command("Desktop Mode", "desktopcomputer", #selector(PlaygroundWindowController.toggleDesktopMode(_:)))
+        menu.addItem(.separator())
+        command("Open Playground", "macwindow", #selector(PlaygroundWindowController.showPlayground(_:)))
+        command("Quit LerpPlayground", "power", #selector(PlaygroundWindowController.quitFromRemote(_:)))
+    }
 
     // MARK: Automatic checks
 
@@ -81,7 +109,7 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
     /// could discard unsaved editor state.
     private func beginAutomaticChecks() {
         checkTimer = Timer.scheduledTimer(withTimeInterval: 4 * 3600, repeats: true) {
-            [weak self] _ in self?.performCheck(announce: false)
+            [weak self] _ in MainActor.assumeIsolated { self?.performCheck(announce: false) }
         }
         checkTimer?.tolerance = 10 * 60
         DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [weak self] in
@@ -91,7 +119,7 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
 
     // MARK: Status item
 
-    private func show() {
+    private func showRemote() {
         let item = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         guard let button = item.button else {
             NSStatusBar.system.removeStatusItem(item)
@@ -101,20 +129,22 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
                             accessibilityDescription: "Lerping@Home")
         image?.isTemplate = true
         button.image = image
+        button.toolTip = "Lerping@Home"
         if image == nil { button.title = "L" }
 
         let menu = NSMenu()
         menu.delegate = self
-        let ambient = menu.addItem(withTitle: "Ambient Frame", action: #selector(toggleAmbient(_:)), keyEquivalent: "")
-        let desktop = menu.addItem(withTitle: "Desktop Mode", action: #selector(toggleDesktop(_:)), keyEquivalent: "")
-        ambient.target = self
-        desktop.target = self
-        ambientItem = ambient
-        desktopItem = desktop
         item.menu = menu
         statusItem = item
-        guard repoRoot != nil else { return }
-        menu.addItem(.separator())
+    }
+
+    private func installUpdatesMenu() {
+        guard let appMenu = NSApp.mainMenu?.items.first?.submenu else { return }
+        let holder = appMenu.insertItem(withTitle: "Screen Saver Updates", action: nil,
+                                        keyEquivalent: "", at: 1)
+        let menu = NSMenu(title: holder.title)
+        menu.autoenablesItems = false
+        holder.submenu = menu
 
         let check = NSMenuItem(title: "Check for Updates", action: #selector(checkForUpdates(_:)),
                                keyEquivalent: "")
@@ -130,11 +160,6 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
         toggleItem = toggle
 
         menu.addItem(.separator())
-
-        let footer = NSMenuItem(title: "Never checked for updates", action: nil, keyEquivalent: "")
-        footer.isEnabled = false
-        menu.addItem(footer)
-        footerItem = footer
 
         let log = NSMenuItem(title: "Show Update Log", action: #selector(showLog(_:)), keyEquivalent: "")
         log.target = self
@@ -173,11 +198,8 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
 
     // MARK: Checking
 
-    /// Runs `scripts/release-update.sh` off the main thread. `announce` is the
-    /// manual check: it always runs and always reports. The automatic check
-    /// runs only with the toggle on and reports by footer alone — an update
-    /// that needed no decision gets no dialog. The outcome comes from the
-    /// script's single `LERP_RESULT=` stdout line.
+    /// Check the installed copy each time: a signed DMG can replace a local
+    /// build while the playground is running. Never change the user's toggle.
     private func performCheck(announce: Bool) {
         guard !checkRunning, let repoRoot else { return }
         if !announce, !UpdateSettings.isEnabled { return }
@@ -193,29 +215,18 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
             return
         }
         checkRunning = true
-        if announce {
-            checkItem?.title = "Checking for Updates…"
-            checkItem?.isEnabled = false
-        }
+        checkItem?.title = "Checking for Updates…"
+        checkItem?.isEnabled = false
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            guard let self else { return }
-            let run = UpdateAgent.run("/bin/bash", [script.path])
-            let outcome = UpdateOutcome.from(resultLine(in: run.output))
+            let outcome = UpdateAgent.check(script: script)
             DispatchQueue.main.async {
+                guard let self else { return }
                 self.checkRunning = false
                 self.checkItem?.title = "Check for Updates"
                 self.checkItem?.isEnabled = true
-                self.footerItem?.title = outcome.footer
                 if announce { self.showOutcome(outcome) }
             }
         }
-    }
-
-    /// The script's one stdout line; progress goes to the log (and to stderr
-    /// in a terminal), so anything else captured here is ignored.
-    private func resultLine(in output: String) -> String {
-        output.split(separator: "\n").first(where: { $0.hasPrefix("LERP_RESULT=") })
-            .map(String.init) ?? ""
     }
 
     // MARK: Outcome UI
@@ -223,32 +234,24 @@ final class UpdateStatusItem: NSObject, NSMenuDelegate {
     private func showOutcome(_ outcome: UpdateOutcome) {
         let alert = NSAlert()
         switch outcome {
+        case .localBuild:
+            alert.messageText = "Local screen saver build"
+            alert.informativeText = "Use make saver to update this build. Automatic updates apply only to signed releases."
         case .upToDate(let build):
             alert.messageText = "Already up to date"
-            alert.informativeText = "The installed saver (\(build)) matches origin/main."
+            alert.informativeText = "No newer screen saver release is available for \(build)."
         case .updated(let build):
             alert.messageText = "Saver updated"
             alert.informativeText = "The new build (\(build)) is installed and takes effect " +
                 "the next time the screen saver runs."
         case .skipped(let reason):
             alert.messageText = "Update skipped"
-            alert.informativeText = "\(reason)\n\nAutomatic updates will try again at the next check."
+            alert.informativeText = reason
         case .failed(let reason):
             alert.messageText = "Update failed"
             alert.informativeText = "\(reason)\n\nShow Update Log has the details."
         }
         alert.runModal()
-    }
-
-    /// Seeds the footer from the newest result already in the log, so a machine
-    /// that has been updating does not claim it never checked.
-    private func refreshFooterFromLog() {
-        guard let text = try? String(contentsOf: UpdateAgent.logURL, encoding: .utf8) else { return }
-        let lines = text.split(separator: "\n").map(String.init)
-        guard let last = lines.last(where: {
-            $0.contains("up to date (") || $0.contains("saver now at ")
-        }) else { return }
-        footerItem?.title = last.count > 20 ? String(last.dropFirst(20)) : last
     }
 }
 
@@ -275,6 +278,26 @@ enum UpdateSettings {
 /// plumbing, the log location, and cleanup of the retired LaunchAgent.
 enum UpdateAgent {
     static let label = "com.hergenroeder.lerping.autoupdate"
+
+    static func check(script: URL) -> UpdateOutcome {
+        // Only suppress make saver's ad-hoc install. All other cases, including
+        // missing or duplicate copies, still go through the release checks.
+        let relative = "Library/Screen Savers/Lerping@Home.saver"
+        let home = FileManager.default.homeDirectoryForCurrentUser
+        let saver = home.appendingPathComponent(relative)
+        if !FileManager.default.fileExists(atPath: "/" + relative),
+           FileManager.default.fileExists(atPath: saver.appendingPathComponent("Contents/Info.plist").path) {
+            let signature = run("/usr/bin/codesign", ["-dv", saver.path])
+            let lines = signature.output.split(separator: "\n")
+            if signature.succeeded && lines.contains("Identifier=com.hergenroeder.lerping")
+                && lines.contains("Signature=adhoc") {
+                return .localBuild
+            }
+        }
+        let result = run("/bin/bash", [script.path])
+        let line = result.output.split(separator: "\n").first { $0.hasPrefix("LERP_RESULT=") }
+        return UpdateOutcome.from(line.map(String.init) ?? "")
+    }
 
     static var logURL: URL {
         FileManager.default.homeDirectoryForCurrentUser
@@ -312,10 +335,9 @@ enum UpdateAgent {
 
 // MARK: - Reading the result
 
-/// Parsed from the script's single `LERP_RESULT=` stdout line — the contract
-/// in scripts/release-update.sh. The footer still seeds from the log, whose
-/// "up to date (…)" / "saver now at …" lines the new script kept.
+/// Local preflight or the script's single `LERP_RESULT=` stdout line.
 enum UpdateOutcome {
+    case localBuild
     case upToDate(build: String)
     case updated(build: String)
     case skipped(reason: String)
@@ -343,16 +365,6 @@ enum UpdateOutcome {
         case "skipped":    return .skipped(reason: rest(for: "REASON"))
         case "failed":     return .failed(reason: rest(for: "REASON"))
         default:           return .failed(reason: "the updater produced no result")
-        }
-    }
-
-    var footer: String {
-        let when = DateFormatter.localizedString(from: Date(), dateStyle: .none, timeStyle: .short)
-        switch self {
-        case .upToDate(let build): return "Up to date (\(build)) · checked \(when)"
-        case .updated(let build):  return "Updated to \(build) · \(when)"
-        case .skipped(let reason): return "Skipped: \(reason) · \(when)"
-        case .failed:              return "Last check failed · \(when)"
         }
     }
 }
