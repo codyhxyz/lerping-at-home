@@ -9,8 +9,7 @@ import AppKit
 /// replaced until the next keystroke.
 ///
 /// Now the two are kept apart:
-/// - The **compile pill** on the left always shows whether the buffer compiles,
-///   with a green or red dot.
+/// - The **compile pill** shows the result in Studio. Tune only shows failures.
 /// - **Notes** appear to its right and fade away. A note can be sticky while it
 ///   describes something still going on, like MIDI Learn waiting for a knob.
 /// - **Errors** are rows with a line badge. A click jumps to that line.
@@ -28,8 +27,9 @@ final class StatusStrip: NSView {
     /// Called with a 1-based line when an error row or the failed pill is clicked.
     var onJump: ((Int) -> Void)?
 
-    /// The bar itself, for the editor pane's stack.
+    /// Under the editor in Studio, inline with playback controls in Tune.
     let bar = NSView()
+    var showsCompileTime = true { didSet { updatePillVisibility() } }
     /// The list of diagnostics, collapsed to nothing while the shader compiles.
     let errors = DiagnosticList()
 
@@ -91,9 +91,17 @@ final class StatusStrip: NSView {
     func show(_ state: Compile) {
         compile = state
         pill.state(state)
+        updatePillVisibility()
         pill.toolTip = switch state {
         case .failed: "Jump to the first error (⌘E)"
         default: nil
+        }
+    }
+
+    private func updatePillVisibility() {
+        switch compile {
+        case .compiled, .idle: pill.isHidden = !showsCompileTime
+        case .failed, .problem: pill.isHidden = false
         }
     }
 

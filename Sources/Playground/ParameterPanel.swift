@@ -231,8 +231,11 @@ final class ParameterPanel: NSView {
     }
 
     private func makeRow(_ param: LerpParam) -> Row {
-        let name = Chrome.label(param.label, size: 11.5, color: EditorTheme.text)
-        name.toolTip = "\(param.name) — \(param.type.rawValue)"
+        let name = NSTextField(wrappingLabelWithString: param.label)
+        name.font = .systemFont(ofSize: 11.5)
+        name.textColor = EditorTheme.text
+        name.preferredMaxLayoutWidth = InspectorStyle.labelWidth
+        name.toolTip = "\(param.label) · \(param.name) — \(param.type.rawValue)\nRight-click for controls"
         name.setContentCompressionResistancePriority(.init(250), for: .horizontal)
 
         var field: NSTextField?
@@ -342,7 +345,8 @@ final class ParameterPanel: NSView {
         let container = InspectorHoverView()
         container.addSubview(stack)
         NSLayoutConstraint.activate([
-            container.heightAnchor.constraint(equalToConstant: InspectorStyle.rowHeight),
+            container.heightAnchor.constraint(greaterThanOrEqualToConstant: InspectorStyle.rowHeight),
+            container.heightAnchor.constraint(greaterThanOrEqualTo: name.heightAnchor, constant: 6),
             stack.topAnchor.constraint(equalTo: container.topAnchor),
             stack.bottomAnchor.constraint(equalTo: container.bottomAnchor),
             stack.leadingAnchor.constraint(equalTo: container.leadingAnchor),
@@ -364,7 +368,6 @@ final class ParameterPanel: NSView {
     private func refreshMIDI(_ row: Row) {
         row.midi?.isHidden = !showsMIDIControls || row.bindings.isEmpty
         for view in [row.view, row.label, row.control, row.reactionChip] { view.menu = row.contextMenu }
-        row.label.toolTip = "\(row.param.name) — \(row.param.type.rawValue)\nRight-click for controls"
     }
 
     func showReactions(_ bindings: [String: ReactionBinding], active: Set<String>, held: Set<String>) {

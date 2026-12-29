@@ -101,8 +101,6 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private var editorItem: NSSplitViewItem!
     private var codeItem: NSSplitViewItem { editorItem }
     private lazy var saveLookButton = Chrome.button("Save as Look…", target: self, action: #selector(savePreset(_:)))
-    private lazy var copyLinkButton = Chrome.button("Copy Share Link", target: self, action: #selector(copyShareLink(_:)))
-    private lazy var exportLoopButton = Chrome.button("Export Loop…", target: self, action: #selector(exportLoop(_:)))
     private let studioDraftLabel = Chrome.label("Studio draft", size: 11, color: .secondaryLabelColor)
     private var discover: DiscoverController?
     private var importQueue: [URL] = []
@@ -125,6 +123,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// Whether the buffer compiles, the passing notes, and the error rows —
     /// see `StatusStrip`.
     private let statusStrip = StatusStrip()
+    private let editorStatus = Chrome.pane([])
+    private let playerStatus = NSStackView()
     private let photoStatus = Chrome.label("", size: 11)
     private lazy var photoBanner = Chrome.bar([photoStatus, Chrome.flexible()])
     private var isImportingPhoto = false
@@ -306,6 +306,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         root.addChild(split)
         split.view.setContentHuggingPriority(.init(1), for: .vertical)
         root.view = Chrome.pane([workspaceBar(), split.view])
+        // Stack alignment alone lets a restored split shrink against the right edge.
+        split.view.widthAnchor.constraint(equalTo: root.view.widthAnchor).isActive = true
         window?.contentViewController = root
     }
 
@@ -321,6 +323,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         switcher.current.target = self
         switcher.current.action = #selector(showShaderPicker)
         switcher.current.toolTip = "Library (⌘O)"
+        switcher.current.setAccessibilityLabel("Open Library")
         switcher.current.identifier = NSUserInterfaceItemIdentifier("shader-picker-button")
         // Keep the arrows in the same places as the look name changes.
         switcher.current.setContentHuggingPriority(.init(1), for: .horizontal)
@@ -347,12 +350,15 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         workspaceControl.setAccessibilityLabel("Workspace")
         workspaceControl.setToolTip("Tune controls without the source editor", forSegment: 0)
         workspaceControl.setToolTip("Studio source editor (⇧⌘E)", forSegment: 1)
-        let library = Chrome.button("Library", target: self, action: #selector(showShaderPicker(_:)))
         let discover = Chrome.button("Discover", target: self, action: #selector(showDiscover(_:)))
-        copyLinkButton.toolTip = "Copy the saved look’s postcard address. This does not publish it."
-        exportLoopButton.toolTip = "Export the live look as a 10-second loop"
-        return Chrome.bar([workspaceControl, switcher, library, discover, Chrome.flexible(),
-                           studioDraftLabel, saveLookButton, copyLinkButton, exportLoopButton], height: 46)
+        let share = NSPopUpButton(frame: .zero, pullsDown: true)
+        share.controlSize = .small
+        share.addItem(withTitle: "Share")
+        share.menu?.addItem(withTitle: "Copy Share Link", action: #selector(copyShareLink(_:)), keyEquivalent: "").target = self
+        share.menu?.addItem(withTitle: "Export Look File…", action: #selector(exportLookFile(_:)), keyEquivalent: "").target = self
+        share.menu?.addItem(withTitle: "Export 10-Second Loop…", action: #selector(exportLoop(_:)), keyEquivalent: "").target = self
+        return Chrome.bar([workspaceControl, switcher, discover, Chrome.flexible(),
+                           studioDraftLabel, saveLookButton, share], height: 46)
     }
 
     @objc private func changeWorkspace(_ sender: NSSegmentedControl) {
@@ -372,6 +378,13 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         if !studio { learnTarget = nil }
         workspaceControl.selectedSegment = studio ? 1 : 0
         editorItem.isCollapsed = !studio
+        // Keep notes and failures visible in Tune without reserving a second toolbar.
+        let slot = studio ? editorStatus : playerStatus
+        if statusStrip.bar.superview !== slot {
+            statusStrip.bar.removeFromSuperview()
+            slot.addArrangedSubview(statusStrip.bar)
+        }
+        statusStrip.showsCompileTime = studio
         inspector.showsMIDIControls = studio && midi.isAvailable
         fpsLabel.isHidden = !studio
         refreshInputs()
@@ -393,9 +406,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         editor.setContentHuggingPriority(.init(1), for: .vertical)
 
         let pane = Chrome.pane([Chrome.bar([saveButton, revertButton, Chrome.flexible()]),
-                            editor,
-                            statusStrip.errors,
-                            statusStrip.bar])
+                                editor, statusStrip.errors, editorStatus])
         // Joining and leaving the stack as it shows and hides loses the
         // stack's own width constraint, so the list is pinned to the pane.
         statusStrip.errors.widthAnchor.constraint(equalTo: pane.widthAnchor).isActive = true
@@ -461,8 +472,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // one-minute scrubber, a typed clock, minute-paging arrows and a
         // "0:00–1:00" label; nobody needs to seek a screensaver.
         photoBanner.isHidden = true
-        let pane = Chrome.pane([preview.stage, photoBanner, statusStrip.bar,
-                                playerBar([playButton, gap(4), fpsLabel, gap(4), inputChips, Chrome.flexible(),
+        playerStatus.orientation = .horizontal
+        playerStatus.alignment = .centerY
+        playerStatus.setHuggingPriority(.init(1), for: .horizontal)
+        playerStatus.setContentCompressionResistancePriority(.init(1), for: .horizontal)
+        let pane = Chrome.pane([preview.stage, photoBanner,
+                                playerBar([playButton, gap(4), fpsLabel, gap(4), inputChips, playerStatus,
                                            resolutionControl, gap(2), edrToggle, fullScreen])])
         pane.detachesHiddenViews = true
         return pane
@@ -1453,12 +1468,6 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             return presentError("Could not copy Share Link", "The clipboard was not available.")
         }
         setStatus("Postcard address copied · not published", .success)
-        if let button = sender as? NSButton {
-            button.title = "Link Copied"
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) { [weak button] in
-                button?.title = "Copy Share Link"
-            }
-        }
     }
 
     @objc func exportLookFile(_ sender: Any?) {
@@ -2388,9 +2397,6 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         let dirty = isDirty, unsaved = hasUnsavedChanges
         saveButton.isEnabled = unsaved
         saveLookButton.isEnabled = !current.name.isEmpty
-        copyLinkButton.isEnabled = !current.name.isEmpty
-        exportLoopButton.isHidden = workspace != .tune
-        exportLoopButton.isEnabled = metalView.currentShader != nil
         studioDraftLabel.isHidden = workspace != .tune || !dirty
         revertButton.isEnabled = unsaved && current.url != nil
         // Only there when they would do something: two greyed-out buttons
@@ -2552,7 +2558,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     func showAndStart() {
         window?.makeKeyAndOrderFront(nil)
         metalView.start()
-        if workspace == .studio { window?.makeFirstResponder(editor.textView) }
+        window?.makeFirstResponder(workspace == .studio ? editor.textView : nil)
         // Autosaved frames can restore a collapsed editor at full width,
         // leaving the render a thin strip beside empty space. Re-assert the
         // workspace after the restore, whatever the saved frames say.
@@ -2588,8 +2594,8 @@ extension PlaygroundWindowController: NSMenuItemValidation {
             item.title = codeItem.isCollapsed ? "Show Code" : "Hide Code"
             return true
         case #selector(savePreset(_:)): return saveLookButton.isEnabled
-        case #selector(copyShareLink(_:)): return copyLinkButton.isEnabled
-        case #selector(exportLookFile(_:)): return copyLinkButton.isEnabled && window?.attachedSheet == nil
+        case #selector(copyShareLink(_:)): return !current.name.isEmpty
+        case #selector(exportLookFile(_:)): return !current.name.isEmpty && window?.attachedSheet == nil
         case #selector(exportLoop(_:)):
             return metalView.currentShader != nil && window?.attachedSheet == nil && !loopExporter.isPresenting
         case #selector(startFrameMode(_:)): return !current.name.isEmpty && !NSScreen.screens.isEmpty
