@@ -167,6 +167,18 @@ static inline float3 ppNormal(float3 q, LerpPipesNode n) {
                      k.xxx * ppNode(q + k.xxx * h, n));
 }
 
+// Shoulder for the unhighlighted surface: unchanged up to 0.5, then rolled off
+// toward 0.85 (the brightest body, pearl, lands at 0.76). That leaves the top
+// of the range to the specular term, so only highlights reach the HDR lift.
+// Scales all three channels together, so the material keeps its hue.
+static inline float3 ppBody(float3 c) {
+    const float knee = 0.5, room = 0.35;
+    float peak = max(c.r, max(c.g, c.b));
+    if (peak <= knee) return c;
+    float over = peak - knee;
+    return c * ((knee + room * over / (over + room)) / peak);
+}
+
 // ---------------------------------------------------------------------------
 
 fragment half4 lerpMain(float4 pos [[position]],
@@ -250,14 +262,17 @@ fragment half4 lerpMain(float4 pos [[position]],
             LerpPipesNode n = lerpPipesDecode(bestRec);
             float3 nrm = ppNormal(p - (float3(c) + 0.5), n);
 
-            // The original's fixed-function lighting, verbatim:
+            // The original's fixed-function lighting:
             //   1.1·ka + kd·max(0, N·L) + ks·pow(max(0, N·H), shininess)
-            // written straight to the framebuffer with no gamma step.
+            // written straight to the framebuffer with no gamma step, except
+            // that ambient + diffuse goes through ppBody first. Verbatim, the
+            // pearl's body alone reaches 1.27: it clips to a flat white slab,
+            // which the HDR pass then lifts whole as if it were a highlight.
             uint m = n.color & 15u;
             float ndl = max(dot(nrm, lightDir), 0.0);
             float ndh = max(dot(nrm, halfDir), 0.0);
             float4 ks = PP_KS[m];
-            float3 lit = PP_AMBIENT * PP_KA[m] + PP_KD[m] * ndl;
+            float3 lit = ppBody(PP_AMBIENT * PP_KA[m] + PP_KD[m] * ndl);
             if (ndl > 0.0) lit += ks.rgb * pow(ndh, ks.w);
             col = lit * cover;
         }
