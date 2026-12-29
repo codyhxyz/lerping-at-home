@@ -2,7 +2,7 @@ import Foundation
 
 /// The shelf a shader sits on in the selector, declared in its own file:
 ///
-///     // lerp-category: Atmosphere
+///     // lerp-category: Scenes
 ///
 /// A hundred cards in one undivided grid is a wall; a handful of named shelves
 /// is something you can scan. The category is the file's to say, like its
@@ -14,9 +14,9 @@ import Foundation
 /// made — or a word not on the list sits on the last shelf, `other`, rather
 /// than vanishing or inventing a shelf for one typo.
 public enum LerpShaderCategory {
-    /// In selector order, grouped by what the look feels like rather than
-    /// how it is rendered.
-    public static let shelves = ["Atmosphere", "Living Worlds", "Windows", "Artifacts", "Sound & Flow", "Meditative"]
+    /// In selector order.
+    public static let shelves = ["Scenes", "Minecraft", "Splats", "Fractals", "Simulations",
+                                 "Abstract", "Gradients", "Patterns"]
     public static let other = "Other"
 
     public static let directive = "lerp-category:"

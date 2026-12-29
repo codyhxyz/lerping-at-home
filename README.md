@@ -4,7 +4,7 @@
 
 - Screensaver, desktop canvas, and shader playground for macOS that renders procedural shaders and 3D Gaussian splats with Metal.
 - Shaders are single `.metal` files compiled at runtime via `MTLDevice.makeLibrary(source:)`.
-- 120 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `life-artifacts` (personal photo relics with lore), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
+- 121 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
 - Editorial web gallery and still-first Live Postcards at `docs/index.html` ([live on GitHub Pages](https://codyhxyz.github.io/lerping-at-home/)), with an optional Cloudflare Workers / D1 / R2 publishing backend in `platform/`.
 - Custom `.metal` files and portable `.lerplook` / `.lerpplaylist` / `.lerppiece` artifacts are supported without rebuilding the engine.
 - No Xcode project. Builds with `swiftc` through a Makefile.
@@ -315,9 +315,9 @@ make playground
   - **The selector** — the toolbar button, `⌘O`, or **View → Library…** —
     is a popover Library of one card per shader, over `Sources/Shaders/` plus
     the custom shader directory, refreshed when files change on disk. Cards sit
-    on six feeling-based shelves — **Atmosphere, Living Worlds, Windows,
-    Artifacts, Sound & Flow, Meditative** — each shader naming its own with
-    `// lerp-category: Atmosphere`; one that names none (yours, until you add
+    on eight shelves — **Scenes, Minecraft, Splats, Fractals, Simulations,
+    Abstract, Gradients, Patterns** — each shader naming its own with
+    `// lerp-category: Scenes`; one that names none (yours, until you add
     the line) goes on **Other**, with the "+" card. ‹ › walk the shelves in the
     same order. A click opens the shader at its cover (the preset its picture
     shows). The badge in the corner is the one place anything goes in or out of
@@ -604,7 +604,7 @@ its parameters and presets wherever the file goes.
   field with membrane lighting, birth pulses, and death glow; the underlying
   automaton remains exact. The cached board's key is its whole input, so
   stepping it forward lands on the bytes a cold rebuild would produce.
-- Built-in providers: `artifacts`, `clock`, `critter`, `ferrofluid`, `frost`,
+- Built-in providers: `clock`, `critter`, `ferrofluid`, `frost`,
   `heatmap`, `image`, `ink-fluid`, `life`, `maze`, `neural-ca`, `neural-field`,
   `physarum`, `pipes`, `polytope-4d`, `reaction-diffusion`, `sandpile`,
   `splat`, and `string-art`. Every other shader keeps the plain
@@ -755,13 +755,6 @@ taken).
   It writes `beach.jpg` and `beach.depth.png` to the Images folder above and a
   look, `depth-window-beach.metal`, to the custom Shaders folder. `make saver`
   bakes that look into the saver like any custom shader.
-
-### Personal artifacts (`life-artifacts`)
-
-- `life-artifacts` renders rotatable, depth-relieved personal relics with a
-  loading-screen HUD and lore driven by `ArtifactData.swift`.
-- `make artifact-photo` (`scripts/artifact-photo.swift`) converts a personal
-  photo into a relic entry for the Artifacts shelf.
 
 ### GLSL → Metal mapping
 
