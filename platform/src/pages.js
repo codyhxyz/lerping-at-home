@@ -120,10 +120,8 @@ const HOME_CSS = `
   .make img { display:block; width:100%; height:auto; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px }
   .make div > * + * { margin-top:1.1rem }
   .get > p { margin-top:.7rem }
-  .ways { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:2.4rem clamp(1.5rem,4vw,4rem) }
-  .get .ways { margin-top:2.2rem }
-  .ways h3 { font-size:1.3125rem }
-  .ways p { margin:.4rem 0 1.1rem }
+  .get .button { margin-top:1.5rem; padding:.85rem 1.9rem; border-radius:12px; font-size:1.3125rem }
+  .get ul { display:grid; gap:.5rem; margin-top:2.2rem }
   @media (max-width:860px) { .make { grid-template-columns:1fr } }
   @media (prefers-reduced-motion:reduce) { .stage video.on { transition:none } }`;
 
@@ -298,14 +296,15 @@ ${masthead}
     main: `${shelf("From the community", theirs.slice(0, 12), catalogue)}
 <section class="make"><div><h2>Make your own</h2>
 <p>In the app, none of these are videos. Each one is a small program that your Mac’s graphics chip runs while you watch.</p>
-<p>LerpPlayground comes with the app and shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
+<p>The app shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
 <img src="/images/playground.jpg" width="1600" height="988" loading="lazy" alt="LerpPlayground, with the source of a water screensaver on the left, the picture in the middle and its sliders on the right"></section>
 <section class="get" id="get"><h2>Get the app</h2>
-<p>More than 90 screensavers in seven collections. You choose which ones play, down to each variation of each one. Free and open source, for macOS 14 or later on Apple silicon.</p>
-<ul class="ways">
-<li><h3>Download it</h3><p>The first download isn’t out yet. It will be on GitHub Releases.</p><a class="button" href="${SOURCE}/releases">GitHub Releases</a></li>
-<li><h3>Play some here</h3><p>Many of the screensavers play right in your browser, with nothing to install.</p><a class="button" href="/screensavers?plays=browser">Play in the browser</a></li>
-<li><h3>Build it yourself</h3><p>The code is on GitHub, with the steps to build and install it.</p><a class="button" href="${SOURCE}#install">See the code</a></li>
+<p>More than 90 screensavers, free. You choose which ones play.</p>
+<a class="button primary" href="${SOURCE}/releases/latest/download/LerpPlayground.dmg">Download for Mac</a>
+<p class="dim">Needs macOS 14 or later and Apple silicon. About 700 MB.</p>
+<ul>
+<li>On a phone, or want to look first? <a href="/screensavers?plays=browser">Play some in your browser</a></li>
+<li>Want to change the code? <a href="${SOURCE}#install">Build it from GitHub</a></li>
 </ul></section>`,
   });
 }

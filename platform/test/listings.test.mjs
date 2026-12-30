@@ -793,9 +793,10 @@ test("the homepage plays a clip for each collection, says which are extras, and 
 
   await f.approve(await f.account("ada"), BUILT_IN_ONLY);
   assert.match(await (await f.call("/")).text(), /From the community[\s\S]*href="\/c\/ada\/neon-nights"/);
-  // Three ways to get it, and none of them is a command to paste.
+  // One button, the download. Trying it here and building it are links, and nothing is a command to paste.
   const get = html.slice(html.indexOf('id="get"'));
-  for (const href of ["https://github.com/codyhxyz/lerping-at-home/releases", "/screensavers?plays=browser", "https://github.com/codyhxyz/lerping-at-home#install"]) assert.ok(get.includes(`href="${href}"`), href);
+  for (const href of ["https://github.com/codyhxyz/lerping-at-home/releases/latest/download/LerpPlayground.dmg", "/screensavers?plays=browser", "https://github.com/codyhxyz/lerping-at-home#install"]) assert.ok(get.includes(`href="${href}"`), href);
+  assert.deepEqual(get.match(/class="button[^>]*>[^<]*/g), ['class="button primary" href="https://github.com/codyhxyz/lerping-at-home/releases/latest/download/LerpPlayground.dmg">Download for Mac']);
   assert.doesNotMatch(html, /curl|Terminal|<pre>/);
   const moved = await f.call("/index.html");
   assert.deepEqual([moved.status, moved.headers.get("Location")], [301, "/"]);
