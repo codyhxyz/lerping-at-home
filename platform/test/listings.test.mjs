@@ -685,6 +685,7 @@ test("the seed refuses what it cannot place and never uploads what is not ours",
   assert.equal(credit("water"), "");
 });
 
+const scripts = (html) => [...html.matchAll(/<script[^>]*>/g)].map(String);
 test("a shared page unfurls, opens in the app, and survives hostile text", async (t) => {
   const f = platform(t);
   const ada = await f.account("ada");
@@ -693,7 +694,7 @@ test("a shared page unfurls, opens in the app, and survives hostile text", async
   const response = await f.call("/c/ada/neon-nights");
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.doesNotMatch(html, /<script/);
+  assert.deepEqual(scripts(html), ['<script defer src="/close.js" data-up="/collections">']);
   assert.ok(html.includes("&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#39;"));
   assert.match(response.headers.get("Content-Security-Policy"), /default-src 'none'/);
   const meta = (name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1];
@@ -760,7 +761,7 @@ test("the homepage plays a clip for each collection, says which are extras, and 
   assert.ok(html.includes(`data-video="/clips/${clips.fractals.video}.mp4"`) && !html.includes(clips.scenes.video));
   assert.match(html, /<a href="\/s\/lerping\/mandelbulb">Bulb by Daniel<\/a>/);
   assert.doesNotMatch(html, /From the community/);
-  assert.deepEqual([...html.matchAll(/<script[^>]*>/g)].map(String), ['<script type="module" src="/home.js">']);
+  assert.deepEqual(scripts(html), ['<script type="module" src="/home.js">']);
   assert.match(response.headers.get("Content-Security-Policy"), /script-src 'self'/);
   for (const [, path] of html.matchAll(/(?:src|href)="(\/(?:images\/|home)[^"]*)"/g)) assert.equal((await f.call(path)).status, 200, path);
 
@@ -785,8 +786,13 @@ test("what a browser can draw has a Play button; everything else says it needs t
 
   // Overworld has no poster, and mandelbulb no reason to be flagged beside it.
   const without = await page("/s/lerping/overworld");
-  assert.doesNotMatch(without.html, /<script|data-play/);
-  assert.doesNotMatch(without.policy, /script-src/);
+  assert.doesNotMatch(without.html, /data-play/);
+  assert.doesNotMatch(without.policy, /connect-src|worker-src/);
+
+  // Escape goes up to the collection a screensaver is in.
+  assert.deepEqual(scripts(without.html), ['<script defer src="/close.js" data-up="/c/lerping/scenes">']);
+  assert.match(without.policy, /script-src 'self'/);
+  assert.equal((await f.call("/close.js")).status, 200);
 
   // One look of a shipped shader opens on that look. A shader of their own is for the app.
   await f.approve(ada, { ...BUILT_IN_ONLY, kind: "screensaver", slug: "deep-water", title: "Deep Water" });

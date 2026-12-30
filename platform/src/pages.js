@@ -46,7 +46,7 @@ const CSS = `
   .needs svg { width:1.05rem; height:1.05rem; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
   .needs span { position:absolute; top:calc(100% + .3rem); right:0; padding:.12rem .5rem; border-radius:6px; background:#000000d9; font-size:.8125rem; font-weight:400; line-height:1.4; white-space:nowrap; opacity:0; pointer-events:none }
   .needs:hover span, .needs:focus-visible span, a:focus-visible .needs span { opacity:1 }
-  .posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(44%,190px),1fr)); gap:1.8rem 1.2rem }
+  .posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(44%,var(--card,190px)),1fr)); gap:1.8rem 1.2rem }
   .posters a, .strip a { display:block; text-decoration:none }
   .posters strong, .strip strong { display:block; margin-top:.55rem; font-weight:600; line-height:1.3 }
   .posters a:hover strong { text-decoration:underline }
@@ -61,6 +61,9 @@ const CSS = `
   .facts > * + * { margin-top:1rem }
   .facts h1 + p { margin-top:.5rem }
   .actions { display:flex; flex-wrap:wrap; gap:.7rem; margin-top:1.6rem }
+  /* The poster gives way, so what the collection holds shows before anyone scrolls. */
+  .lead .poster { max-height:max(13rem,100svh - 17.5rem) }
+  .lead + section { margin-top:clamp(1.6rem,3.6vw,2.6rem) }
   .names li { display:inline }
   .names li:not(:last-child)::after { content:", " }
   form { display:grid; gap:.7rem; max-width:24rem; margin-top:.7rem; justify-items:start }
@@ -70,9 +73,15 @@ const CSS = `
   .names .needs { position:relative; top:auto; right:auto; display:inline-grid; margin-left:.35rem; vertical-align:-.16em; background:#1c1c1e }
   .needs:hover { z-index:1 }
   @media (max-width:420px) { .masthead { font-size:.9375rem } }
-  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .art { margin:0 } .share .poster { max-height:62vh } }`;
+  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .art { margin:0 } .share .poster { max-height:62vh }
+    .lead { grid-template-columns:2fr 3fr; gap:1.1rem } .lead h1 { font-size:1.6rem } }`;
 
-const SEARCH_CSS = `
+// Rows short enough that the next one starts before the window ends.
+const SHELF_CSS = `
+  @media (min-width:721px) { main { --card:clamp(9rem,(100svh - 35rem) * .66,15rem) } }
+  main > * + * { margin-top:clamp(2rem,3.4vw,3rem) }`;
+
+const SEARCH_CSS = `${SHELF_CSS}
   .search { display:flex; flex-wrap:wrap; gap:.7rem; max-width:none; margin-top:1.6rem }
   .search input[type=search] { flex:1 1 14rem; max-width:26rem; font:inherit; padding:.45rem .8rem; border:1px solid var(--edge); border-radius:8px; color:inherit; background:#1c1c1e }
   .choice { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.9rem }
@@ -81,7 +90,8 @@ const SEARCH_CSS = `
   .found h2 a { text-decoration:none } .found h2 a:hover { text-decoration:underline }`;
 
 const HOME_CSS = `
-  .stage { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; min-height:100vh; min-height:100svh; overflow:hidden }
+  .stage { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; min-height:calc(100vh - 6rem); min-height:calc(100svh - 6rem); overflow:hidden }
+  .stage + main { padding-top:1.6rem }
   .stage video { position:absolute; inset:0; z-index:-3; width:100%; height:100%; object-fit:cover; opacity:0 }
   .stage video.under { opacity:1 }
   .stage video.on { z-index:-2; opacity:1; transition:opacity 1.2s }
@@ -205,7 +215,7 @@ async function listingPage(ctx, row) {
   const play = given ? `<button class="primary" hidden data-play="/play/${given.piece}.json" data-title="${e(row.title)}"${
     items[0].preset && items[0].preset !== "*" ? ` data-look="${e(items[0].preset)}"` : ""}${
     given.features ? ` data-features="${given.features.join(" ")}"` : ""}>Play${given.bytes ? ` · ${Math.round(given.bytes / 1e6)} MB` : ""}</button>` : "";
-  const main = `<article${cover ? ` class="share"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
+  const main = `<article${cover ? ` class="share${row.kind === "collection" ? " lead" : ""}"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
 ${shelf ? `<p><a href="${e(pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }))}">${e(shelf.shelf_title)}</a></p>
 ` : ""}<h1>${e(row.title)}</h1><p class="dim">By ${e(by(row))}</p>
 ${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="dim">${totals}</p>` : ""}
@@ -218,8 +228,10 @@ ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built
   // portrait poster, so they get the card made from it when it was reviewed.
   const picture = row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
     : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
+  const up = shelf ? pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }) : row.kind === "collection" ? "/collections" : "/screensavers";
   return render({ title: row.title, description: blurb(row), path: pagePath(row), picture, main,
-    ...(given && { script: `\n<script type="module" src="/play/player.js"></script>`, policy: "; script-src 'self'; connect-src 'self'; worker-src 'self'" }) });
+    script: `\n<script defer src="/close.js" data-up="${e(up)}"></script>${given ? `<script type="module" src="/play/player.js"></script>` : ""}`,
+    policy: `; script-src 'self'${given ? "; connect-src 'self'; worker-src 'self'" : ""}` });
 }
 
 const builtIn = async (ctx) => (await ctx.db.prepare(`SELECT * FROM public_listings
@@ -280,7 +292,7 @@ async function collectionsPage(ctx, cursor) {
   const catalogue = await shipped(ctx, [...ours, ...rows]);
   return render({
     title: "Screensaver collections", description: "Sets of screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more.",
-    path: "/collections", listed: !cursor,
+    path: "/collections", listed: !cursor, css: SHELF_CSS,
     main: `<h1>Collections</h1>${TIERS.map(([tier, title]) => shelf(title, ours.filter((row) => row.tier === tier), catalogue)).join("")}${shelf("Community", rows, catalogue)}${
       next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}${cursor ? "" : `<section class="about"><h2>What a collection is</h2>
 <p>A set of screensavers that belong together. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were.</p>
