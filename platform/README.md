@@ -58,6 +58,12 @@ The clips are recordings of the real screensavers. `scripts/clips.mjs` says whic
 
 `docs/index.html` is not the homepage. It sends visitors of the old GitHub Pages address to the site.
 
+### Posters that play
+
+In every grid, a poster plays while the pointer is on it or it has the keyboard's focus. `docs/hover.js` does it, and does nothing for someone who has asked for less motion. The clip starts on the very frame the poster is and goes round without a jump.
+
+`make platform-hover REMOTE=1` records the clips, uploads them to `clips/` and writes `src/hover.json`, from a poster's digest to its clip's. Because the key is the poster's bytes, a poster drawn again stands still until this has run again, and only those are recorded. So after `make platform-seed REMOTE=1` run this, then deploy. `platform-seed` says how many posters are without one. It stops at a clip whose first frame is not its poster. What has no poster has no clip, for the same reasons, and neither has a poster someone in the community made.
+
 ### Playing in the browser
 
 A screensaver's page has a Play button when a browser can draw it. Nothing for it is downloaded until the button is pressed. It is not a video: `docs/play/` runs the shader itself with WebGPU, at the window's full resolution and the screen's own rate, and stops when it is closed or its tab is hidden. When the graphics chip cannot keep up it shows every second or third frame, down to 30 a second, and only below that draws fewer pixels.

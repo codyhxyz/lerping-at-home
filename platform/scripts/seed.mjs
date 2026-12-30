@@ -125,7 +125,7 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isBarre
   statements.push(
     `UPDATE listings SET version = 0 WHERE built_in = 1 AND id NOT IN (SELECT value FROM json_each(${sql(JSON.stringify(listings.map((row) => row.id)))}));`,
     "DELETE FROM catalogue;", ...catalogue);
-  return { sql: statements.join("\n") + "\n", blobs, skipped, listings: listings.length,
+  return { sql: statements.join("\n") + "\n", blobs, skipped, listings: listings.length, posters: [...new Set(listings.map((row) => row.poster).filter(Boolean))],
     without: listings.filter((row) => !row.poster).map((row) => row.id) };
 }
 
@@ -152,6 +152,8 @@ async function main() {
   writeFileSync(join(out, "seed.sql"), seed.sql);
   console.log(`${seed.listings} listings, ${seed.blobs.size} pictures in ${out}`);
   if (seed.skipped.length) console.log(`Not uploaded:\n  ${seed.skipped.join("\n  ")}`);
+  const hover = readJSON("../src/hover.json"), still = seed.posters.filter((digest) => !hover[digest]).length;
+  if (still) console.log(`${still} posters have no clip to play under the pointer: run make platform-hover, then deploy`);
   if (seed.without.length) console.log(`${seed.without.length} without a poster: ${seed.without.map((id) => id.split("/")[2]).join(", ")}`);
   if (!values.local && !values.remote) return;
 

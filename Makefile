@@ -229,7 +229,7 @@ endef
 VERSION := $(shell sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
 
 .PHONY: splats images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
-        verify-rotation community-test platform-seed platform-play pulse uninstall-pulse \
+        verify-rotation community-test platform-seed platform-hover platform-play pulse uninstall-pulse \
         install install-example install-playground uninstall-playground mac-pack mac-project clean \
         FORCE
 
@@ -280,6 +280,16 @@ ios-pack:
 platform-seed: $(BUILD)/collections.json
 	$(BUILD)/LerpPreview --posters $(BUILD)/posters
 	node platform/scripts/seed.mjs $< --posters $(BUILD)/posters $(if $(REMOTE),--remote)
+
+# What a poster on the site plays under the pointer. Records only posters that
+# have no clip yet, so run it after platform-seed, then deploy the Worker.
+platform-hover: $(BUILD)/collections.json $(BUILD)/LerpRecord images splats
+	$(BUILD)/LerpPreview --posters $(BUILD)/posters
+	node platform/scripts/hover.mjs $(BUILD)/LerpRecord $< $(BUILD)/posters $(if $(REMOTE),--remote,--local)
+
+$(BUILD)/LerpRecord: $(CORE) launch-video/recorder/RecordMain.swift
+	@mkdir -p $(BUILD)
+	swiftc -O -parse-as-library -target $(TARGET) -o $@ $^ $(FRAMEWORKS)
 
 # Which screensavers play on the site, and what the browser gets for each: what
 # to run after changing a shader, its presets, docs/play or a capture. Draws

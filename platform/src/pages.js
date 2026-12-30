@@ -2,6 +2,7 @@ import { blobPath, browse, byOwner, coverOf, findListing, pagePath, searchShippe
 import { ORIGIN, escapeHTML as e, headers } from "./postcards.js";
 import CLIPS from "./clips.json" with { type: "json" };
 import PLAY from "./play.json" with { type: "json" };
+import HOVER from "./hover.json" with { type: "json" };
 
 // The pages people share. They work with no script: the poster, what is in the
 // set, and one button that opens it on the Mac.
@@ -42,6 +43,8 @@ const CSS = `
   .poster { display:block; width:100%; aspect-ratio:2 / 3; object-fit:cover; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px; background:#1c1c1e }
   .blank { display:grid; align-content:end; padding:.8em; color:var(--dim); line-height:1.3 }
   .art { position:relative; display:block }
+  .art video { position:absolute; inset:0; width:100%; height:100%; object-fit:cover; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px; opacity:0; transition:opacity .25s }
+  .art video.on { opacity:1 }
   .needs { position:absolute; top:.45rem; right:.45rem; display:grid; place-items:center; width:1.7rem; height:1.7rem; border-radius:50%; color:#fff; background:#000000b3 }
   .needs svg { width:1.05rem; height:1.05rem; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
   .needs span { position:absolute; top:calc(100% + .3rem); right:0; padding:.12rem .5rem; border-radius:6px; background:#000000d9; font-size:.8125rem; font-weight:400; line-height:1.4; white-space:nowrap; opacity:0; pointer-events:none }
@@ -127,8 +130,9 @@ const HOME_CSS = `
 
 function render({ title, description, path, picture = SHOWCASE, main, above = "", css = "", script = "", policy = "", status = 200, listed = true }) {
   const h = headers({ privateLink: !listed });
+  const scripts = script + (/<ul class="posters">.* data-clip=/s.test(main) ? `\n<script type="module" src="/hover.js"></script>` : "");
   h.set("Content-Type", "text/html; charset=utf-8");
-  h.set("Content-Security-Policy", `default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${policy}`);
+  h.set("Content-Security-Policy", `default-src 'none'; img-src 'self' data:; media-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${scripts ? "; script-src 'self'" : ""}${policy}`);
   // With no-referrer a browser posts this page's own form as Origin: null.
   h.set("Referrer-Policy", "same-origin");
   const url = ORIGIN + path, image = ORIGIN + picture.path;
@@ -159,7 +163,7 @@ function render({ title, description, path, picture = SHOWCASE, main, above = ""
 <title>${e(title)}${path === "/" ? "" : " · Lerping@Home"}</title>${tags}
 <link rel="icon" href="/images/icon.png"><link rel="apple-touch-icon" href="/images/icon-large.png">
 <style>${CSS}${css}
-</style>${script}
+</style>${scripts}
 </head>
 <body>
 ${above ? above(masthead) : masthead}
@@ -184,7 +188,8 @@ function blurb(row) {
   return row.summary ? `${row.summary.replace(/([^.!?…])$/u, "$1.")} ${fact}` : fact;
 }
 
-const poster = (digest, alt, lazy) => `<img class="poster" src="${blobPath(digest)}" alt="${e(alt)}"${lazy ? ' loading="lazy"' : ""}>`;
+// scripts/hover.mjs recorded what a poster plays; docs/hover.js plays it in the grids.
+const poster = (digest, alt, lazy) => `<img class="poster" src="${blobPath(digest)}" alt="${e(alt)}"${HOVER[digest] ? ` data-clip="/clips/${HOVER[digest]}.mp4"` : ""}${lazy ? ' loading="lazy"' : ""}>`;
 const tile = ({ image, title, note, href }) =>
   `<li><a href="${e(href)}">${image}<strong>${e(title)}</strong>${note ? `<span class="note">${e(note)}</span>` : ""}</a></li>`;
 
@@ -252,7 +257,7 @@ ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built
   const up = shelf ? pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }) : row.kind === "collection" ? "/collections" : "/screensavers";
   return render({ title: row.title, description: blurb(row), path: pagePath(row), picture: preview(row), main,
     script: `\n<script defer src="/close.js" data-up="${e(up)}"></script>${OPEN_SCRIPT}${given ? `<script type="module" src="/play/player.js"></script>` : ""}`,
-    policy: `; script-src 'self'${given ? "; connect-src 'self'; worker-src 'self'" : ""}` });
+    policy: given ? "; connect-src 'self'; worker-src 'self'" : "" });
 }
 
 const builtIn = async (ctx) => (await ctx.db.prepare(`SELECT * FROM public_listings
@@ -288,7 +293,7 @@ async function homePage(ctx) {
   return render({
     title: "Lerping@Home: screensavers for Mac", path: "/", css: HOME_CSS,
     description: "Collections of screensavers for Mac, drawn live by its graphics chip: landscapes, 3D captures, simulations, fractals and more. Free and open source.",
-    script: `\n<script type="module" src="/home.js"></script>`, policy: "; script-src 'self'; media-src 'self'",
+    script: `\n<script type="module" src="/home.js"></script>`,
     above: (masthead) => `<div class="stage">${first ? `<video class="on" muted playsinline preload="none" poster="${first.still}" src="${first.video}"></video><video muted playsinline></video>` : ""}
 ${masthead}
 <div><div class="pitch"><h1>Screensavers for Mac</h1><p>Pick a collection. Your Mac plays it when you step away.</p><a class="button primary" href="#get">Get the app</a></div>
@@ -388,7 +393,7 @@ export function postcardPage(ctx, { entry, status = 200, privateLink = false }) 
   const members = entry.members?.map((member) => `<li><a href="${e(route(member))}">${e(member.title)}</a></li>`).join("");
   return render({
     title, description: description ?? `A screensaver for Mac by ${artist.name}.`, path: `/p/v1/${record.kind}/${entry.id}`, listed: !privateLink,
-    script: `\n${OPEN_SCRIPT}`, policy: "; script-src 'self'",
+    script: `\n${OPEN_SCRIPT}`,
     main: `<article${still ? ` class="share"><div><img class="poster" style="aspect-ratio:auto" src="${e(still)}" alt="Still from ${e(title)}"></div>` : ">"}<div class="facts">
 <h1>${e(title)}</h1><p class="dim">By ${e(artist.name)}</p>${description ? `<p>${e(description)}</p>` : ""}${credits}${members ? `<ul class="names">${members}</ul>` : ""}
 <div class="actions">${open(`open/v1/${record.kind}/${entry.id}`)}</div>${UNOPENED}

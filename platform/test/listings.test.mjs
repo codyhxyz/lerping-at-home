@@ -9,6 +9,7 @@ import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
 import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
 import clips from "../src/clips.json" with { type: "json" };
+import hover from "../src/hover.json" with { type: "json" };
 import play from "../src/play.json" with { type: "json" };
 
 const ORIGIN = "https://lerping.codyh.xyz";
@@ -846,6 +847,22 @@ test("what a browser can draw has a Play button; everything else says it needs t
   assert.ok(nothing.html.includes(`value="&quot;&gt;&lt;script&gt;"`) && !nothing.html.includes("<script"));
   assert.match(nothing.html, /noindex/);
   assert.match((await page("/screensavers")).html, new RegExp(`rel="canonical" href="${ORIGIN}/screensavers"`));
+});
+
+test("a poster in a grid plays its clip, and a page with none to play has no script for it", async (t) => {
+  const f = platform(t), name = digest("water moves"), script = `<script type="module" src="/hover.js"></script>`;
+  assert.ok(!(await (await f.call("/c/lerping/scenes")).text()).includes(script));
+  hover[digest(WATER)] = name;
+  t.after(() => { delete hover[digest(WATER)]; });
+  for (const path of ["/c/lerping/scenes", "/collections", "/screensavers", "/by/lerping"]) {
+    const response = await f.call(path), html = await response.text();
+    assert.match(html, new RegExp(`<ul class="posters">[\\s\\S]*<img class="poster" src="${blobPath(digest(WATER))}"[^>]* data-clip="/clips/${name}\\.mp4"`), path);
+    assert.ok(html.includes(script), path);
+    assert.match(response.headers.get("Content-Security-Policy"), /media-src 'self';.*script-src 'self'/, path);
+  }
+  // Its own page shows one poster, which is nothing to choose between.
+  assert.ok(!(await (await f.call("/s/lerping/water")).text()).includes(script));
+  assert.equal((await f.call("/hover.js")).status, 200);
 });
 
 test("a clip answers ranges, and its path opens nothing else in the bucket", async (t) => {
