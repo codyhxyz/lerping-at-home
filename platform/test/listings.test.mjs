@@ -694,7 +694,7 @@ test("a shared page unfurls, opens in the app, and survives hostile text", async
   const response = await f.call("/c/ada/neon-nights");
   const html = await response.text();
   assert.equal(response.status, 200);
-  assert.deepEqual(scripts(html), ['<script defer src="/close.js" data-up="/collections">']);
+  assert.deepEqual(scripts(html), ['<script defer src="/close.js" data-up="/collections">', '<script defer src="/open.js">']);
   assert.ok(html.includes("&quot;&gt;&lt;script&gt;alert(1)&lt;/script&gt;&amp;&#39;"));
   assert.match(response.headers.get("Content-Security-Policy"), /default-src 'none'/);
   const meta = (name) => html.match(new RegExp(`<meta (?:property|name)="${name}" content="([^"]*)">`))?.[1];
@@ -707,8 +707,11 @@ test("a shared page unfurls, opens in the app, and survives hostile text", async
   const card = await f.call(blobPath(digest(CARD)));
   assert.deepEqual([card.status, card.headers.get("Content-Type"), card.headers.get("X-Robots-Tag")], [200, "image/jpeg", null]);
   assert.equal(html.match(/class="button primary"/g).length, 1);
-  assert.ok(html.includes(`<a class="button primary" href="lerp://collection/ada/neon-nights">Open in Lerping</a>`));
-  assert.match(html, /href="\/#get">Get the app/);
+  // One button. Where to get the app shows once it has been pressed.
+  assert.deepEqual(html.match(/<div class="actions">.*?<\/div>/s)[0].match(/<a [^>]*>/g), [`<a class="button primary" href="lerp://collection/ada/neon-nights" data-open>`]);
+  assert.match(html, /id="unopened" hidden>[^<]*<a href="\/#get">Get the app/);
+  assert.equal((await f.call("/open.js")).status, 200);
+  assert.ok(html.includes(`By <a href="/by/ada">ada</a>`));
   assert.ok(html.includes(`<li><a href="/s/lerping/water"><span class="art"><img class="poster"`));
   assert.match(html, /<ul class="names" aria-label="Screensavers"><li>&quot;&gt;&lt;script/);
 
@@ -742,13 +745,33 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
   assert.match(await robots.text(), new RegExp(`Sitemap: ${ORIGIN}/sitemap.xml`));
   const xml = await (await f.call("/sitemap.xml")).text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1].slice(ORIGIN.length)).sort(),
-    ["/", "/c/ada/neon-nights", "/c/lerping/fractals", "/c/lerping/scenes", "/collections", "/s/lerping/mandelbulb", "/s/lerping/overworld", "/s/lerping/water", "/screensavers"]);
+    ["/", "/by/ada", "/by/lerping", "/c/ada/neon-nights", "/c/lerping/fractals", "/c/lerping/scenes", "/collections", "/s/lerping/mandelbulb", "/s/lerping/overworld", "/s/lerping/water", "/screensavers"]);
   for (const path of ["/c/ada/waiting", "/c/ada/nothing", "/c/ADA/x", "/s/lerping/scenes", "/c/%3Cscript%3E/x"]) {
     const missing = await f.call(path);
     assert.deepEqual([missing.status, missing.headers.get("X-Robots-Tag")], [404, "noindex, nofollow"], path);
     assert.doesNotMatch(await missing.text(), /<script|og:image/);
   }
   assert.equal((await f.call("/c/lerping/scenes", { method: "HEAD" })).status, 200);
+});
+
+test("an author's page has everything of theirs that is on show, and nothing else", async (t) => {
+  const f = platform(t), ada = await f.account("ada"), bob = await f.account("bob");
+  const links = (html) => [...html.matchAll(/<li><a href="([^"]*)"/g)].map((m) => m[1]);
+  await f.submit(ada, BUILT_IN_ONLY);
+  assert.equal((await f.call("/by/ada")).status, 404, "nobody is named before something of theirs is approved");
+  await f.approve(ada, BUILT_IN_ONLY);
+  await f.approve(ada, { ...BUILT_IN_ONLY, kind: "screensaver", slug: "deep-water", title: "Deep Water" });
+  await f.submit(ada, { ...BUILT_IN_ONLY, slug: "waiting", title: "Waiting" });
+  await f.approve(bob, { ...BUILT_IN_ONLY, slug: "his" });
+  const html = await (await f.call("/by/ada")).text();
+  assert.deepEqual(links(html), ["/c/ada/neon-nights", "/s/ada/deep-water"]);
+  assert.match(html, /<h1>ada<\/h1>/);
+  assert.match(html, /content="1 collection and 1 screensaver for Mac by ada\."/);
+  assert.ok(html.includes(`<link rel="canonical" href="${ORIGIN}/by/ada">`));
+  const ours = await (await f.call("/by/lerping")).text();
+  assert.match(ours, /<h1>Lerping@Home<\/h1>/);
+  assert.deepEqual(links(ours).toSorted(), ["/c/lerping/fractals", "/c/lerping/scenes", "/s/lerping/mandelbulb", "/s/lerping/overworld", "/s/lerping/water"]);
+  for (const path of ["/by/nobody", "/by/ADA", "/by/"]) assert.equal((await f.call(path)).status, 404, path);
 });
 
 test("the homepage plays a clip for each collection, says which are extras, and shows the community's", async (t) => {
@@ -797,7 +820,7 @@ test("what a browser can draw has a Play button; everything else says it needs t
   assert.doesNotMatch(without.policy, /connect-src|worker-src/);
 
   // Escape goes up to the collection a screensaver is in.
-  assert.deepEqual(scripts(without.html), ['<script defer src="/close.js" data-up="/c/lerping/scenes">']);
+  assert.deepEqual(scripts(without.html), ['<script defer src="/close.js" data-up="/c/lerping/scenes">', '<script defer src="/open.js">']);
   assert.match(without.policy, /script-src 'self'/);
   assert.equal((await f.call("/close.js")).status, 200);
 

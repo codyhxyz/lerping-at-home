@@ -203,6 +203,7 @@ Origin `https://lerping.codyh.xyz`. JSON, `no-store`. `Authorization: Bearer
 | `GET /api/v1/admin/blobs/<hex>` | admin | Pending bytes, for the reviewer |
 | `GET /api/v1/admin/reports` | admin | Open reports. `POST {"id"}` resolves one. |
 | `GET /c/<owner>/<slug>`, `/s/<owner>/<slug>` | | Page with `og:` tags and the poster. The link people share. |
+| `GET /by/<owner>` | | Page of everything one author has on show. Their name on a listing's page links to it. |
 | `GET /` | | Homepage: the built-in collections, recommended and extras, over clips of them, then the best liked community ones. |
 | `GET /collections` | | Page of approved and built-in collections. |
 

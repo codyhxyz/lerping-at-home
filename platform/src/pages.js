@@ -1,4 +1,4 @@
-import { blobPath, browse, coverOf, findListing, pagePath, searchShipped, shipped } from "./listings.js";
+import { blobPath, browse, byOwner, coverOf, findListing, pagePath, searchShipped, shipped } from "./listings.js";
 import { ORIGIN, escapeHTML as e, headers } from "./postcards.js";
 import CLIPS from "./clips.json" with { type: "json" };
 import PLAY from "./play.json" with { type: "json" };
@@ -6,6 +6,7 @@ import PLAY from "./play.json" with { type: "json" };
 // The pages people share. They work with no script: the poster, what is in the
 // set, and one button that opens it on the Mac.
 
+const AUTHOR = /^\/by\/([a-z0-9-]{2,40})$/;
 const PAGE = /^\/([cs])\/([a-z0-9-]{2,40})\/([a-z0-9-]{2,40})$/;
 const SOURCE = "https://github.com/codyhxyz/lerping-at-home";
 const SHOWCASE = { path: "/images/social.jpg", width: 1200, height: 630, alt: "Six Lerping@Home screensavers side by side" };
@@ -165,12 +166,19 @@ function render({ title, description, path, picture = SHOWCASE, main, above = ""
 <body>
 ${above ? above(masthead) : masthead}
 <main>${main}</main>
-<footer><a href="/screensavers">Screensavers</a><a href="/collections">Collections</a><a href="${SOURCE}">Source and credits</a></footer>
+<footer><a href="/screensavers">Screensavers</a><a href="/collections">Collections</a><a href="/#get">Get the app</a><a href="${SOURCE}">Source and credits</a></footer>
 </body>
 </html>`, { status, headers: h });
 }
 
-const by = (row) => row.built_in ? "Lerping@Home" : row.owner;
+const nameOf = (owner) => owner === "lerping" ? "Lerping@Home" : owner;
+const by = (row) => nameOf(row.owner);
+const authorPath = (owner) => `/by/${owner}`;
+// A page cannot ask whether the app is installed, so it offers the app only to
+// someone who has pressed the button. docs/open.js shows the line.
+const open = (link, primary = true) => `<a class="button${primary ? " primary" : ""}" href="lerp://${e(link)}" data-open>Open in Lerping</a>`;
+const UNOPENED = `<p class="dim" role="status" id="unopened" hidden>Didn’t open? <a href="/#get">Get the app</a></p>`;
+const OPEN_SCRIPT = `<script defer src="/open.js"></script>`;
 const works = (row) => Map.groupBy(JSON.parse(row.items), (item) => `${item.shader} ${item.source ?? ""}`);
 function blurb(row) {
   const count = works(row).size;
@@ -214,6 +222,14 @@ function looks(row, catalogue) {
   return names.length ? `<ul class="names dim" aria-label="Looks">${names.map((name) => `<li>${e(name)}</li>`).join("")}</ul>` : "";
 }
 
+// Unfurlers crop to a landscape frame and would take the middle out of a
+// portrait poster, so they get the card made from it when it was reviewed.
+function preview(row) {
+  const alt = `Poster for ${row.title}`;
+  return row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
+    : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
+}
+
 async function listingPage(ctx, row) {
   const catalogue = await shipped(ctx, [row]);
   const cover = coverOf(row, catalogue);
@@ -228,20 +244,16 @@ async function listingPage(ctx, row) {
     given.features ? ` data-features="${given.features.join(" ")}"` : ""}>Play${given.bytes ? ` · ${Math.round(given.bytes / 1e6)} MB` : ""}</button>` : "";
   const main = `<article${cover ? ` class="share${row.kind === "collection" ? " lead" : ""}"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
 ${shelf ? `<p><a href="${e(pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }))}">${e(shelf.shelf_title)}</a></p>
-` : ""}<h1>${e(row.title)}</h1><p class="dim">By ${e(by(row))}</p>
+` : ""}<h1>${e(row.title)}</h1><p class="dim">By <a href="${e(authorPath(row.owner))}">${e(by(row))}</a></p>
 ${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="dim">${totals}</p>` : ""}
-<div class="actions">${play}<a class="button${given ? "" : " primary"}" href="lerp://${e(row.id)}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
+<div class="actions">${play}${open(row.id, !given)}</div>${UNOPENED}
 ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built_in ? "" : `<details class="dim"><summary>Report</summary>
 <form method="post" action="/api/v1/reports"><input type="hidden" name="target" value="${e(row.id)}">
 <label>What is wrong? <input type="text" name="reason" required maxlength="1000"></label><button>Send</button></form></details>`}
 </div></article>${row.kind === "collection" ? contents(row, catalogue) : ""}`;
-  // Unfurlers crop to a landscape frame and would take the middle out of a
-  // portrait poster, so they get the card made from it when it was reviewed.
-  const picture = row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
-    : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
   const up = shelf ? pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }) : row.kind === "collection" ? "/collections" : "/screensavers";
-  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture, main,
-    script: `\n<script defer src="/close.js" data-up="${e(up)}"></script>${given ? `<script type="module" src="/play/player.js"></script>` : ""}`,
+  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture: preview(row), main,
+    script: `\n<script defer src="/close.js" data-up="${e(up)}"></script>${OPEN_SCRIPT}${given ? `<script type="module" src="/play/player.js"></script>` : ""}`,
     policy: `; script-src 'self'${given ? "; connect-src 'self'; worker-src 'self'" : ""}` });
 }
 
@@ -313,6 +325,32 @@ async function collectionsPage(ctx, cursor) {
   });
 }
 
+function tiles(rows, catalogue, credited) {
+  const [pictured, bare] = [true, false].map((want) => rows.filter((row) => Boolean(coverOf(row, catalogue)) === want));
+  return gallery(pictured.map((row) => tile({ image: cover(row, catalogue, true), title: row.title, note: credited ? `By ${row.owner}` : "", href: pagePath(row) })),
+    bare.map((row) => `<li><a href="${e(pagePath(row))}">${e(row.title)}${flag(JSON.parse(row.items))}</a></li>`));
+}
+/// Shipped screensavers, a section to each collection.
+const byCollection = (rows, catalogue) => [...Map.groupBy(rows, (row) => row.shelf_slug)].map(([, list]) => {
+  const [{ shelf_title, shelf_kind, shelf_owner, shelf_slug }] = list;
+  return `<section><h2>${shelf_slug ? `<a href="${e(pagePath({ kind: shelf_kind, owner: shelf_owner, slug: shelf_slug }))}">${e(shelf_title)}</a>` : "More"}</h2>${tiles(list, catalogue)}</section>`;
+});
+
+/// Everything one author has on show: collections, then screensavers.
+async function authorPage(ctx, owner) {
+  const rows = await byOwner(ctx, owner);
+  if (!rows.length) return unavailable(404);
+  const catalogue = await shipped(ctx, rows), name = nameOf(owner);
+  const [collections, screensavers] = ["collection", "screensaver"].map((kind) => rows.filter((row) => row.kind === kind));
+  const count = (n, word) => n ? `${n} ${word}${n === 1 ? "" : "s"}` : "";
+  const total = [count(collections.length, "collection"), count(screensavers.length, "screensaver")].filter(Boolean).join(" and ");
+  const alone = owner === "lerping" ? byCollection(await searchShipped(ctx, ""), catalogue).join("")
+    : screensavers.length ? `<section><h2>Screensavers</h2>${tiles(screensavers, catalogue)}</section>` : "";
+  return render({ title: name, description: `${total} for Mac by ${name}.`, path: authorPath(owner), css: SEARCH_CSS,
+    picture: owner === "lerping" ? SHOWCASE : preview(rows[0]),
+    main: `<h1>${e(name)}</h1><div class="found">${shelf("Collections", collections, catalogue)}${alone}</div>` });
+}
+
 /// Every screensaver, or the ones that match, by collection.
 async function searchPage(ctx, query) {
   const q = (query.get("q") ?? "").trim(), here = query.get("plays") === "browser", cursor = query.get("cursor");
@@ -323,16 +361,8 @@ async function searchPage(ctx, query) {
     const text = new URLSearchParams(Object.entries({ q, plays: here ? "browser" : "", ...more }).filter(([, value]) => value)).toString();
     return e(`/screensavers${text && `?${text}`}`);
   };
-  const tiles = (list, credited) => {
-    const [pictured, bare] = [true, false].map((want) => list.filter((row) => Boolean(coverOf(row, catalogue)) === want));
-    return gallery(pictured.map((row) => tile({ image: cover(row, catalogue, true), title: row.title, note: credited ? `By ${row.owner}` : "", href: pagePath(row) })),
-      bare.map((row) => `<li><a href="${e(pagePath(row))}">${e(row.title)}${flag(JSON.parse(row.items))}</a></li>`));
-  };
-  const groups = [...Map.groupBy(ours, (row) => row.shelf_slug)].map(([, list]) => {
-    const [{ shelf_title, shelf_kind, shelf_owner, shelf_slug }] = list;
-    return `<section><h2>${shelf_slug ? `<a href="${e(pagePath({ kind: shelf_kind, owner: shelf_owner, slug: shelf_slug }))}">${e(shelf_title)}</a>` : "More"}</h2>${tiles(list)}</section>`;
-  });
-  if (rows.length) groups.push(`<section><h2>Community</h2>${tiles(rows, true)}</section>`);
+  const groups = byCollection(ours, catalogue);
+  if (rows.length) groups.push(`<section><h2>Community</h2>${tiles(rows, catalogue, true)}</section>`);
   return render({
     title: "Screensavers", path: "/screensavers", listed: !q && !here && !cursor, css: SEARCH_CSS,
     description: "Every Lerping@Home screensaver for Mac: landscapes, 3D captures, simulations, fractals, gradients and patterns. Many play right in the browser.",
@@ -359,9 +389,10 @@ export function postcardPage(ctx, { entry, status = 200, privateLink = false }) 
   const members = entry.members?.map((member) => `<li><a href="${e(route(member))}">${e(member.title)}</a></li>`).join("");
   return render({
     title, description: description ?? `A screensaver for Mac by ${artist.name}.`, path: `/p/v1/${record.kind}/${entry.id}`, listed: !privateLink,
+    script: `\n${OPEN_SCRIPT}`, policy: "; script-src 'self'",
     main: `<article${still ? ` class="share"><div><img class="poster" style="aspect-ratio:auto" src="${e(still)}" alt="Still from ${e(title)}"></div>` : ">"}<div class="facts">
 <h1>${e(title)}</h1><p class="dim">By ${e(artist.name)}</p>${description ? `<p>${e(description)}</p>` : ""}${credits}${members ? `<ul class="names">${members}</ul>` : ""}
-<div class="actions"><a class="button primary" href="lerp://open/v1/${record.kind}/${entry.id}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
+<div class="actions">${open(`open/v1/${record.kind}/${entry.id}`)}</div>${UNOPENED}
 ${license ? `<p class="dim">License: ${e(license)}</p>` : ""}</div></article>`,
   });
 }
@@ -374,7 +405,8 @@ function plainText(body, type) {
 async function sitemap(ctx) {
   const { results } = await ctx.db.prepare(`SELECT kind, owner, slug, updated_at FROM public_listings
     ORDER BY built_in DESC, approved_at, id LIMIT 49000`).all();
-  const pages = [{ path: "/" }, { path: "/screensavers" }, { path: "/collections" }, ...results.map((row) => ({ path: pagePath(row), changed: row.updated_at.slice(0, 10) }))];
+  const pages = [{ path: "/" }, { path: "/screensavers" }, { path: "/collections" },
+    ...[...new Set(results.map((row) => row.owner))].map((owner) => ({ path: authorPath(owner) })), ...results.map((row) => ({ path: pagePath(row), changed: row.updated_at.slice(0, 10) }))];
   return plainText(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(({ path, changed }) => `<url><loc>${e(ORIGIN + path)}</loc>${changed ? `<lastmod>${changed}</lastmod>` : ""}</url>`).join("\n")}
@@ -390,7 +422,9 @@ export async function listingPages(ctx, url) {
   // Pictures live under /api/, and a link preview obeys robots.txt.
   if (url.pathname === "/robots.txt") return plainText(`User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain");
   if (url.pathname === "/sitemap.xml") return sitemap(ctx);
-  if (!/^\/[cs]\//.test(url.pathname)) return undefined;
+  const [, author] = url.pathname.match(AUTHOR) ?? [];
+  if (author) return authorPage(ctx, author);
+  if (!/^\/(?:[cs]|by)\//.test(url.pathname)) return undefined;
   const [, letter, owner, slug] = url.pathname.match(PAGE) ?? [];
   if (!letter) return unavailable(404);
   const { status, row } = await findListing(ctx, `${letter === "c" ? "collection" : "screensaver"}/${owner}/${slug}`);

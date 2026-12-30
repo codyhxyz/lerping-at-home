@@ -88,6 +88,13 @@ export async function searchShipped(ctx, q) {
   return results;
 }
 
+/// All that one author has on show, the best liked first and the app's in its own order.
+export async function byOwner(ctx, owner) {
+  const { results } = await ctx.db.prepare(`SELECT * FROM public_listings WHERE owner = ?
+    ORDER BY position, score DESC, favorites DESC, installs DESC, id DESC`).bind(owner).all();
+  return results;
+}
+
 /// `shaders`, when given, leaves only screensavers that are one of these as shipped.
 export async function browse(ctx, { kind, sort, q, cursor, shaders = null }) {
   check(!kind || ["collection", "screensaver"].includes(kind), "Unknown kind");

@@ -106,7 +106,7 @@ Blocking a handle leaves what is approved up; revoke that. A blocked account can
 
 ## Bindings and security
 
-- Use an account-owned D1 database and **private** R2 bucket. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*`, `/c/*`, `/s/*`, `/collections` and `/api/*`.
+- Use an account-owned D1 database and **private** R2 bucket. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*`, `/c/*`, `/s/*`, `/by/*`, `/collections` and `/api/*`.
 - Collections accounts are 32 random bytes the app keeps; `accounts` holds only their SHA-256. There is no email and no recovery. New accounts are limited by address (an IPv6 /64 counts as one), opinions and submissions by account. `SUBMISSIONS_A_DAY` in `wrangler.toml` is the most one account can send in a day.
 - Keep `run_worker_first = true` so that `docs/index.html` cannot answer for the homepage on this host.
 - For postcard publishing only: configure a Cloudflare Access self-hosted application to cover only `/api/v1/publish`, `/api/v1/nominations`, and `/api/v1/receipts/*`. Require email OTP or an IdP that supplies verified email; do not use Bypass, Service Auth, or an IdP that permits unverified email. Enter the team issuer (`https://<team>.cloudflareaccess.com`) and the application AUD in `wrangler.toml`. The Worker also verifies the RS256 assertion against the team's published public keys, including issuer, audience, time window, application type, and email. Sending an email field in a request does not authenticate it. Reports are anonymous and rate limited.
