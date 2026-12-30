@@ -103,3 +103,125 @@ CREATE VIEW public_artifacts AS
     UNION
     SELECT l.artifact_id FROM lineage l JOIN hidden h ON l.target_id = h.id
   ) SELECT a.* FROM artifacts a WHERE a.id NOT IN (SELECT id FROM hidden);
+
+-- Collections (docs/collections.md). An account is a random token; only its
+-- digest is kept, so a copy of this table signs nobody in.
+CREATE TABLE accounts (
+  id TEXT PRIMARY KEY,
+  token_sha256 TEXT NOT NULL UNIQUE CHECK(length(token_sha256) = 64),
+  handle TEXT UNIQUE,
+  created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+) STRICT;
+
+-- `version` points at the approved listing_versions row on show; 0 is none.
+-- The counters belong to the triggers below and nothing else writes them.
+CREATE TABLE listings (
+  id TEXT PRIMARY KEY,
+  kind TEXT NOT NULL CHECK(kind IN ('collection', 'screensaver')),
+  owner TEXT NOT NULL,
+  slug TEXT NOT NULL,
+  account_id TEXT REFERENCES accounts(id),
+  built_in INTEGER NOT NULL DEFAULT 0 CHECK(built_in IN (0, 1)),
+  position INTEGER,
+  version INTEGER NOT NULL DEFAULT 0 CHECK(version >= 0),
+  approved_at TEXT, -- the first approval, so an update does not make a listing new again
+  updated_at TEXT,
+  likes INTEGER NOT NULL DEFAULT 0 CHECK(likes >= 0),
+  dislikes INTEGER NOT NULL DEFAULT 0 CHECK(dislikes >= 0),
+  favorites INTEGER NOT NULL DEFAULT 0 CHECK(favorites >= 0),
+  installs INTEGER NOT NULL DEFAULT 0 CHECK(installs >= 0),
+  -- Wilson lower bound at 95%, rounded so that "no evidence" is one value and
+  -- the tie-breakers get their turn.
+  score REAL GENERATED ALWAYS AS (CASE WHEN likes = 0 THEN 0.0 ELSE round(
+    ((likes + 1.9208) / (likes + dislikes)
+      - 1.96 * sqrt(1.0 * likes * dislikes / (likes + dislikes) + 0.9604) / (likes + dislikes))
+    / (1 + 3.8416 / (likes + dislikes)), 9) END) STORED,
+  CHECK(id = kind || '/' || owner || '/' || slug),
+  CHECK((built_in = 1) = (owner = 'lerping')),
+  CHECK((built_in = 1) = (account_id IS NULL)),
+  CHECK(version = 0 OR (approved_at IS NOT NULL AND updated_at IS NOT NULL))
+) STRICT;
+CREATE INDEX listings_top ON listings(score, favorites, installs, id);
+CREATE INDEX listings_new ON listings(approved_at, id);
+CREATE INDEX listings_account ON listings(account_id);
+
+CREATE TABLE listing_versions (
+  listing_id TEXT NOT NULL REFERENCES listings(id),
+  version INTEGER NOT NULL CHECK(version > 0),
+  -- 'replaced' is a submission its author superseded before it was reviewed.
+  state TEXT NOT NULL CHECK(state IN ('pending', 'approved', 'rejected', 'replaced')),
+  title TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  license TEXT,
+  items TEXT NOT NULL CHECK(json_valid(items) AND json_type(items) = 'array'),
+  poster TEXT REFERENCES blobs(sha256),
+  poster_width INTEGER,
+  poster_height INTEGER,
+  card TEXT REFERENCES blobs(sha256), -- the 1200x630 link preview, made at review
+  reason TEXT,
+  created_at TEXT NOT NULL,
+  reviewed_at TEXT,
+  PRIMARY KEY(listing_id, version),
+  CHECK((poster IS NULL) = (poster_width IS NULL) AND (poster IS NULL) = (poster_height IS NULL))
+) STRICT;
+CREATE UNIQUE INDEX one_pending_version ON listing_versions(listing_id) WHERE state = 'pending';
+
+CREATE TABLE listing_blobs (
+  listing_id TEXT NOT NULL,
+  version INTEGER NOT NULL,
+  sha256 TEXT NOT NULL REFERENCES blobs(sha256),
+  content_type TEXT NOT NULL,
+  PRIMARY KEY(listing_id, version, sha256),
+  FOREIGN KEY(listing_id, version) REFERENCES listing_versions(listing_id, version)
+) STRICT;
+CREATE INDEX listing_blob_references ON listing_blobs(sha256);
+
+-- What the app ships, written by scripts/seed.mjs. A submission may name only
+-- these without a source.
+CREATE TABLE catalogue (
+  shader TEXT PRIMARY KEY,
+  title TEXT NOT NULL,
+  listing_id TEXT NOT NULL UNIQUE REFERENCES listings(id),
+  collection_id TEXT REFERENCES listings(id),
+  presets TEXT NOT NULL CHECK(json_valid(presets) AND json_type(presets) = 'array')
+) STRICT;
+
+CREATE TABLE opinions (
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  listing_id TEXT NOT NULL REFERENCES listings(id),
+  vote INTEGER NOT NULL CHECK(vote IN (-1, 0, 1)),
+  favorite INTEGER NOT NULL CHECK(favorite IN (0, 1)),
+  PRIMARY KEY(account_id, listing_id)
+) STRICT;
+CREATE TABLE installs (
+  account_id TEXT NOT NULL REFERENCES accounts(id),
+  listing_id TEXT NOT NULL REFERENCES listings(id),
+  PRIMARY KEY(account_id, listing_id)
+) STRICT;
+
+-- Counting in the same statement that stores the opinion is what keeps the two
+-- in step however often, and however concurrently, a client repeats itself.
+CREATE TRIGGER opinion_added AFTER INSERT ON opinions BEGIN
+  UPDATE listings SET likes = likes + (NEW.vote = 1), dislikes = dislikes + (NEW.vote = -1),
+    favorites = favorites + NEW.favorite WHERE id = NEW.listing_id;
+END;
+CREATE TRIGGER opinion_changed AFTER UPDATE ON opinions BEGIN
+  UPDATE listings SET likes = likes + (NEW.vote = 1) - (OLD.vote = 1),
+    dislikes = dislikes + (NEW.vote = -1) - (OLD.vote = -1),
+    favorites = favorites + NEW.favorite - OLD.favorite WHERE id = NEW.listing_id;
+END;
+CREATE TRIGGER install_added AFTER INSERT ON installs BEGIN
+  UPDATE listings SET installs = installs + 1 WHERE id = NEW.listing_id;
+END;
+
+CREATE VIEW withdrawn_versions AS
+  SELECT v.listing_id, v.version FROM listing_versions v JOIN revocations k ON k.target = v.listing_id
+  UNION
+  SELECT b.listing_id, b.version FROM listing_blobs b JOIN revocations k ON k.target = 'blob:sha256:' || b.sha256;
+
+-- The only door to listing content for anyone but the reviewer.
+CREATE VIEW public_listings AS
+  SELECT l.*, v.title, v.summary, v.license, v.items, v.poster, v.poster_width, v.poster_height, v.card
+  FROM listings l JOIN listing_versions v ON v.listing_id = l.id AND v.version = l.version
+  WHERE v.state = 'approved' AND NOT EXISTS (
+    SELECT 1 FROM withdrawn_versions w WHERE w.listing_id = v.listing_id AND w.version = v.version);

@@ -1,5 +1,7 @@
 import { reference } from "./records.js";
 
+export const ORIGIN = "https://lerping.codyh.xyz";
+
 const freshHeaders = {
   "Cache-Control": "no-store",
   "X-Content-Type-Options": "nosniff",
@@ -17,10 +19,10 @@ export function json(value, status = 200, options) {
   return new Response(JSON.stringify(value), { status, headers: h });
 }
 
-async function site(env, path) {
+export async function site(env, path) {
   // Static asset binding requests do not re-enter the Worker router.
   if (!env.SITE) return null;
-  const res = await env.SITE.fetch(new Request(`https://lerping.app${path}`));
+  const res = await env.SITE.fetch(new Request(ORIGIN + path));
   return res.ok ? res : null;
 }
 export async function getEdition(env) {

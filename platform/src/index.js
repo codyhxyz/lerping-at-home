@@ -1,6 +1,8 @@
 import { canonicalJSON, sha256 } from "./canonical.js";
 import { isAdmin, verifiedEmail } from "./auth.js";
-import { HTTPError, check, object, prepareUpload, reference, requestJSON, text, validateParameters, validateRecord } from "./records.js";
+import { address, isListing, listingRoutes, requireListing } from "./listings.js";
+import { listingPages, reportReceived } from "./pages.js";
+import { HTTPError, check, object, prepareUpload, rate, reference, requestJSON, requestText, text, validateParameters, validateRecord } from "./records.js";
 import { artifactResponse, headers, json, lookup, page, postcard, stockTarget, visibleEdition } from "./postcards.js";
 
 const POSTCARD = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;
@@ -8,12 +10,9 @@ const ARTIFACT = /^\/api\/v1\/artifacts\/(piece|look|playlist)\/([0-9a-f]{64})$/
 const BLOB = /^\/api\/v1\/blobs\/([0-9a-f]{64})$/;
 const RECEIPT = /^\/api\/v1\/receipts\/([0-9a-f]{64})$/;
 const TAGS = { motion: ["still", "slow", "moderate", "brisk"], brightness: ["dim", "balanced", "bright"], medium: ["procedural", "simulation", "splat"] };
+const FORM = "application/x-www-form-urlencoded";
 const PRIVATE = { privateLink: true };
 const PUBLIC_ERROR = { privateLink: true, cors: true };
-
-async function rate(binding, key) {
-  if (binding) check((await binding.limit({ key })).success, "Please wait and try again", 429);
-}
 
 async function artistFor(db, email, data) {
   const existing = await db.prepare("SELECT id FROM artists WHERE verified_email = ?").bind(email).first();
@@ -166,13 +165,17 @@ function sliceRange(header, size) {
 async function blobResponse(ctx, request, digest) {
   const row = await ctx.db.prepare(`WITH authorized AS (
       SELECT s.content_type, a.listing FROM revision_blobs s JOIN public_artifacts a ON a.id = s.artifact_id WHERE s.sha256 = ?
+      UNION ALL
+      SELECT b.content_type, 'listed' FROM listing_blobs b JOIN public_listings p ON p.id = b.listing_id AND p.version = b.version WHERE b.sha256 = ?
     ) SELECT b.size,
       EXISTS (SELECT 1 FROM revocations WHERE target = ?) AS killed,
-      EXISTS (SELECT 1 FROM revision_blobs s JOIN withdrawn_artifacts w ON w.id = s.artifact_id WHERE s.sha256 = ?) AS withdrawn,
+      EXISTS (SELECT 1 FROM revision_blobs s JOIN withdrawn_artifacts w ON w.id = s.artifact_id WHERE s.sha256 = ?
+        UNION ALL SELECT 1 FROM listing_blobs b JOIN withdrawn_versions w ON w.listing_id = b.listing_id AND w.version = b.version
+          JOIN listings l ON l.id = b.listing_id AND l.version = b.version WHERE b.sha256 = ?) AS withdrawn,
       EXISTS (SELECT 1 FROM authorized WHERE listing = 'listed') AS listed,
       (SELECT CASE WHEN COUNT(DISTINCT content_type) > 1 THEN 'application/octet-stream' ELSE MIN(content_type) END FROM authorized) AS content_type
     FROM (SELECT 1) AS anchor LEFT JOIN blobs b ON b.sha256 = ?`)
-    .bind(digest, `blob:sha256:${digest}`, digest, digest).first();
+    .bind(digest, digest, `blob:sha256:${digest}`, digest, digest, digest).first();
   if (row.killed || (!row.content_type && row.withdrawn)) return json({ error: "Blob withdrawn" }, 410, PUBLIC_ERROR);
   if (!row.content_type) return json({ error: "Blob not found" }, 404, PUBLIC_ERROR);
   const h = headers({ privateLink: !row.listed, cors: true });
@@ -193,14 +196,18 @@ async function blobResponse(ctx, request, digest) {
 }
 
 async function handleReport(ctx, request) {
-  await rate(ctx.env.REPORT_LIMIT, request.headers.get("CF-Connecting-IP") || "local");
-  const data = await requestJSON(request, 4096);
-  const target = reference(data?.target);
+  await rate(ctx.env.REPORT_LIMIT, address(request));
+  // A listing's page has no script, so its form posts the fields itself.
+  const form = request.headers.get("Content-Type")?.startsWith(FORM);
+  const data = form ? Object.fromEntries(new URLSearchParams(await requestText(request, FORM, 4096))) : await requestJSON(request, 4096);
+  if (form) data.reason = data.reason?.replace(/\s+/g, " ").trim();
+  const target = isListing(data?.target) ? { value: data.target, listing: true } : reference(data?.target);
   check(object(data, ["target", "reason"]) && target && text(data.reason, 1200), "Invalid report");
-  check((await lookup(ctx, target)).status === 200, "Postcard not found", 404);
+  if (target.listing) await requireListing(ctx, target.value);
+  else check((await lookup(ctx, target)).status === 200, "Postcard not found", 404);
   await ctx.db.prepare("INSERT INTO reports (id, target, reason) VALUES (?, ?, ?)")
     .bind(crypto.randomUUID(), target.value, data.reason).run();
-  return json({ received: true }, 202, PRIVATE);
+  return form ? reportReceived(ctx) : json({ received: true }, 202, PRIVATE);
 }
 
 async function nominate(ctx, request, email) {
@@ -217,11 +224,14 @@ async function nominate(ctx, request, email) {
 async function revoke(ctx, request) {
   check(await isAdmin(request, ctx.env), "Administrator required", 401);
   const data = await requestJSON(request, 4096);
-  const target = reference(data?.target, ["piece", "look", "playlist", "blob"]);
+  const target = isListing(data?.target) ? data.target : reference(data?.target, ["piece", "look", "playlist", "blob"])?.value;
   check(object(data, ["target", "reason"]) && target && text(data.reason, 1200), "Invalid revocation");
-  await ctx.db.prepare("INSERT INTO revocations (target, reason) VALUES (?, ?) ON CONFLICT(target) DO NOTHING")
-    .bind(target.value, data.reason).run();
-  return json({ revoked: target.value }, 200, PRIVATE);
+  check(!isListing(target) || await ctx.db.prepare("SELECT 1 FROM listings WHERE id = ?").bind(target).first(), "Listing not found", 404);
+  await ctx.db.batch([
+    ctx.db.prepare("INSERT INTO revocations (target, reason) VALUES (?, ?) ON CONFLICT(target) DO NOTHING").bind(target, data.reason),
+    ctx.db.prepare("UPDATE reports SET state = 'resolved' WHERE target = ? AND state = 'new'").bind(target),
+  ]);
+  return json({ revoked: target }, 200, PRIVATE);
 }
 
 async function handle(request, env, fetcher) {
@@ -229,11 +239,13 @@ async function handle(request, env, fetcher) {
   const path = url.pathname;
   const method = request.method;
   const safe = method === "GET" || method === "HEAD";
-  if (method === "POST") {
+  if (!safe) {
     const origin = request.headers.get("Origin");
     check(!origin || origin === url.origin, "Cross-origin write denied", 403);
   }
   const ctx = { db: env.DB.withSession?.("first-primary") ?? env.DB, env };
+  const collections = await listingRoutes(ctx, request, url) ?? (safe && await listingPages(ctx, url));
+  if (collections) return collections;
   const api = path.match(ARTIFACT);
   const post = path.match(POSTCARD);
   if (safe && (api || post)) {

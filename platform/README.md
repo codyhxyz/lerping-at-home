@@ -1,29 +1,101 @@
-# Lerping postcard platform
+# Lerping platform
 
-The static edition in `docs/` is an offline editorial snapshot, with hash routes on any static host. The first-party Worker at `https://lerping.app` is authoritative for listed and unlisted links, the live catalog, publishing, and revocation. The front door does not create a GPU context until a visitor presses Play. Only known, pinned stock shaders are transpiled in the browser; published works use a poster and an optional recorded clip, never user-supplied GPU code.
+A Cloudflare Worker at `https://lerping.codyh.xyz`. It serves two things that share a database, a private bucket, a revocation list and a set of limits:
+
+- **Collections** ([docs/collections.md](../docs/collections.md) is the contract): the collections and screensavers people publish, install and vote on, their share pages, and the listings of everything built in.
+- **Postcards**: listed and unlisted postcard links, the live catalog, publishing, and revocation. The static edition in `docs/` is an offline editorial snapshot, with hash routes on any static host; this Worker is authoritative. The front door does not create a GPU context until a visitor presses Play. Only known, pinned stock shaders are transpiled in the browser; published works use a poster and an optional recorded clip, never user-supplied GPU code.
 
 ## Local checks
 
 Node 22.13+ runs the suite without dependencies. Tests exercise the Worker against SQLite using the real D1 migration, in-memory private R2, and signed Cloudflare Access test assertions.
 
 ```sh
-node --test platform/test/platform.test.mjs
-for file in docs/lerp-web/{engine,app}.js platform/src/*.js; do node --check "$file" || exit; done
+node --test platform/test/
 
 cd platform
 wrangler d1 migrations apply lerping-platform --local
-wrangler dev --local
+node scripts/seed.mjs ../build/collections.json --local
+wrangler dev --local --var ADMIN_TOKEN:$(openssl rand -hex 32)
 ```
+
+## Deploy
+
+Needs the `codyh.xyz` zone and R2 in the account, and Workers Paid: checking a submission (up to 9 MiB of base64, hashed) takes far more than the free plan's 10 ms of CPU. Run from the repository root.
+
+```sh
+# Once.
+cd platform
+wrangler d1 create lerping-platform              # put the id it prints in wrangler.toml, for REPLACE-WITH-D1-DATABASE-ID
+wrangler r2 bucket create lerping-private-media  # leave it private: no r2.dev, no public host
+wrangler d1 migrations apply lerping-platform --remote
+wrangler deploy                                  # also creates the lerping.codyh.xyz DNS record
+security add-generic-password -a lerping -s lerping-admin -w "$(openssl rand -hex 32)"
+security find-generic-password -s lerping-admin -w | tr -d '\n' | wrangler secret put ADMIN_TOKEN
+cd ..
+
+# Now, and after any release that adds, renames or removes a shader.
+make build/LerpPreview
+build/LerpPreview --collections-json > build/collections.json
+node platform/scripts/seed.mjs build/collections.json --posters <directory of slug.jpg> --remote
+
+# Check.
+curl -fsS https://lerping.codyh.xyz/api/v1/listings/collection/lerping/splats
+curl -fsS https://lerping.codyh.xyz/sitemap.xml
+```
+
+After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is the whole deploy. No Cloudflare Access application is needed for collections; without one, the three postcard routes that use it answer 401.
+
+### The seed
+
+`scripts/seed.mjs` makes the database match its input. It writes `seed.sql` and the pictures to `platform/.seed`, and `--local` or `--remote` applies them: pictures first, then the SQL. A listing gets a new version only when its words, contents or poster changed. A shader the input no longer names stops being shown, and its votes are kept for the day it returns. Votes are never touched.
+
+Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. The poster of anything that draws with Minecraft's textures is skipped and named in the output, because those textures are not ours to publish.
+
+### Link previews
+
+X, Slack, LinkedIn and most other unfurlers crop to about 1.91:1, which takes the middle out of a portrait poster. So a shared page's `og:image` is a 1200 by 630 card: the whole poster at one side, the title, author and summary beside it. `scripts/card.mjs` draws it once on the maintainer's Mac with the canvas in `sips`, when a listing is seeded or approved, and it is stored like any other picture. The Worker never draws anything. A listing approved without a card (a bare `curl` to the review route) uses its poster, with the poster's own size declared.
+
+## Review
+
+```sh
+export LERP_ORIGIN=https://lerping.codyh.xyz
+export LERP_ADMIN_TOKEN=$(security find-generic-password -s lerping-admin -w)
+node platform/scripts/review.mjs                        # what is waiting
+node platform/scripts/review.mjs show <target>          # text, items; source and poster saved to a folder
+node platform/scripts/review.mjs approve <target>
+node platform/scripts/review.mjs reject <target> <reason>
+node platform/scripts/review.mjs reports
+node platform/scripts/review.mjs resolve <report id>
+node platform/scripts/review.mjs revoke <listing id or blob:sha256:hex> <reason>
+```
+
+A target is a listing id and a version, `collection/ada/neon-nights@2`. An author who sends another update while you read moves the version on, and approving the one you read then fails instead of publishing something unseen.
+
+The Worker has already checked everything in the contract. What is left for a person: whose work it is and under what license; that the poster is of this collection and has nothing of Minecraft's in it; and that the source compiles, runs at a sane speed, and does not flash.
+
+Revoking a listing, or the bytes of any file in it, takes it out of lists, pages and blob serving at once, and resolves the open reports about it. A revoked id cannot be submitted to again. The author sees it as rejected, with the reason "Withdrawn".
 
 ## Bindings and security
 
-- Use an account-owned D1 database and **private** R2 bucket; replace the database ID in `wrangler.toml`. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*` and `/api/*`.
-- Associate the `lerping.app` custom domain. Keep `run_worker_first = true` so neither `/index.html` nor `/lerp-web/editorial.json` can bypass the Worker on this host.
-- Configure a Cloudflare Access self-hosted application to cover only `/api/v1/publish`, `/api/v1/nominations`, and `/api/v1/receipts/*`. Require email OTP or an IdP that supplies verified email; do not use Bypass, Service Auth, or an IdP that permits unverified email. Enter the team issuer (`https://<team>.cloudflareaccess.com`) and the application AUD in `wrangler.toml`. The Worker also verifies the RS256 assertion against the team's published public keys, including issuer, audience, time window, application type, and email. Sending an email field in a request does not authenticate it. Reports are anonymous and rate limited.
-- Set `ADMIN_TOKEN` with `wrangler secret put ADMIN_TOKEN`; use a separate random base64url token of at least 32 characters. Keep it out of source, browser clients, and logs. Rate-limit namespace IDs must not collide with other bindings in the account.
-- Apply the D1 migrations remotely only in the deployment environment. Operator D1/R2 access controls the manual review queue. No deployment or account setup is required to run the tests.
+- Use an account-owned D1 database and **private** R2 bucket. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*`, `/c/*`, `/s/*`, `/collections` and `/api/*`.
+- Collections accounts are 32 random bytes the app keeps; `accounts` holds only their SHA-256. There is no email and no recovery. New accounts are limited by address (an IPv6 /64 counts as one), opinions and submissions by account.
+- Keep `run_worker_first = true` so neither `/index.html` nor `/lerp-web/editorial.json` can bypass the Worker on this host.
+- For postcard publishing only: configure a Cloudflare Access self-hosted application to cover only `/api/v1/publish`, `/api/v1/nominations`, and `/api/v1/receipts/*`. Require email OTP or an IdP that supplies verified email; do not use Bypass, Service Auth, or an IdP that permits unverified email. Enter the team issuer (`https://<team>.cloudflareaccess.com`) and the application AUD in `wrangler.toml`. The Worker also verifies the RS256 assertion against the team's published public keys, including issuer, audience, time window, application type, and email. Sending an email field in a request does not authenticate it. Reports are anonymous and rate limited.
+- `ADMIN_TOKEN` is a random base64url token of at least 32 characters. Keep it out of source, browser clients, and logs. Rate-limit namespace IDs must not collide with other bindings in the account.
+- Operator D1/R2 access controls the manual postcard review queue. No deployment or account setup is required to run the tests.
 
-## Routes
+## Collections routes
+
+[docs/collections.md](../docs/collections.md) has the table and the shapes. What it leaves open:
+
+- A listing's `updatedAt` is when its current version was approved. `sort=new` orders by first approval, so an update does not make a listing new again. `sort=top` is the 95% Wilson lower bound on likes against dislikes, then favorites, then installs. Pages hold 30, and a cursor carries the last row's sort values, so other listings arriving, leaving or being voted on never shift the next page.
+- An `Item` may leave out a null `preset` or `source`, and a `Submission` a null `poster`. A community shader's short name follows the same pattern as a slug.
+- `me/listings` has one entry per listing, for its newest submission. Only the newest submission to a listing waits; an earlier one still waiting is replaced. An account can have 10 listings waiting.
+- An approved listing that is withdrawn answers 410. Anything never approved answers 404, as if it did not exist.
+- `GET /api/v1/admin/reports` lists open reports and `POST /api/v1/admin/reports` with `{id}` resolves one. `POST /api/v1/admin/reviews` also takes an optional `card`, the base64 link preview.
+- `POST /api/v1/reports` and `POST /api/v1/admin/revocations` take listing ids as targets. A share page reports with a plain form.
+
+## Postcard routes
 
 References are `<piece|look|playlist>:sha256:<64 lowercase hex>`. IDs are the lowercase SHA-256 of the UTF-8 RFC 8785 canonical v1 record, with no postcard presentation fields in the digest. JSON parsing rejects duplicate members, invalid Unicode, and non-finite numbers. The Mac URL is always `lerp://open/v1/<kind>/<hex>`; it has no query, fragment, or remote URL override.
 
@@ -37,11 +109,11 @@ References are `<piece|look|playlist>:sha256:<64 lowercase hex>`. IDs are the lo
 | `GET /api/v1/receipts/<hex>` | Verified owner reads quarantine/review status. Other users get 404. |
 | `POST /api/v1/nominations` | Verified artist submits `{target, note, artist?}` for editorial consideration. |
 | `POST /api/v1/reports` | Anonymous `{target, reason}` for a visible work. |
-| `POST /api/v1/admin/revocations` | Admin bearer token + `{target, reason}`; target is an artifact or `blob:sha256:<hex>`. |
+| `POST /api/v1/admin/revocations` | Admin bearer token + `{target, reason}`; target is an artifact, a listing id or `blob:sha256:<hex>`. |
 
 All JSON writes use `Content-Type: application/json`. Unlisted direct links and their exclusively unlisted bytes carry `X-Robots-Tag: noindex, nofollow`; unlisted is not private. API reads and postcard pages use `Cache-Control: no-store` so previously shared URLs cannot be fulfilled from the Worker/CDN cache after a withdrawal. The revocation query starts at the D1 primary and follows remix and playlist edges. Revoking a work removes bytes owned only by withdrawn works; if the same digest is legitimately shared by an independent live owner, revoke the digest itself to block all uses. Requests already in flight and copies already downloaded (including local stock shaders and the static edition) cannot be recalled. The browser rechecks the hosted artifact before starting playback.
 
-### Publishing and review
+### Publishing and review of postcards
 
 Submit a JSON object with these fields:
 
