@@ -299,7 +299,7 @@ async function collectionsPage(ctx, cursor) {
     path: "/collections", listed: !cursor, css: SHELF_CSS,
     main: `<h1>Collections</h1>${TIERS.map(([tier, title]) => shelf(title, ours.filter((row) => row.tier === tier), catalogue)).join("")}${shelf("Community", rows, catalogue)}${
       next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}${cursor ? "" : `<section class="about"><h2>What a collection is</h2>
-<p>A set of screensavers that belong together. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were. Install it again and your picks inside it come back.</p>
+<p>A set of screensavers that belong together. Open one here to see everything in it, and play the ones that run in a browser. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were. Install it again and your picks inside it come back.</p>
 <p>The first time you open the app it offers the four recommended collections, and the extras are there when you want them. The Minecraft one appears only if you have the game, because it is drawn with your own copy.</p>
 <p>Anyone with the app can publish one, under any free name and without an email address. A person checks each one before it is listed here, because a screensaver is code that runs on your Mac. Once it is up, people can like it, dislike it or keep it as a favorite.</p></section>`}`,
   });
