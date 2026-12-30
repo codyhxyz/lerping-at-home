@@ -760,6 +760,9 @@ test("the homepage plays a clip for each collection, says which are extras, and 
   // Only mandelbulb of what the clips show is in this catalogue, and its caption says whose it is.
   assert.ok(html.includes(`data-video="/clips/${clips.fractals.video}.mp4"`) && !html.includes(clips.scenes.video));
   assert.match(html, /<a href="\/s\/lerping\/mandelbulb">Bulb by Daniel<\/a>/);
+  // It is on the poster it plays for, beside the button that pauses it.
+  const [card] = html.match(/<li data-video[^>]*class="current">.*?<\/li>/);
+  assert.match(card, /href="\/c\/lerping\/fractals"[\s\S]*<button hidden aria-label="Pause">[\s\S]*Bulb by Daniel/);
   assert.doesNotMatch(html, /From the community/);
   assert.deepEqual(scripts(html), ['<script type="module" src="/home.js">']);
   assert.match(response.headers.get("Content-Security-Policy"), /script-src 'self'/);

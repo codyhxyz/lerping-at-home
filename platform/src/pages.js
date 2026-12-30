@@ -95,17 +95,26 @@ const HOME_CSS = `
   .stage video.under { opacity:1 }
   .stage video.on { z-index:-2; opacity:1; transition:opacity 1.2s }
   .stage::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(to top,#000 0,#000000f2 22%,#000000b8 48%,#0000008c 60%,#0000 88%), linear-gradient(#00000073,#0000 7rem) }
-  .pitch { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:1.2rem 3rem; padding:0 var(--gutter) }
+  .pitch { padding:0 var(--gutter) }
   .pitch p { margin-top:.7rem; font-size:1.1875rem }
   .pitch .button { margin-top:1.2rem }
-  .playing { display:flex; align-items:center; gap:.8rem; max-width:none }
-  .playing button { padding:.2rem .7rem; font-size:.9375rem }
   .strip { --gap:.9rem; --w:clamp(6.6rem,min((100vw - 2 * var(--gutter) - 7 * var(--gap) - 1.4rem) / 8,18svh),13rem); display:flex; gap:calc(var(--gap) + 1.4rem); margin-top:1.8rem; padding:.3rem var(--gutter) 1.6rem; overflow-x:auto; scrollbar-width:none }
   .strip h2 { font-size:1rem; font-weight:600; font-variation-settings:normal; letter-spacing:0; line-height:1.4 }
   .strip ul { display:flex; gap:var(--gap); margin-top:.6rem }
-  .strip li { flex:none; width:var(--w) }
+  .strip li { position:relative; flex:none; width:var(--w) }
   .strip .blank { font-size:.875rem }
   .strip .current .poster { outline:3px solid #fff; outline-offset:2px }
+  /* What is playing, on the poster it plays for. The rest of the poster is still the collection's link. */
+  .now { position:absolute; inset:0 0 auto; display:flex; flex-direction:column; justify-content:space-between; height:calc(1.5 * var(--w)); border-radius:10px; overflow:hidden; pointer-events:none }
+  .strip li:not(.current) .now { visibility:hidden }
+  .now > * { pointer-events:auto }
+  .now button { position:relative; display:grid; place-items:center; width:1.7rem; height:1.7rem; margin:.45rem .45rem 0 auto; padding:0; border-radius:50%; background:#000000b3 }
+  .now button[hidden] { display:none }
+  .now button:hover { background:#3a3a3c }
+  .now button::after { content:""; position:absolute; inset:-.45rem }
+  .now svg { width:1.05rem; height:1.05rem; fill:currentColor; stroke:currentColor; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round }
+  .strip .now a { margin-top:auto; padding:1.8rem .65rem .55rem; background:linear-gradient(#0000,#000000a6 1.8rem,#000000d9); font-size:.8125rem; font-weight:500; line-height:1.3; text-wrap:balance }
+  .strip .now a:hover { text-decoration:underline }
   .make { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:center }
   .make img { display:block; width:100%; height:auto; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px }
   .make div > * + * { margin-top:1.1rem }
@@ -261,8 +270,8 @@ async function homePage(ctx) {
   const first = ours.map(clipOf).find(Boolean);
   const entry = (row) => {
     const clip = clipOf(row);
-    const data = clip ? Object.entries(clip).map(([key, value]) => ` data-${key}="${e(value)}"`).join("") : "";
-    return `<li><a href="${e(pagePath(row))}"${clip && clip.video === first.video ? ' class="current"' : ""}${data}>${cover(row, catalogue)}<strong>${e(row.title)}</strong></a></li>`;
+    return `<li${clip ? ` data-video="${clip.video}" data-still="${clip.still}"${clip.video === first.video ? ' class="current"' : ""}` : ""}><a href="${e(pagePath(row))}">${cover(row, catalogue)}<strong>${e(row.title)}</strong></a>${
+      clip ? `<div class="now"><button hidden aria-label="Pause"><svg viewBox="0 0 20 20" aria-hidden="true"><path d="M7 5v10M13 5v10"/></svg></button><a href="${e(clip.href)}">${e(clip.name)}</a></div>` : ""}</li>`;
   };
   const strip = TIERS.map(([tier, title]) => [title, ours.filter((row) => row.tier === tier)]).filter(([, rows]) => rows.length)
     .map(([title, rows]) => `<section><h2>${title}</h2><ul>${rows.map(entry).join("")}</ul></section>`).join("");
@@ -272,8 +281,7 @@ async function homePage(ctx) {
     script: `\n<script type="module" src="/home.js"></script>`, policy: "; script-src 'self'; media-src 'self'",
     above: (masthead) => `<div class="stage">${first ? `<video class="on" muted playsinline preload="none" poster="${first.still}" src="${first.video}"></video><video muted playsinline></video>` : ""}
 ${masthead}
-<div><div class="pitch"><div><h1>Screensavers for Mac</h1><p>Pick a collection. Your Mac plays it when you step away.</p><a class="button primary" href="#get">Get the app</a></div>
-${first ? `<p class="playing"><a href="${e(first.href)}">${e(first.name)}</a><button hidden>Pause</button></p>` : ""}</div>
+<div><div class="pitch"><h1>Screensavers for Mac</h1><p>Pick a collection. Your Mac plays it when you step away.</p><a class="button primary" href="#get">Get the app</a></div>
 <div class="strip">${strip}</div></div></div>`,
     main: `${shelf("From the community", theirs.slice(0, 12), catalogue)}
 <section class="make"><div><h2>Make your own</h2>
