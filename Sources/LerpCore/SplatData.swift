@@ -1044,9 +1044,13 @@ public enum LerpSplatAssets {
         // root. On case-insensitive volumes "Splats" then aliases build/splats
         // and would shadow the same file's catalogued checkout location.
         let bundled = LerpBundleResources.directories(named: "Splats").filter { directory in
+            #if os(iOS)
+            return true     // the bundle is flat, and is always the app's own
+            #else
             let contents = directory.deletingLastPathComponent().deletingLastPathComponent()
             return contents.lastPathComponent == "Contents"
                 && ["app", "saver"].contains(contents.deletingLastPathComponent().pathExtension)
+            #endif
         }.map { Location.external($0.appendingPathComponent(filename)) }
         let user = userDirectories().map { Location.external($0.appendingPathComponent(filename)) }
         return (bundled + dirs.map { $0.location(name, suffix: ext) } + user)

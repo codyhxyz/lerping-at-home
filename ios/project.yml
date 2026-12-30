@@ -1,0 +1,71 @@
+# The iPad and iPhone app. `make ios` collects its assets, then runs xcodegen on
+# this file; the project it writes is committed because Xcode Cloud opens it.
+name: Lerping
+options:
+  bundleIdPrefix: com.hergenroeder
+  deploymentTarget: { iOS: "26.0" }
+  createIntermediateGroups: true
+settings:
+  base:
+    DEVELOPMENT_TEAM: DV6HKHC773
+    SWIFT_VERSION: "5.0"
+    MARKETING_VERSION: "1.0"
+    CURRENT_PROJECT_VERSION: "1"
+targets:
+  Lerping:
+    type: application
+    platform: iOS
+    sources:
+      - path: ../Sources/iOS
+      - path: ../Sources/LerpCore
+        # The Mac's own windows.
+        excludes: [RotationGallery.swift, CollectionStrip.swift, UIChrome.swift, RotationPreview.swift, AmbientPolicy.swift]
+      - path: Assets.xcassets
+      # Written by scripts/ios-assets.py. Folder references: the engine reads
+      # these directories by name.
+      - { path: ../build/ios/Resources/Shaders, type: folder, buildPhase: resources, optional: true }
+      - { path: ../build/ios/Resources/Splats, type: folder, buildPhase: resources, optional: true }
+      - { path: ../build/ios/Resources/Images, type: folder, buildPhase: resources, optional: true }
+      - { path: ../build/ios/Resources/Thumbnails, type: folder, buildPhase: resources, optional: true }
+      - { path: ../LICENSE, buildPhase: resources }
+      - { path: ../NOTICE.txt, buildPhase: resources }
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping.ios
+        TARGETED_DEVICE_FAMILY: "1,2"
+        SWIFT_COMPILATION_MODE: wholemodule
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
+        CODE_SIGN_STYLE: Automatic
+    info:
+      path: Info.plist
+      properties:
+        CFBundleDisplayName: Lerping
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
+        UILaunchScreen: { UIColorName: LaunchBackground }
+        # Without this an iPhone holds every display link to 60.
+        CADisableMinimumFrameDurationOnPhone: true
+        UIRequiredDeviceCapabilities: [arm64, metal]
+        UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        UISupportedInterfaceOrientations~ipad: [UIInterfaceOrientationPortrait, UIInterfaceOrientationPortraitUpsideDown, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight]
+        ITSAppUsesNonExemptEncryption: false
+        NSPhotoLibraryAddUsageDescription: Saves the videos you make.
+  LerpingTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources: [Tests]
+    dependencies: [{ target: Lerping }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping.ios.tests } }
+  LerpingUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [UITests]
+    dependencies: [{ target: Lerping }]
+    settings: { base: { GENERATE_INFOPLIST_FILE: YES, PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping.ios.uitests } }
+schemes:
+  Lerping:
+    build: { targets: { Lerping: all } }
+    test: { config: Debug, targets: [LerpingTests, LerpingUITests] }
+    run: { config: Release }
+    archive: { config: Release }

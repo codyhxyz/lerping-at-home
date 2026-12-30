@@ -83,10 +83,13 @@ final class LerpPipelineCompiler: @unchecked Sendable {
         // Lets the compiler service use more CPU threads when several compiles
         // overlap: the thumbnail workers, or a background prefetch running
         // beside a foreground compile.
+        #if os(macOS)
         device.shouldMaximizeConcurrentCompilation = true
+        #endif
 
         var backend: AnyObject?
         var archive = "off"
+        #if !targetEnvironment(simulator)
         let forcedClassic = ProcessInfo.processInfo.environment[Self.compilerOverrideVariable] == "classic"
         if !forcedClassic, #available(macOS 26.0, *), device.supportsFamily(.metal4) {
             do {
@@ -97,6 +100,7 @@ final class LerpPipelineCompiler: @unchecked Sendable {
                 Self.log.error("MTL4Compiler unavailable, using classic compile: \(String(describing: error), privacy: .public)")
             }
         }
+        #endif
         self.mtl4 = backend
         Self.log.notice("""
             pipeline compiler: \(backend == nil ? "classic" : "mtl4", privacy: .public) \
@@ -138,6 +142,7 @@ final class LerpPipelineCompiler: @unchecked Sendable {
         let start = DispatchTime.now().uptimeNanoseconds
         func elapsed() -> Double { Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6 }
 
+        #if !targetEnvironment(simulator)
         if #available(macOS 26.0, *), let backend = mtl4 as? LerpMTL4Backend {
             do {
                 let (pipeline, archive) = try backend.pipeline(source: source, label: label,
@@ -161,6 +166,7 @@ final class LerpPipelineCompiler: @unchecked Sendable {
                     """)
             }
         }
+        #endif
         let pipeline = try classicPipeline(source: source, label: label, pixelFormat: pixelFormat)
         Self.log.notice("""
             compiled \(label, privacy: .public) via classic \
@@ -199,6 +205,9 @@ final class LerpPipelineCompiler: @unchecked Sendable {
 }
 
 // MARK: - Metal 4
+
+// The iOS simulator's SDK has none of it.
+#if !targetEnvironment(simulator)
 
 @available(macOS 26.0, *)
 final class LerpMTL4Backend {
@@ -508,3 +517,4 @@ final class LerpPipelineArchiveStore: @unchecked Sendable {
         }
     }
 }
+#endif

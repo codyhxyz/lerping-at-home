@@ -1,0 +1,859 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		061D104083C0D04EEE4A960E /* SplatCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157F56A60CC91AB5537881DB /* SplatCaption.swift */; };
+		0E27CA60589E603FB810C8D8 /* LerpViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724E1FCD6557D21E0589949A /* LerpViewer.swift */; };
+		0ECEC68C58C1392A7E02B20B /* CaptionSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDB96B017B44D478E8AB0815 /* CaptionSchedule.swift */; };
+		114F3C7A19F3B695609D96F2 /* Snapshot.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25C8D50CFF5399806C452C74 /* Snapshot.swift */; };
+		146E7BFBEB08476DF9A9F282 /* CritterScene.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B3E1611A2AF70454EEE05B4 /* CritterScene.swift */; };
+		169CC37A2EAEAEA3516F5ECA /* FrostData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 932A668C2675952B0DA8517C /* FrostData.swift */; };
+		181A0E0B2AA2472C4209FA33 /* ShaderMetadata.swift in Sources */ = {isa = PBXBuildFile; fileRef = 448E23700A768EF8863ABC5A /* ShaderMetadata.swift */; };
+		1F1ECE66576A340729647E86 /* CritterLook.swift in Sources */ = {isa = PBXBuildFile; fileRef = B31E5CE0C5A4BAED04B6D1D0 /* CritterLook.swift */; };
+		1F9C1747EF675E7BC29EBFBB /* Crossfade.swift in Sources */ = {isa = PBXBuildFile; fileRef = 09F23ADA3D1AD81831C9B65D /* Crossfade.swift */; };
+		26760291CA1A71543B7545CB /* Platform.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4C2AFB70BB568977AD42A9B /* Platform.swift */; };
+		26F958A1E9C5E2D91782ABC8 /* InkFluidSolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7B1ED9B6D847CFB0175D1375 /* InkFluidSolver.swift */; };
+		2B12586822672EE16C7F4A65 /* LerpPower.swift in Sources */ = {isa = PBXBuildFile; fileRef = B81A0FADEF834CEAB0B8DC90 /* LerpPower.swift */; };
+		2BD8165F5DBF0943E07DA4A8 /* StageView.swift in Sources */ = {isa = PBXBuildFile; fileRef = A21C176041E4009A2DC72E7B /* StageView.swift */; };
+		2E46AB1E9D0892415070DE73 /* LifeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = C1E46FE10C39619AD36AF773 /* LifeData.swift */; };
+		300257A6C19B5ED1D2EC7509 /* Collections.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3ECB128785EF6E5335D739D5 /* Collections.swift */; };
+		302219729D85865619DB6C8E /* LerpingApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1C6B87FFFA1FB3D15EC919 /* LerpingApp.swift */; };
+		329238F0FF4F4F80737B8462 /* ShaderCategory.swift in Sources */ = {isa = PBXBuildFile; fileRef = 12D0113D5C080AA1191F224B /* ShaderCategory.swift */; };
+		36C880395B15CB0C1063C5FA /* RotationState.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98962C69FFF1BAC80C92CC0B /* RotationState.swift */; };
+		3D48D60BD929F6397F316613 /* LerpTurn.swift in Sources */ = {isa = PBXBuildFile; fileRef = BF1AE28EF86E449FB7CB206C /* LerpTurn.swift */; };
+		3E802724E5B74962112F8FE8 /* CritterFrame.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC1B0997418F0259B1493C5A /* CritterFrame.swift */; };
+		46168FEA80367609A7007791 /* SplatData.swift in Sources */ = {isa = PBXBuildFile; fileRef = E718AC89A59D1C2A9276C2D2 /* SplatData.swift */; };
+		46F2F421D90D7DE7E44610C6 /* LooksTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2A04487B3990AE46468B9CCF /* LooksTests.swift */; };
+		4C6CF52A9590EBA37DDCCCE3 /* CritterBehavior.swift in Sources */ = {isa = PBXBuildFile; fileRef = 777C3159C0C85B2AC839BFB3 /* CritterBehavior.swift */; };
+		4F15FBACC065FEFDD98A71D6 /* NeuralCAData.swift in Sources */ = {isa = PBXBuildFile; fileRef = FC06791F2848F18369D2CC94 /* NeuralCAData.swift */; };
+		5032BC912E0361F1C3AB6F99 /* PlayerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7CAF840F273CED93E4CD8834 /* PlayerView.swift */; };
+		5155AA29B7F5FB06F6A3927D /* Prelude.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852DE2ADD9DF661FA10E0FE4 /* Prelude.swift */; };
+		52110F4EF47BD3E47BD8B1A4 /* RotationSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4E6862DC2DA06D9568D1EAFD /* RotationSchedule.swift */; };
+		5354F0DE3C9BB13919FC366C /* Splats in Resources */ = {isa = PBXBuildFile; fileRef = 954C1EEAADEBAF17F5F78D32 /* Splats */; };
+		579F4F05C27B05FB420A50C0 /* ReactionDiffusionData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 892F3A2F54AB40657CA95C5B /* ReactionDiffusionData.swift */; };
+		5A5B24745FA0C833D220DAF1 /* ShaderParameters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0E56D6BB48ACEF87F6D835AA /* ShaderParameters.swift */; };
+		5D6B99E0A20A9F07E3478E24 /* ClockData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 38ADEC47626155FD769DF815 /* ClockData.swift */; };
+		5F9B58DCC933E6CBBF8C8EEC /* Stage.swift in Sources */ = {isa = PBXBuildFile; fileRef = E1AA1627C08561B694017C72 /* Stage.swift */; };
+		5FFBB9FB16757E2A4DEA7DA0 /* Shaders in Resources */ = {isa = PBXBuildFile; fileRef = A23812B4406322F5CFE73549 /* Shaders */; };
+		67FF7E48D1992FAA6562CBCA /* GPUDiagnostics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 72641439A7D491FE515A3A83 /* GPUDiagnostics.swift */; };
+		6AFD39C7B0B712795163E8E7 /* ImageData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0FE9958FA81737A7154B52F0 /* ImageData.swift */; };
+		6B564220D61213DBB5AA5AE8 /* LoopVideo.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2199FE76133FB075EB05A75 /* LoopVideo.swift */; };
+		73DF4E92B34143AF7B6D8671 /* LerpRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BF1AB30345A7B44D4BF9E3C /* LerpRenderer.swift */; };
+		73F6858E6F86C7D9D4EED5CF /* SplatPath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 98D29399B283BB29D8F4E762 /* SplatPath.swift */; };
+		76C914D5B756E88BAD404C02 /* HandsTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DEE01D62F98E22E91BB11560 /* HandsTests.swift */; };
+		77733FF2BDB5EA2ACB8AC8C2 /* Images in Resources */ = {isa = PBXBuildFile; fileRef = EAEBD410259130DF6E3EA270 /* Images */; };
+		77D021AAF24C8DC1761B455A /* TuningView.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3E303DB0E45B051A74F09EB /* TuningView.swift */; };
+		78F42E86019C3C4CAA2339A1 /* CritterData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 089C12E55237D477704601FF /* CritterData.swift */; };
+		806D4BB61A55D4B118F020B8 /* WorldSignals.swift in Sources */ = {isa = PBXBuildFile; fileRef = 055703EB8E5A0228AD9484C2 /* WorldSignals.swift */; };
+		84BAAB1035CC74AF1F11ACB8 /* TiltViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1200BBACA98455A32D287A9 /* TiltViewer.swift */; };
+		85E30E354EE1A19094F2BCDB /* PhysarumData.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6BB318FAD9E01536071E7DA /* PhysarumData.swift */; };
+		8C691D6A072B78D993CB03A6 /* Polytope4DData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0B96E6F204318EC3E75D9F4 /* Polytope4DData.swift */; };
+		90EF608DF5A8D63CE70ADA91 /* ShaderLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1B160D22EE3FC1690A1413DA /* ShaderLibrary.swift */; };
+		938C709D6D0624A2DECDA6CB /* FerrofluidData.swift in Sources */ = {isa = PBXBuildFile; fileRef = B07F5B8EB27A35C270704F12 /* FerrofluidData.swift */; };
+		9731E2D18B2F659030A46B77 /* ShaderReactions.swift in Sources */ = {isa = PBXBuildFile; fileRef = 857768EF545E16A78D3501CE /* ShaderReactions.swift */; };
+		98A0F225A3E5FDDBB03FCCCF /* CritterLookShader.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4CCEA2E062C4B915685C3DF1 /* CritterLookShader.swift */; };
+		9B016AC9F162456FFF5DEBE6 /* LoopExport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 17B5BF06C60797A167A3AE98 /* LoopExport.swift */; };
+		A489CB1A0165CD4904124CBB /* GPUSimulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8ED831999FC47000D62DDCA /* GPUSimulation.swift */; };
+		A5600016A78220F9AB74E59B /* CritterLedger.swift in Sources */ = {isa = PBXBuildFile; fileRef = D14E0C86A6BB13777F55F892 /* CritterLedger.swift */; };
+		A79715435E58AC18713BFC6E /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DB155311430DC2BC781501B /* LibraryView.swift */; };
+		A986A987200900ED4031CB51 /* RotationThumbnails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49BA58F16A0C18A96CEC817B /* RotationThumbnails.swift */; };
+		AA4A7880B4F2DBE51B55F56B /* Thumbnails in Resources */ = {isa = PBXBuildFile; fileRef = D2D08812EAF33EAC29404EC5 /* Thumbnails */; };
+		B0572B6630977E6FDE64ED7F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = BB85C37BDC087F076667EDB9 /* Assets.xcassets */; };
+		B2172234401D0DA1987AD9C7 /* LerpMetalView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E5536280388C21D8E096A12 /* LerpMetalView.swift */; };
+		BDB788FAB8D65E1ED932C128 /* AssetSafety.swift in Sources */ = {isa = PBXBuildFile; fileRef = B9A70BC3D4B8D1836D8C6E1B /* AssetSafety.swift */; };
+		BDCF1052660B3040372A0DBF /* SandpileData.swift in Sources */ = {isa = PBXBuildFile; fileRef = F4B54878A6379630FDA2CAC1 /* SandpileData.swift */; };
+		C1941B2A2B96A803B17B4212 /* PortableArtifacts.swift in Sources */ = {isa = PBXBuildFile; fileRef = D81B8C9C550827E883A31742 /* PortableArtifacts.swift */; };
+		C1E898E766DDE6657A20182E /* LerpEDR.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1019495A48AC2AB1D985C4B9 /* LerpEDR.swift */; };
+		C5816BDE2CE3E6685B83092F /* PortableInstalledPiece.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1F33BA95535EBF1A86FDE1B /* PortableInstalledPiece.swift */; };
+		C8C55AF5F200F62C5D5E8263 /* MinecraftAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83428A455EEE48F236A93F4D /* MinecraftAssets.swift */; };
+		CA79CFBA9E7FF432F6412A37 /* LICENSE in Resources */ = {isa = PBXBuildFile; fileRef = DBA20C658FAC007C9435455B /* LICENSE */; };
+		CF941A3A872552715F9DECD2 /* NeuralFieldData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4726D9E7B58A91FB15413CBA /* NeuralFieldData.swift */; };
+		CFAE6C7D67F3E150B68CCED7 /* DataProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 279736D3FCED2105BC4A388C /* DataProvider.swift */; };
+		D7DD4669F54B33301C78BC96 /* LerpDefaults.swift in Sources */ = {isa = PBXBuildFile; fileRef = 16D9195C6AD238ADD674F28B /* LerpDefaults.swift */; };
+		D90D7A6EF50C14801771B762 /* MazeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46704E3CE7373AD69BA59158 /* MazeData.swift */; };
+		DE0EAE48613E73C5EAA9701C /* HeatmapData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25CCB42F783DEB2198A15137 /* HeatmapData.swift */; };
+		E2F29C33683AAB5163BEBCDC /* VertexShaderArtData.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8800C38E97CA2646F092D2 /* VertexShaderArtData.swift */; };
+		EEB5A6267C880CAB94F3CDC5 /* InkFluidData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 554EC596C033B5D7E2ED65F5 /* InkFluidData.swift */; };
+		F01D156399FCB88C1B2D5AC6 /* PipesData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587288AE9C86D17080638E3C /* PipesData.swift */; };
+		F2ADC5E501E01FD4AEF93CFD /* PipelineCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B532E3AAE8CD55E34D9180 /* PipelineCompiler.swift */; };
+		F2E42B2801DE170C141242F5 /* NOTICE.txt in Resources */ = {isa = PBXBuildFile; fileRef = DBAD22904AB86113EF16CA6C /* NOTICE.txt */; };
+		F87B8D9C111A825714765F92 /* Hashing.swift in Sources */ = {isa = PBXBuildFile; fileRef = A9E81AE0C8A72861E1C03B27 /* Hashing.swift */; };
+		FB3E2FAED5380BD62AF4C3A3 /* MinecraftKit.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37EF08890BF29FA16CA8433A /* MinecraftKit.swift */; };
+		FC2AD48A132345C1CA6291FF /* RotationSelection.swift in Sources */ = {isa = PBXBuildFile; fileRef = E22970BC480DABE40B48BCC6 /* RotationSelection.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		15CB0F4A7DCA65B02350D526 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 32EE00DD8F9990DB74A7F933 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 037D09C395C38C7DEEF31A05;
+			remoteInfo = Lerping;
+		};
+		587A1F2BF152E9EC2F0CCD2F /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 32EE00DD8F9990DB74A7F933 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 037D09C395C38C7DEEF31A05;
+			remoteInfo = Lerping;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		055703EB8E5A0228AD9484C2 /* WorldSignals.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WorldSignals.swift; sourceTree = "<group>"; };
+		089C12E55237D477704601FF /* CritterData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterData.swift; sourceTree = "<group>"; };
+		09F23ADA3D1AD81831C9B65D /* Crossfade.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Crossfade.swift; sourceTree = "<group>"; };
+		0BF1AB30345A7B44D4BF9E3C /* LerpRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpRenderer.swift; sourceTree = "<group>"; };
+		0E56D6BB48ACEF87F6D835AA /* ShaderParameters.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderParameters.swift; sourceTree = "<group>"; };
+		0FE9958FA81737A7154B52F0 /* ImageData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageData.swift; sourceTree = "<group>"; };
+		1019495A48AC2AB1D985C4B9 /* LerpEDR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpEDR.swift; sourceTree = "<group>"; };
+		12D0113D5C080AA1191F224B /* ShaderCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderCategory.swift; sourceTree = "<group>"; };
+		157F56A60CC91AB5537881DB /* SplatCaption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplatCaption.swift; sourceTree = "<group>"; };
+		16D9195C6AD238ADD674F28B /* LerpDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpDefaults.swift; sourceTree = "<group>"; };
+		17B5BF06C60797A167A3AE98 /* LoopExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopExport.swift; sourceTree = "<group>"; };
+		1B160D22EE3FC1690A1413DA /* ShaderLibrary.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderLibrary.swift; sourceTree = "<group>"; };
+		25C8D50CFF5399806C452C74 /* Snapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Snapshot.swift; sourceTree = "<group>"; };
+		25CCB42F783DEB2198A15137 /* HeatmapData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HeatmapData.swift; sourceTree = "<group>"; };
+		279736D3FCED2105BC4A388C /* DataProvider.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DataProvider.swift; sourceTree = "<group>"; };
+		2A04487B3990AE46468B9CCF /* LooksTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LooksTests.swift; sourceTree = "<group>"; };
+		2B3E1611A2AF70454EEE05B4 /* CritterScene.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterScene.swift; sourceTree = "<group>"; };
+		2E5536280388C21D8E096A12 /* LerpMetalView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpMetalView.swift; sourceTree = "<group>"; };
+		37EF08890BF29FA16CA8433A /* MinecraftKit.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinecraftKit.swift; sourceTree = "<group>"; };
+		38ADEC47626155FD769DF815 /* ClockData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClockData.swift; sourceTree = "<group>"; };
+		3ECB128785EF6E5335D739D5 /* Collections.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Collections.swift; sourceTree = "<group>"; };
+		448E23700A768EF8863ABC5A /* ShaderMetadata.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderMetadata.swift; sourceTree = "<group>"; };
+		46704E3CE7373AD69BA59158 /* MazeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MazeData.swift; sourceTree = "<group>"; };
+		4726D9E7B58A91FB15413CBA /* NeuralFieldData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeuralFieldData.swift; sourceTree = "<group>"; };
+		49BA58F16A0C18A96CEC817B /* RotationThumbnails.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RotationThumbnails.swift; sourceTree = "<group>"; };
+		4CCEA2E062C4B915685C3DF1 /* CritterLookShader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterLookShader.swift; sourceTree = "<group>"; };
+		4E6862DC2DA06D9568D1EAFD /* RotationSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RotationSchedule.swift; sourceTree = "<group>"; };
+		554EC596C033B5D7E2ED65F5 /* InkFluidData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkFluidData.swift; sourceTree = "<group>"; };
+		587288AE9C86D17080638E3C /* PipesData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipesData.swift; sourceTree = "<group>"; };
+		6DB155311430DC2BC781501B /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
+		724E1FCD6557D21E0589949A /* LerpViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpViewer.swift; sourceTree = "<group>"; };
+		72641439A7D491FE515A3A83 /* GPUDiagnostics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUDiagnostics.swift; sourceTree = "<group>"; };
+		777C3159C0C85B2AC839BFB3 /* CritterBehavior.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterBehavior.swift; sourceTree = "<group>"; };
+		77AEE0A63D002BBF639C84B7 /* LerpingUITests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LerpingUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		7B1ED9B6D847CFB0175D1375 /* InkFluidSolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = InkFluidSolver.swift; sourceTree = "<group>"; };
+		7CAF840F273CED93E4CD8834 /* PlayerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerView.swift; sourceTree = "<group>"; };
+		83428A455EEE48F236A93F4D /* MinecraftAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MinecraftAssets.swift; sourceTree = "<group>"; };
+		852DE2ADD9DF661FA10E0FE4 /* Prelude.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Prelude.swift; sourceTree = "<group>"; };
+		857768EF545E16A78D3501CE /* ShaderReactions.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderReactions.swift; sourceTree = "<group>"; };
+		892F3A2F54AB40657CA95C5B /* ReactionDiffusionData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReactionDiffusionData.swift; sourceTree = "<group>"; };
+		932A668C2675952B0DA8517C /* FrostData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FrostData.swift; sourceTree = "<group>"; };
+		954C1EEAADEBAF17F5F78D32 /* Splats */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Splats; path = ../build/ios/Resources/Splats; sourceTree = SOURCE_ROOT; };
+		98962C69FFF1BAC80C92CC0B /* RotationState.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RotationState.swift; sourceTree = "<group>"; };
+		98D29399B283BB29D8F4E762 /* SplatPath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplatPath.swift; sourceTree = "<group>"; };
+		9A201A647AF06A1270543AA5 /* LerpingTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LerpingTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		A0B532E3AAE8CD55E34D9180 /* PipelineCompiler.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PipelineCompiler.swift; sourceTree = "<group>"; };
+		A21C176041E4009A2DC72E7B /* StageView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = StageView.swift; sourceTree = "<group>"; };
+		A23812B4406322F5CFE73549 /* Shaders */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Shaders; path = ../build/ios/Resources/Shaders; sourceTree = SOURCE_ROOT; };
+		A6BB318FAD9E01536071E7DA /* PhysarumData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PhysarumData.swift; sourceTree = "<group>"; };
+		A9E81AE0C8A72861E1C03B27 /* Hashing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Hashing.swift; sourceTree = "<group>"; };
+		B07F5B8EB27A35C270704F12 /* FerrofluidData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FerrofluidData.swift; sourceTree = "<group>"; };
+		B1F33BA95535EBF1A86FDE1B /* PortableInstalledPiece.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableInstalledPiece.swift; sourceTree = "<group>"; };
+		B31E5CE0C5A4BAED04B6D1D0 /* CritterLook.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterLook.swift; sourceTree = "<group>"; };
+		B38B1F3E9960CC1393741E32 /* Lerping.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = Lerping.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		B81A0FADEF834CEAB0B8DC90 /* LerpPower.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpPower.swift; sourceTree = "<group>"; };
+		B8ED831999FC47000D62DDCA /* GPUSimulation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = GPUSimulation.swift; sourceTree = "<group>"; };
+		B9A70BC3D4B8D1836D8C6E1B /* AssetSafety.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AssetSafety.swift; sourceTree = "<group>"; };
+		BB85C37BDC087F076667EDB9 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
+		BE1C6B87FFFA1FB3D15EC919 /* LerpingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpingApp.swift; sourceTree = "<group>"; };
+		BF1AE28EF86E449FB7CB206C /* LerpTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpTurn.swift; sourceTree = "<group>"; };
+		C1E46FE10C39619AD36AF773 /* LifeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeData.swift; sourceTree = "<group>"; };
+		C2199FE76133FB075EB05A75 /* LoopVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopVideo.swift; sourceTree = "<group>"; };
+		D1200BBACA98455A32D287A9 /* TiltViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiltViewer.swift; sourceTree = "<group>"; };
+		D14E0C86A6BB13777F55F892 /* CritterLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterLedger.swift; sourceTree = "<group>"; };
+		D2D08812EAF33EAC29404EC5 /* Thumbnails */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Thumbnails; path = ../build/ios/Resources/Thumbnails; sourceTree = SOURCE_ROOT; };
+		D3E303DB0E45B051A74F09EB /* TuningView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TuningView.swift; sourceTree = "<group>"; };
+		D81B8C9C550827E883A31742 /* PortableArtifacts.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PortableArtifacts.swift; sourceTree = "<group>"; };
+		DBA20C658FAC007C9435455B /* LICENSE */ = {isa = PBXFileReference; path = LICENSE; sourceTree = "<group>"; };
+		DBAD22904AB86113EF16CA6C /* NOTICE.txt */ = {isa = PBXFileReference; lastKnownFileType = text; path = NOTICE.txt; sourceTree = "<group>"; };
+		DEE01D62F98E22E91BB11560 /* HandsTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HandsTests.swift; sourceTree = "<group>"; };
+		E1AA1627C08561B694017C72 /* Stage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Stage.swift; sourceTree = "<group>"; };
+		E22970BC480DABE40B48BCC6 /* RotationSelection.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RotationSelection.swift; sourceTree = "<group>"; };
+		E718AC89A59D1C2A9276C2D2 /* SplatData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplatData.swift; sourceTree = "<group>"; };
+		EAEBD410259130DF6E3EA270 /* Images */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Images; path = ../build/ios/Resources/Images; sourceTree = SOURCE_ROOT; };
+		EC8800C38E97CA2646F092D2 /* VertexShaderArtData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VertexShaderArtData.swift; sourceTree = "<group>"; };
+		F0B96E6F204318EC3E75D9F4 /* Polytope4DData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Polytope4DData.swift; sourceTree = "<group>"; };
+		F4B54878A6379630FDA2CAC1 /* SandpileData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SandpileData.swift; sourceTree = "<group>"; };
+		F4C2AFB70BB568977AD42A9B /* Platform.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Platform.swift; sourceTree = "<group>"; };
+		FC06791F2848F18369D2CC94 /* NeuralCAData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NeuralCAData.swift; sourceTree = "<group>"; };
+		FC1B0997418F0259B1493C5A /* CritterFrame.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterFrame.swift; sourceTree = "<group>"; };
+		FDB96B017B44D478E8AB0815 /* CaptionSchedule.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptionSchedule.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		04EF29470C24A3AEFCDE749E = {
+			isa = PBXGroup;
+			children = (
+				BB85C37BDC087F076667EDB9 /* Assets.xcassets */,
+				A9F44199E50B1B433830B354 /* ios */,
+				9F491952FF3488C81394E7B1 /* Tests */,
+				C01F969D10A8B4B41554D87A /* UITests */,
+				3999CE1EE27ADC7F6EAB5FB6 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1D0E1C52FB725D92579969DB /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				CDF817F8CC0E85DF6229609A /* Resources */,
+			);
+			path = ios;
+			sourceTree = "<group>";
+		};
+		34F0ADBB44748E854F2E7047 /* iOS */ = {
+			isa = PBXGroup;
+			children = (
+				BE1C6B87FFFA1FB3D15EC919 /* LerpingApp.swift */,
+				6DB155311430DC2BC781501B /* LibraryView.swift */,
+				C2199FE76133FB075EB05A75 /* LoopVideo.swift */,
+				7CAF840F273CED93E4CD8834 /* PlayerView.swift */,
+				E1AA1627C08561B694017C72 /* Stage.swift */,
+				A21C176041E4009A2DC72E7B /* StageView.swift */,
+				D1200BBACA98455A32D287A9 /* TiltViewer.swift */,
+				D3E303DB0E45B051A74F09EB /* TuningView.swift */,
+			);
+			path = iOS;
+			sourceTree = "<group>";
+		};
+		3999CE1EE27ADC7F6EAB5FB6 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				B38B1F3E9960CC1393741E32 /* Lerping.app */,
+				9A201A647AF06A1270543AA5 /* LerpingTests.xctest */,
+				77AEE0A63D002BBF639C84B7 /* LerpingUITests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		612EE57A23EDD7CAE8114ED6 /* LerpCore */ = {
+			isa = PBXGroup;
+			children = (
+				B9A70BC3D4B8D1836D8C6E1B /* AssetSafety.swift */,
+				FDB96B017B44D478E8AB0815 /* CaptionSchedule.swift */,
+				38ADEC47626155FD769DF815 /* ClockData.swift */,
+				3ECB128785EF6E5335D739D5 /* Collections.swift */,
+				777C3159C0C85B2AC839BFB3 /* CritterBehavior.swift */,
+				089C12E55237D477704601FF /* CritterData.swift */,
+				FC1B0997418F0259B1493C5A /* CritterFrame.swift */,
+				D14E0C86A6BB13777F55F892 /* CritterLedger.swift */,
+				B31E5CE0C5A4BAED04B6D1D0 /* CritterLook.swift */,
+				4CCEA2E062C4B915685C3DF1 /* CritterLookShader.swift */,
+				2B3E1611A2AF70454EEE05B4 /* CritterScene.swift */,
+				09F23ADA3D1AD81831C9B65D /* Crossfade.swift */,
+				279736D3FCED2105BC4A388C /* DataProvider.swift */,
+				B07F5B8EB27A35C270704F12 /* FerrofluidData.swift */,
+				932A668C2675952B0DA8517C /* FrostData.swift */,
+				72641439A7D491FE515A3A83 /* GPUDiagnostics.swift */,
+				B8ED831999FC47000D62DDCA /* GPUSimulation.swift */,
+				A9E81AE0C8A72861E1C03B27 /* Hashing.swift */,
+				25CCB42F783DEB2198A15137 /* HeatmapData.swift */,
+				0FE9958FA81737A7154B52F0 /* ImageData.swift */,
+				554EC596C033B5D7E2ED65F5 /* InkFluidData.swift */,
+				7B1ED9B6D847CFB0175D1375 /* InkFluidSolver.swift */,
+				16D9195C6AD238ADD674F28B /* LerpDefaults.swift */,
+				1019495A48AC2AB1D985C4B9 /* LerpEDR.swift */,
+				2E5536280388C21D8E096A12 /* LerpMetalView.swift */,
+				B81A0FADEF834CEAB0B8DC90 /* LerpPower.swift */,
+				0BF1AB30345A7B44D4BF9E3C /* LerpRenderer.swift */,
+				BF1AE28EF86E449FB7CB206C /* LerpTurn.swift */,
+				724E1FCD6557D21E0589949A /* LerpViewer.swift */,
+				C1E46FE10C39619AD36AF773 /* LifeData.swift */,
+				17B5BF06C60797A167A3AE98 /* LoopExport.swift */,
+				46704E3CE7373AD69BA59158 /* MazeData.swift */,
+				83428A455EEE48F236A93F4D /* MinecraftAssets.swift */,
+				37EF08890BF29FA16CA8433A /* MinecraftKit.swift */,
+				FC06791F2848F18369D2CC94 /* NeuralCAData.swift */,
+				4726D9E7B58A91FB15413CBA /* NeuralFieldData.swift */,
+				A6BB318FAD9E01536071E7DA /* PhysarumData.swift */,
+				A0B532E3AAE8CD55E34D9180 /* PipelineCompiler.swift */,
+				587288AE9C86D17080638E3C /* PipesData.swift */,
+				F4C2AFB70BB568977AD42A9B /* Platform.swift */,
+				F0B96E6F204318EC3E75D9F4 /* Polytope4DData.swift */,
+				D81B8C9C550827E883A31742 /* PortableArtifacts.swift */,
+				B1F33BA95535EBF1A86FDE1B /* PortableInstalledPiece.swift */,
+				852DE2ADD9DF661FA10E0FE4 /* Prelude.swift */,
+				892F3A2F54AB40657CA95C5B /* ReactionDiffusionData.swift */,
+				4E6862DC2DA06D9568D1EAFD /* RotationSchedule.swift */,
+				E22970BC480DABE40B48BCC6 /* RotationSelection.swift */,
+				98962C69FFF1BAC80C92CC0B /* RotationState.swift */,
+				49BA58F16A0C18A96CEC817B /* RotationThumbnails.swift */,
+				F4B54878A6379630FDA2CAC1 /* SandpileData.swift */,
+				12D0113D5C080AA1191F224B /* ShaderCategory.swift */,
+				1B160D22EE3FC1690A1413DA /* ShaderLibrary.swift */,
+				448E23700A768EF8863ABC5A /* ShaderMetadata.swift */,
+				0E56D6BB48ACEF87F6D835AA /* ShaderParameters.swift */,
+				857768EF545E16A78D3501CE /* ShaderReactions.swift */,
+				25C8D50CFF5399806C452C74 /* Snapshot.swift */,
+				157F56A60CC91AB5537881DB /* SplatCaption.swift */,
+				E718AC89A59D1C2A9276C2D2 /* SplatData.swift */,
+				98D29399B283BB29D8F4E762 /* SplatPath.swift */,
+				EC8800C38E97CA2646F092D2 /* VertexShaderArtData.swift */,
+				055703EB8E5A0228AD9484C2 /* WorldSignals.swift */,
+			);
+			path = LerpCore;
+			sourceTree = "<group>";
+		};
+		9F491952FF3488C81394E7B1 /* Tests */ = {
+			isa = PBXGroup;
+			children = (
+				2A04487B3990AE46468B9CCF /* LooksTests.swift */,
+			);
+			path = Tests;
+			sourceTree = "<group>";
+		};
+		A9F44199E50B1B433830B354 /* ios */ = {
+			isa = PBXGroup;
+			children = (
+				DBA20C658FAC007C9435455B /* LICENSE */,
+				DBAD22904AB86113EF16CA6C /* NOTICE.txt */,
+				D7CF63C976555BD4F94D3304 /* build */,
+				E9306BE95D17022EAEA0CD95 /* Sources */,
+			);
+			name = ios;
+			path = ..;
+			sourceTree = "<group>";
+		};
+		C01F969D10A8B4B41554D87A /* UITests */ = {
+			isa = PBXGroup;
+			children = (
+				DEE01D62F98E22E91BB11560 /* HandsTests.swift */,
+			);
+			path = UITests;
+			sourceTree = "<group>";
+		};
+		CDF817F8CC0E85DF6229609A /* Resources */ = {
+			isa = PBXGroup;
+			children = (
+				EAEBD410259130DF6E3EA270 /* Images */,
+				A23812B4406322F5CFE73549 /* Shaders */,
+				954C1EEAADEBAF17F5F78D32 /* Splats */,
+				D2D08812EAF33EAC29404EC5 /* Thumbnails */,
+			);
+			path = Resources;
+			sourceTree = "<group>";
+		};
+		D7CF63C976555BD4F94D3304 /* build */ = {
+			isa = PBXGroup;
+			children = (
+				1D0E1C52FB725D92579969DB /* ios */,
+			);
+			path = build;
+			sourceTree = "<group>";
+		};
+		E9306BE95D17022EAEA0CD95 /* Sources */ = {
+			isa = PBXGroup;
+			children = (
+				34F0ADBB44748E854F2E7047 /* iOS */,
+				612EE57A23EDD7CAE8114ED6 /* LerpCore */,
+			);
+			path = Sources;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		037D09C395C38C7DEEF31A05 /* Lerping */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 09D5249BE62DBB0944822D14 /* Build configuration list for PBXNativeTarget "Lerping" */;
+			buildPhases = (
+				5751B596B211ACAE00B80D35 /* Sources */,
+				0E020DFFCA01A3A719997DB5 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = Lerping;
+			packageProductDependencies = (
+			);
+			productName = Lerping;
+			productReference = B38B1F3E9960CC1393741E32 /* Lerping.app */;
+			productType = "com.apple.product-type.application";
+		};
+		1B4A48CF9CD20A6D2092D696 /* LerpingTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1CB9EBECB73FE0F685616ADA /* Build configuration list for PBXNativeTarget "LerpingTests" */;
+			buildPhases = (
+				F955D9EB83273FB01E57384C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				FD859203206AE38B4C01619A /* PBXTargetDependency */,
+			);
+			name = LerpingTests;
+			packageProductDependencies = (
+			);
+			productName = LerpingTests;
+			productReference = 9A201A647AF06A1270543AA5 /* LerpingTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		72F5B1485249C502A6230E12 /* LerpingUITests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E9B12092981AC095303A0605 /* Build configuration list for PBXNativeTarget "LerpingUITests" */;
+			buildPhases = (
+				E75C7319BFFC1C4154A2325D /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				2B5C3F65241150DCF8CCAFAA /* PBXTargetDependency */,
+			);
+			name = LerpingUITests;
+			packageProductDependencies = (
+			);
+			productName = LerpingUITests;
+			productReference = 77AEE0A63D002BBF639C84B7 /* LerpingUITests.xctest */;
+			productType = "com.apple.product-type.bundle.ui-testing";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		32EE00DD8F9990DB74A7F933 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1430;
+				TargetAttributes = {
+					037D09C395C38C7DEEF31A05 = {
+						DevelopmentTeam = DV6HKHC773;
+						ProvisioningStyle = Automatic;
+					};
+					1B4A48CF9CD20A6D2092D696 = {
+						DevelopmentTeam = DV6HKHC773;
+					};
+					72F5B1485249C502A6230E12 = {
+						DevelopmentTeam = DV6HKHC773;
+						TestTargetID = 037D09C395C38C7DEEF31A05;
+					};
+				};
+			};
+			buildConfigurationList = 3D194C8862EA4E67D2BD90E9 /* Build configuration list for PBXProject "Lerping" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 04EF29470C24A3AEFCDE749E;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				037D09C395C38C7DEEF31A05 /* Lerping */,
+				1B4A48CF9CD20A6D2092D696 /* LerpingTests */,
+				72F5B1485249C502A6230E12 /* LerpingUITests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		0E020DFFCA01A3A719997DB5 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				B0572B6630977E6FDE64ED7F /* Assets.xcassets in Resources */,
+				77733FF2BDB5EA2ACB8AC8C2 /* Images in Resources */,
+				CA79CFBA9E7FF432F6412A37 /* LICENSE in Resources */,
+				F2E42B2801DE170C141242F5 /* NOTICE.txt in Resources */,
+				5FFBB9FB16757E2A4DEA7DA0 /* Shaders in Resources */,
+				5354F0DE3C9BB13919FC366C /* Splats in Resources */,
+				AA4A7880B4F2DBE51B55F56B /* Thumbnails in Resources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		5751B596B211ACAE00B80D35 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				BDB788FAB8D65E1ED932C128 /* AssetSafety.swift in Sources */,
+				0ECEC68C58C1392A7E02B20B /* CaptionSchedule.swift in Sources */,
+				5D6B99E0A20A9F07E3478E24 /* ClockData.swift in Sources */,
+				300257A6C19B5ED1D2EC7509 /* Collections.swift in Sources */,
+				4C6CF52A9590EBA37DDCCCE3 /* CritterBehavior.swift in Sources */,
+				78F42E86019C3C4CAA2339A1 /* CritterData.swift in Sources */,
+				3E802724E5B74962112F8FE8 /* CritterFrame.swift in Sources */,
+				A5600016A78220F9AB74E59B /* CritterLedger.swift in Sources */,
+				1F1ECE66576A340729647E86 /* CritterLook.swift in Sources */,
+				98A0F225A3E5FDDBB03FCCCF /* CritterLookShader.swift in Sources */,
+				146E7BFBEB08476DF9A9F282 /* CritterScene.swift in Sources */,
+				1F9C1747EF675E7BC29EBFBB /* Crossfade.swift in Sources */,
+				CFAE6C7D67F3E150B68CCED7 /* DataProvider.swift in Sources */,
+				938C709D6D0624A2DECDA6CB /* FerrofluidData.swift in Sources */,
+				169CC37A2EAEAEA3516F5ECA /* FrostData.swift in Sources */,
+				67FF7E48D1992FAA6562CBCA /* GPUDiagnostics.swift in Sources */,
+				A489CB1A0165CD4904124CBB /* GPUSimulation.swift in Sources */,
+				F87B8D9C111A825714765F92 /* Hashing.swift in Sources */,
+				DE0EAE48613E73C5EAA9701C /* HeatmapData.swift in Sources */,
+				6AFD39C7B0B712795163E8E7 /* ImageData.swift in Sources */,
+				EEB5A6267C880CAB94F3CDC5 /* InkFluidData.swift in Sources */,
+				26F958A1E9C5E2D91782ABC8 /* InkFluidSolver.swift in Sources */,
+				D7DD4669F54B33301C78BC96 /* LerpDefaults.swift in Sources */,
+				C1E898E766DDE6657A20182E /* LerpEDR.swift in Sources */,
+				B2172234401D0DA1987AD9C7 /* LerpMetalView.swift in Sources */,
+				2B12586822672EE16C7F4A65 /* LerpPower.swift in Sources */,
+				73DF4E92B34143AF7B6D8671 /* LerpRenderer.swift in Sources */,
+				3D48D60BD929F6397F316613 /* LerpTurn.swift in Sources */,
+				0E27CA60589E603FB810C8D8 /* LerpViewer.swift in Sources */,
+				302219729D85865619DB6C8E /* LerpingApp.swift in Sources */,
+				A79715435E58AC18713BFC6E /* LibraryView.swift in Sources */,
+				2E46AB1E9D0892415070DE73 /* LifeData.swift in Sources */,
+				9B016AC9F162456FFF5DEBE6 /* LoopExport.swift in Sources */,
+				6B564220D61213DBB5AA5AE8 /* LoopVideo.swift in Sources */,
+				D90D7A6EF50C14801771B762 /* MazeData.swift in Sources */,
+				C8C55AF5F200F62C5D5E8263 /* MinecraftAssets.swift in Sources */,
+				FB3E2FAED5380BD62AF4C3A3 /* MinecraftKit.swift in Sources */,
+				4F15FBACC065FEFDD98A71D6 /* NeuralCAData.swift in Sources */,
+				CF941A3A872552715F9DECD2 /* NeuralFieldData.swift in Sources */,
+				85E30E354EE1A19094F2BCDB /* PhysarumData.swift in Sources */,
+				F2ADC5E501E01FD4AEF93CFD /* PipelineCompiler.swift in Sources */,
+				F01D156399FCB88C1B2D5AC6 /* PipesData.swift in Sources */,
+				26760291CA1A71543B7545CB /* Platform.swift in Sources */,
+				5032BC912E0361F1C3AB6F99 /* PlayerView.swift in Sources */,
+				8C691D6A072B78D993CB03A6 /* Polytope4DData.swift in Sources */,
+				C1941B2A2B96A803B17B4212 /* PortableArtifacts.swift in Sources */,
+				C5816BDE2CE3E6685B83092F /* PortableInstalledPiece.swift in Sources */,
+				5155AA29B7F5FB06F6A3927D /* Prelude.swift in Sources */,
+				579F4F05C27B05FB420A50C0 /* ReactionDiffusionData.swift in Sources */,
+				52110F4EF47BD3E47BD8B1A4 /* RotationSchedule.swift in Sources */,
+				FC2AD48A132345C1CA6291FF /* RotationSelection.swift in Sources */,
+				36C880395B15CB0C1063C5FA /* RotationState.swift in Sources */,
+				A986A987200900ED4031CB51 /* RotationThumbnails.swift in Sources */,
+				BDCF1052660B3040372A0DBF /* SandpileData.swift in Sources */,
+				329238F0FF4F4F80737B8462 /* ShaderCategory.swift in Sources */,
+				90EF608DF5A8D63CE70ADA91 /* ShaderLibrary.swift in Sources */,
+				181A0E0B2AA2472C4209FA33 /* ShaderMetadata.swift in Sources */,
+				5A5B24745FA0C833D220DAF1 /* ShaderParameters.swift in Sources */,
+				9731E2D18B2F659030A46B77 /* ShaderReactions.swift in Sources */,
+				114F3C7A19F3B695609D96F2 /* Snapshot.swift in Sources */,
+				061D104083C0D04EEE4A960E /* SplatCaption.swift in Sources */,
+				46168FEA80367609A7007791 /* SplatData.swift in Sources */,
+				73F6858E6F86C7D9D4EED5CF /* SplatPath.swift in Sources */,
+				5F9B58DCC933E6CBBF8C8EEC /* Stage.swift in Sources */,
+				2BD8165F5DBF0943E07DA4A8 /* StageView.swift in Sources */,
+				84BAAB1035CC74AF1F11ACB8 /* TiltViewer.swift in Sources */,
+				77D021AAF24C8DC1761B455A /* TuningView.swift in Sources */,
+				E2F29C33683AAB5163BEBCDC /* VertexShaderArtData.swift in Sources */,
+				806D4BB61A55D4B118F020B8 /* WorldSignals.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		E75C7319BFFC1C4154A2325D /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				76C914D5B756E88BAD404C02 /* HandsTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		F955D9EB83273FB01E57384C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				46F2F421D90D7DE7E44610C6 /* LooksTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		2B5C3F65241150DCF8CCAFAA /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 037D09C395C38C7DEEF31A05 /* Lerping */;
+			targetProxy = 587A1F2BF152E9EC2F0CCD2F /* PBXContainerItemProxy */;
+		};
+		FD859203206AE38B4C01619A /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 037D09C395C38C7DEEF31A05 /* Lerping */;
+			targetProxy = 15CB0F4A7DCA65B02350D526 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		09D9CFF43A1540E1506E875E /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Lerping;
+			};
+			name = Debug;
+		};
+		1B943F13FDB0DAF24D77A76E /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		3E80D7CB6CF385C6F14DF142 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios.uitests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_TARGET_NAME = Lerping;
+			};
+			name = Release;
+		};
+		472064C84442985B54F4C73F /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lerping.app/Lerping";
+			};
+			name = Release;
+		};
+		58EEF3987FE5A633E144900C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Lerping.app/Lerping";
+			};
+			name = Debug;
+		};
+		A539D7A2342A8BDA294A705F /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				INFOPLIST_FILE = Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = com.hergenroeder.lerping.ios;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B6F10E2C47ED469E6B38D669 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				DEVELOPMENT_TEAM = DV6HKHC773;
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Release;
+		};
+		DF20D78539DB3EB9BDB97DF5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				DEVELOPMENT_TEAM = DV6HKHC773;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				MARKETING_VERSION = 1.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.0;
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		09D5249BE62DBB0944822D14 /* Build configuration list for PBXNativeTarget "Lerping" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				A539D7A2342A8BDA294A705F /* Debug */,
+				1B943F13FDB0DAF24D77A76E /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		1CB9EBECB73FE0F685616ADA /* Build configuration list for PBXNativeTarget "LerpingTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				58EEF3987FE5A633E144900C /* Debug */,
+				472064C84442985B54F4C73F /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		3D194C8862EA4E67D2BD90E9 /* Build configuration list for PBXProject "Lerping" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				DF20D78539DB3EB9BDB97DF5 /* Debug */,
+				B6F10E2C47ED469E6B38D669 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		E9B12092981AC095303A0605 /* Build configuration list for PBXNativeTarget "LerpingUITests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				09D9CFF43A1540E1506E875E /* Debug */,
+				3E80D7CB6CF385C6F14DF142 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 32EE00DD8F9990DB74A7F933 /* Project object */;
+}

@@ -199,7 +199,11 @@ public struct LerpShader: Sendable {
     public func isSupported(on device: MTLDevice) -> Bool {
         for word in requirements {
             if word == "metal4" {
+                #if targetEnvironment(simulator)
+                return false
+                #else
                 guard #available(macOS 26.0, *), device.supportsFamily(.metal4) else { return false }
+                #endif
             }
             if word == LerpMinecraft.requirement, !LerpMinecraft.isInstalled { return false }
             if word == LerpMinecraft.mobsRequirement, !LerpMinecraft.hasMobs { return false }

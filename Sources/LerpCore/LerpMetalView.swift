@@ -1,4 +1,10 @@
+#if os(macOS)
 import AppKit
+public typealias LerpPlatformView = NSView
+#else
+import UIKit
+public typealias LerpPlatformView = UIView
+#endif
 import Metal
 import os
 import QuartzCore
@@ -13,7 +19,7 @@ import QuartzCore
 /// slows for heat shows up to the pacer as slower frames. It pauses fully when the window is occluded or the view
 /// hidden, can render at a reduced internal resolution, and freezes its clock
 /// while paused.
-public final class LerpMetalView: NSView {
+public final class LerpMetalView: LerpPlatformView {
 
     /// Same subsystem the saver logs under, so one `log show` predicate covers
     /// the whole story of a session. Used only where a silent answer would be
@@ -124,6 +130,8 @@ public final class LerpMetalView: NSView {
     /// not rendering.
     public private(set) var currentEntry: LerpRotationEntry?
     public var onCompileError: ((String, String) -> Void)?
+    /// Called on the main thread each time a look goes up, whoever chose it.
+    public var onLook: ((LerpRotationEntry) -> Void)?
     /// Optional host context appended to each successful shuffle pick log.
     var rotationLogMetadata: String?
     /// Polled once per drawn frame for the `audio*` uniforms. Nil — the saver,
@@ -288,10 +296,10 @@ public final class LerpMetalView: NSView {
     private func refreshDynamicRange(force: Bool = false) {
         let now = CACurrentMediaTime()
         // No window, no screen to ask: decide when there is one.
-        guard let window, force || now - edrCheckedAt >= LerpEDR.recheckInterval else { return }
+        guard window != nil, force || now - edrCheckedAt >= LerpEDR.recheckInterval else { return }
         let first = edrCheckedAt == 0
         edrCheckedAt = now
-        var blocker = config.extendedDynamicRange ? LerpEDR.blocker(on: window.screen) : "not requested"
+        var blocker = config.extendedDynamicRange ? LerpEDR.blocker(on: hostScreen) : "not requested"
         if blocker == nil, edrPostPipeline == nil {
             do {
                 edrPostPipeline = try LerpEDR.makePostPipeline(device: renderer.device)
@@ -318,8 +326,8 @@ public final class LerpMetalView: NSView {
         Self.log.notice("""
             edr: active=\(active, privacy: .public) \
             why=\(blocker ?? "requested and allowed", privacy: .public) \
-            potential=\(LerpEDR.potentialHeadroom(of: window.screen), privacy: .public) \
-            current=\(LerpEDR.currentHeadroom(of: window.screen), privacy: .public) \
+            potential=\(LerpEDR.potentialHeadroom(of: self.hostScreen), privacy: .public) \
+            current=\(LerpEDR.currentHeadroom(of: self.hostScreen), privacy: .public) \
             peak=\(self.config.edrPeak, privacy: .public)
             """)
     }
@@ -387,24 +395,52 @@ public final class LerpMetalView: NSView {
     /// `.still` for a view that continues a gallery still — no host-only
     /// inputs and no caption, exactly as the still was drawn. See
     /// `LerpRenderMode`.
-    public init?(frame: NSRect, extraSearchURLs: [URL] = [], mode: LerpRenderMode = .live) {
+    public init?(frame: CGRect, extraSearchURLs: [URL] = [], mode: LerpRenderMode = .live) {
         guard let renderer = LerpRenderer() else { return nil }
         self.renderer = renderer
         self.library = ShaderLibrary(device: renderer.device, extraSearchURLs: extraSearchURLs,
                                      mode: mode)
         super.init(frame: frame)
+        #if os(macOS)
         wantsLayer = true
         layerContentsRedrawPolicy = .duringViewResize
+        #else
+        prepare(metalLayer)
+        #endif
     }
 
     required init?(coder: NSCoder) { nil }
 
+    #if os(macOS)
     public override func makeBackingLayer() -> CALayer {
         let layer = CAMetalLayer()
+        prepare(layer)
+        return layer
+    }
+    #else
+    public override class var layerClass: AnyClass { CAMetalLayer.self }
+    #endif
+
+    private func prepare(_ layer: CAMetalLayer) {
         layer.device = renderer.device
         LerpEDR.configure(layer, edr: false)
         layer.isOpaque = true
-        return layer
+    }
+
+    /// The screen this view is on, and how many of its pixels make a point.
+    private var hostScreen: LerpScreen? {
+        #if os(macOS)
+        window?.screen
+        #else
+        window?.windowScene?.screen
+        #endif
+    }
+    private var backingScale: CGFloat {
+        #if os(macOS)
+        window?.backingScaleFactor ?? 2.0
+        #else
+        hostScreen?.nativeScale ?? 2.0
+        #endif
     }
 
     public var shaderLibrary: ShaderLibrary { library }
@@ -536,6 +572,7 @@ public final class LerpMetalView: NSView {
         installDisplayLink()
     }
 
+    #if os(macOS)
     public override func viewDidMoveToWindow() {
         super.viewDidMoveToWindow()
         NotificationCenter.default.removeObserver(self, name: NSWindow.didChangeOcclusionStateNotification, object: nil)
@@ -582,6 +619,42 @@ public final class LerpMetalView: NSView {
         super.layout()
         updateDrawableSize()
     }
+    #else
+    public override func didMoveToWindow() {
+        super.didMoveToWindow()
+        for name in [UIScene.didEnterBackgroundNotification, UIScene.willEnterForegroundNotification] {
+            NotificationCenter.default.removeObserver(self, name: name, object: nil)
+        }
+        guard let scene = window?.windowScene else {
+            tearDownDisplayLink()
+            return
+        }
+        // Metal work in the background is an error on iOS, not just a waste.
+        NotificationCenter.default.addObserver(self, selector: #selector(sceneLeft),
+                                               name: UIScene.didEnterBackgroundNotification, object: scene)
+        NotificationCenter.default.addObserver(self, selector: #selector(sceneReturned),
+                                               name: UIScene.willEnterForegroundNotification, object: scene)
+        updateDrawableSize()
+        refreshDynamicRange(force: true)
+        occluded = scene.activationState == .background
+        visibilityChanged()
+    }
+
+    @objc private func sceneLeft(_ note: Notification) {
+        occluded = true
+        visibilityChanged()
+    }
+
+    @objc private func sceneReturned(_ note: Notification) {
+        occluded = false
+        visibilityChanged()
+    }
+
+    public override func layoutSubviews() {
+        super.layoutSubviews()
+        updateDrawableSize()
+    }
+    #endif
 
     deinit {
         NotificationCenter.default.removeObserver(self)
@@ -1094,6 +1167,7 @@ public final class LerpMetalView: NSView {
         }
         lastPaceChange = CACurrentMediaTime()
         drewCurrentLook = false
+        onLook?(entry)
         return fade
     }
 
@@ -1119,6 +1193,21 @@ public final class LerpMetalView: NSView {
     @discardableResult
     public func setShader(_ shader: LerpShader) -> Bool {
         show(LerpRotationEntry(shader: shader.name), of: shader)
+    }
+
+    /// Dissolves into a look a person picked, compiling it off the main thread
+    /// while the one on screen plays on. The rotation stops until
+    /// `playRotation()`. `show` is the same choice made at once, with a cut.
+    public func play(_ entry: LerpRotationEntry, from available: [LerpShader]) {
+        followsSchedule = false
+        followsPin = false
+        cancelShuffleTimer()
+        loadEntry(after: nil, offset: 0, in: [entry], from: available, fadingOutAllowed: true)
+    }
+
+    /// Hands the screen to the rotation, starting with the look due now.
+    public func playRotation() {
+        playScheduledEntry()
     }
 
     /// Overrides one declared parameter of the current shader. No-op if the
@@ -1189,7 +1278,11 @@ public final class LerpMetalView: NSView {
 
     private func installDisplayLink() {
         guard displayLink == nil, window != nil, !frozen, !parked, canBeSeen else { return }
+        #if os(macOS)
         let link = self.displayLink(target: self, selector: #selector(tick(_:)))
+        #else
+        let link = CADisplayLink(target: self, selector: #selector(tick(_:)))
+        #endif
         displayLink = link
         applyFrameRate()
         link.add(to: .main, forMode: .common)
@@ -1224,7 +1317,7 @@ public final class LerpMetalView: NSView {
 
     /// The panel's refresh rate: the most the display link can deliver, and
     /// what it is asked for unless the pacer lowers it.
-    private var panelFPS: Int { max(window?.screen?.maximumFramesPerSecond ?? 60, 1) }
+    private var panelFPS: Int { max(hostScreen?.maximumFramesPerSecond ?? 60, 1) }
 
     /// The rate the display link is asking for right now.
     private var currentFPS: Int { min(panelFPS, pacedFPS ?? panelFPS) }
@@ -1271,6 +1364,7 @@ public final class LerpMetalView: NSView {
         Self.log.notice("pace: \(self.currentEntry?.key ?? "?", privacy: .public) p95=\(String(format: "%.2f", p95), privacy: .public)ms → \(next) fps")
     }
 
+    #if os(macOS)
     /// A new screen may refresh at a different rate; any pacing was measured
     /// against the old one, so it starts over too.
     @objc private func screenChanged(_ note: Notification) {
@@ -1282,6 +1376,7 @@ public final class LerpMetalView: NSView {
         occluded = !(window?.occlusionState.contains(.visible) ?? false)
         visibilityChanged()
     }
+    #endif
 
     /// Covered or hidden pauses the clock and takes the display link away —
     /// a hard zero frames, not a slow rate — but deliberately leaves `running`
@@ -1307,11 +1402,11 @@ public final class LerpMetalView: NSView {
 
     private func updateDrawableSize() {
         guard window != nil else { return }
-        let scale = (window?.backingScaleFactor ?? 2.0) * config.renderScale
+        let scale = backingScale * config.renderScale
         let size = config.drawableSize ?? CGSize(width: max(1, bounds.width * scale),
                                                  height: max(1, bounds.height * scale))
         if metalLayer.drawableSize != size {
-            metalLayer.contentsScale = window?.backingScaleFactor ?? 2.0
+            metalLayer.contentsScale = backingScale
             metalLayer.drawableSize = size
         }
     }
@@ -1367,6 +1462,7 @@ public final class LerpMetalView: NSView {
         }
         autoreleasepool {
             guard let drawable = metalLayer.nextDrawable() else { return }
+            #if !targetEnvironment(simulator)
             // Note the lock, not self: this fires on a Metal thread once per
             // frame, and a screensaver has no business retaining its view
             // thirty times a second.
@@ -1374,6 +1470,7 @@ public final class LerpMetalView: NSView {
                 guard drawable.presentedTime > 0 else { return }
                 displayed.withLock { $0 = CACurrentMediaTime() }
             }
+            #endif
             let signals = signalsForFrame(now: now)
             let uniforms = liveUniforms(width: Int(metalLayer.drawableSize.width),
                                         height: Int(metalLayer.drawableSize.height), at: time, signals: signals)
@@ -1417,7 +1514,7 @@ public final class LerpMetalView: NSView {
         if let overlay { LerpCrossfade.encode(overlay, onto: source, in: commandBuffer) }
         // Read every frame: macOS ramps the headroom up after EDR content
         // appears and moves it with the brightness slider.
-        let available = LerpEDR.currentHeadroom(of: window?.screen)
+        let available = LerpEDR.currentHeadroom(of: hostScreen)
         let headroom = config.edrPeak > 0 ? min(config.edrPeak, available) : available
         edrHeadroomInUse = headroom
         if abs(headroom - edrLoggedHeadroom) >= 0.5 {

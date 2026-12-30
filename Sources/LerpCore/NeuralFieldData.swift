@@ -44,6 +44,7 @@ public final class NeuralFieldData: LerpDataProvider {
     private var argumentBuffer: MTLBuffer?
 
     public init(device: MTLDevice) {
+        #if !targetEnvironment(simulator)
         guard #available(macOS 26.0, *), device.supportsFamily(.metal4) else { return }
         let rows = Self.banks * Self.rowsPerBank
         let descriptor = MTLTensorDescriptor()
@@ -67,6 +68,7 @@ public final class NeuralFieldData: LerpDataProvider {
         buffer.label = "Lerping/neural-field arguments"
         tensor = made
         argumentBuffer = buffer
+        #endif
     }
 
     public var metalPrelude: String {
@@ -85,10 +87,12 @@ public final class NeuralFieldData: LerpDataProvider {
     }
 
     public func bind(to encoder: MTLRenderCommandEncoder, uniforms: LerpUniforms) {
+        #if !targetEnvironment(simulator)
         guard #available(macOS 26.0, *),
               let tensor = tensor as? MTLTensor, let argumentBuffer else { return }
         encoder.useResource(tensor, usage: .read, stages: .fragment)
         encoder.setFragmentBuffer(argumentBuffer, offset: 0, index: 1)
+        #endif
     }
 
     /// Every bank's three layers, generated once from fixed seeds with

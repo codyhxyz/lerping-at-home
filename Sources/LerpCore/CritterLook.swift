@@ -179,8 +179,8 @@ public enum CritterLook {
         mat.lightingModel = .lambert
         mat.metalness.contents = nil
         mat.roughness.contents = nil
-        mat.specular.contents = NSColor.black
-        mat.emission.contents = NSColor.black
+        mat.specular.contents = LerpColor.black
+        mat.emission.contents = LerpColor.black
         mat.ambientOcclusion.contents = nil
         mat.selfIllumination.contents = nil
         mat.locksAmbientWithDiffuse = true
@@ -229,7 +229,7 @@ public enum CritterLook {
     static func makeKey() -> SCNNode {
         let l = SCNLight()
         l.type = .directional
-        l.color = NSColor.white
+        l.color = LerpColor.white
         l.intensity = 1000
         l.castsShadow = true
         l.shadowMode = .forward
@@ -237,7 +237,7 @@ public enum CritterLook {
         l.shadowSampleCount = 12
         l.shadowRadius = 2.5
         l.shadowBias = 2
-        l.shadowColor = NSColor.black
+        l.shadowColor = LerpColor.black
         l.automaticallyAdjustsShadowProjection = false
         l.orthographicScale = 9.5
         l.zNear = 1

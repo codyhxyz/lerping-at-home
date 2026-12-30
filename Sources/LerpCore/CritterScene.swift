@@ -1,4 +1,3 @@
-import AppKit
 import Foundation
 import Metal
 import SceneKit
@@ -700,7 +699,7 @@ final class CritterScene {
         let m = SCNMaterial()
         m.name = "ground"
         m.lightingModel = .lambert
-        m.diffuse.contents = NSColor.white
+        m.diffuse.contents = LerpColor.white
         g.materials = [m]
         g.name = "ground"
         return g
@@ -745,7 +744,7 @@ final class CritterScene {
         let m = SCNMaterial()
         m.name = "sea"
         m.lightingModel = .lambert
-        m.diffuse.contents = NSColor.white
+        m.diffuse.contents = LerpColor.white
         g.materials = [m]
         g.name = "sea"
         return g
@@ -1017,7 +1016,7 @@ enum CritterStandIns {
     private static func material(_ hex: UInt32) -> SCNMaterial {
         let m = SCNMaterial()
         m.lightingModel = .lambert
-        m.diffuse.contents = NSColor(srgbRed: CGFloat((hex >> 16) & 0xFF) / 255,
+        m.diffuse.contents = LerpColor(lerpSRGBRed: CGFloat((hex >> 16) & 0xFF) / 255,
                                      green: CGFloat((hex >> 8) & 0xFF) / 255,
                                      blue: CGFloat(hex & 0xFF) / 255, alpha: 1)
         return m

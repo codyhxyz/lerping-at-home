@@ -208,6 +208,12 @@ enum PreviewMain {
             return
         }
 
+        if args.contains("--ios-stills") {
+            guard let folder = flagValue(args, "--ios-stills") else { fail("--ios-stills RESOURCES_DIR") }
+            bakeIOSStills(into: URL(fileURLWithPath: folder))
+            return
+        }
+
         if args.contains("--bench") {
             bench(args: args, extraSearch: extraSearch)
             return
@@ -758,6 +764,23 @@ enum PreviewMain {
         exit(failed ? 1 : 0)
     }
 
+    /// One card a screensaver, for the iOS app: the look it opens on, at the
+    /// size an iPad draws a card. Read from the app's own Shaders folder, so a
+    /// still and the look it opens are the same source.
+    static func bakeIOSStills(into resources: URL) {
+        let shaderDir = resources.appendingPathComponent("Shaders")
+        let shaders = ShaderLocations.metalFiles(in: shaderDir)
+            .compactMap { LerpShader(contentsOf: $0, origin: .builtIn) }
+        guard !shaders.isEmpty else { fail("no .metal files in \(shaderDir.path)") }
+        let stills = RotationThumbnails(
+            searchURLs: ShaderLocations.repoSearchURLs(), recipe: .card,
+            directory: resources.appendingPathComponent(RotationThumbnails.bundledFolder))
+        let result = stills.renderMissing(RotationThumbnails.cards(for: shaders))
+        for failure in result.failed { print("FAIL  \(failure)") }
+        print("OK    \(result.rendered) stills rendered, \(result.cached) already there")
+        exit(result.failed.isEmpty ? 0 : 1)
+    }
+
     // MARK: - Live preview app
 
     static func runApp(extraSearch: [URL], args: [String]) {
@@ -851,15 +874,17 @@ final class PreviewAppDelegate: NSObject, NSApplicationDelegate {
         }
 
         titleTimer = Timer.scheduledTimer(withTimeInterval: 1.0, repeats: true) { [weak self] _ in
-            guard let self, let view = self.metalView else { return }
-            resync()
-            let range = view.isEDRActive
-                ? String(format: "EDR %.1fx of %.1fx", view.edrHeadroomInUse,
-                         LerpEDR.potentialHeadroom(of: self.window?.screen))
-                : view.config.extendedDynamicRange
-                    ? "SDR, EDR held back: \(LerpEDR.blocker(on: self.window?.screen) ?? "pending")"
-                    : "SDR"
-            self.window?.title = label + "\(view.currentShaderName) · \(range) (\(view.statusText))"
+            MainActor.assumeIsolated {
+                guard let self, let view = self.metalView else { return }
+                resync()
+                let range = view.isEDRActive
+                    ? String(format: "EDR %.1fx of %.1fx", view.edrHeadroomInUse,
+                             LerpEDR.potentialHeadroom(of: self.window?.screen))
+                    : view.config.extendedDynamicRange
+                        ? "SDR, EDR held back: \(LerpEDR.blocker(on: self.window?.screen) ?? "pending")"
+                        : "SDR"
+                self.window?.title = label + "\(view.currentShaderName) · \(range) (\(view.statusText))"
+            }
         }
         titleTimer?.tolerance = 0.5
 

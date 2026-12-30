@@ -1,6 +1,10 @@
-import AppKit
 import CoreText
 import Metal
+#if os(macOS)
+import AppKit
+#else
+import UIKit
+#endif
 
 /// A look's `// lerp-caption…:` lines, set in type and kept as a texture the
 /// fragment shader composites over the capture (`lerpSplatCaption` in the splat
@@ -88,14 +92,14 @@ final class LerpSplatCaptionLayer {
         let shown = full ? lines : lines.filter { $0.role == .title }
         guard !shown.isEmpty else { return }
 
-        func font(_ name: String, _ size: CGFloat) -> NSFont {
-            NSFont(name: name, size: size) ?? NSFont.systemFont(ofSize: size)
+        func font(_ name: String, _ size: CGFloat) -> LerpFont {
+            LerpFont(name: name, size: size) ?? LerpFont.systemFont(ofSize: size)
         }
         // Shrink everything together until the widest word fits the screen.
         let room = max(1, w - 2 * margin)
         func widestWord(_ ts: CGFloat, _ bs: CGFloat, _ cs: CGFloat) -> CGFloat {
             shown.map { line -> CGFloat in
-                let f: NSFont = line.role == .title ? font("IowanOldStyle-Roman", ts)
+                let f: LerpFont = line.role == .title ? font("IowanOldStyle-Roman", ts)
                     : line.role == .body ? font("IowanOldStyle-Italic", bs) : font("IowanOldStyle-Roman", cs)
                 return line.text.split(separator: " ").map {
                     NSAttributedString(string: String($0), attributes: [.font: f]).size().width
@@ -113,9 +117,9 @@ final class LerpSplatCaptionLayer {
         // lines take old-style figures, and in the credit a word set all in
         // capitals (a licence, an acronym) takes small capitals, so neither
         // shouts over the names round it.
-        func featured(_ f: NSFont, _ features: [(Int, Int)]) -> NSFont {
-            NSFont(descriptor: f.fontDescriptor.addingAttributes([.featureSettings: features.map {
-                [NSFontDescriptor.FeatureKey.typeIdentifier: $0.0, .selectorIdentifier: $0.1]
+        func featured(_ f: LerpFont, _ features: [(Int, Int)]) -> LerpFont {
+            LerpFont(descriptor: f.fontDescriptor.addingAttributes([.featureSettings: features.map {
+                [LerpFontDescriptor.FeatureKey.lerpType: $0.0, LerpFontDescriptor.FeatureKey.lerpSelector: $0.1]
             }]), size: f.pointSize) ?? f
         }
         let figures = [(kNumberCaseType, kLowerCaseNumbersSelector)]
@@ -130,7 +134,7 @@ final class LerpSplatCaptionLayer {
         let block = NSMutableAttributedString()
         var previous: LerpCaptionLine.Role?
         for line in shown {
-            let (f, ink, leading): (NSFont, CGFloat, CGFloat) = switch line.role {
+            let (f, ink, leading): (LerpFont, CGFloat, CGFloat) = switch line.role {
             case .title: (titleFont, 1.0, 1.08)
             case .body: (bodyFont, 0.84, 1.22)
             case .credit: (creditFont, 0.64, 1.25)
@@ -145,7 +149,7 @@ final class LerpSplatCaptionLayer {
             default: 0
             }
             let attrs: [NSAttributedString.Key: Any] = [
-                .font: f, .foregroundColor: NSColor(white: ink, alpha: 1), .paragraphStyle: para,
+                .font: f, .foregroundColor: LerpColor(white: ink, alpha: 1), .paragraphStyle: para,
                 .kern: line.role == .title ? -0.006 * titleSize : 0.0,
             ]
             if block.length > 0 { block.append(NSAttributedString(string: "\n", attributes: attrs)) }

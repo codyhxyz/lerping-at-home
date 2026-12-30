@@ -1,4 +1,8 @@
+#if os(macOS)
 import AppKit
+#else
+import UIKit
+#endif
 import Metal
 import QuartzCore
 
@@ -41,13 +45,21 @@ public enum LerpEDR {
     /// The headroom the screen will give EDR content right now, as a multiple
     /// of SDR white. 1.0 means none: brightness at max, a non-HDR panel, or
     /// macOS has not ramped it up yet (it raises it once EDR content appears).
-    public static func currentHeadroom(of screen: NSScreen?) -> Float {
+    @MainActor public static func currentHeadroom(of screen: LerpScreen?) -> Float {
+        #if os(macOS)
         Float(screen?.maximumExtendedDynamicRangeColorComponentValue ?? 1.0)
+        #else
+        Float(screen?.currentEDRHeadroom ?? 1.0)
+        #endif
     }
 
     /// The most headroom the panel can ever offer (16 on an XDR panel).
-    public static func potentialHeadroom(of screen: NSScreen?) -> Float {
+    @MainActor public static func potentialHeadroom(of screen: LerpScreen?) -> Float {
+        #if os(macOS)
         Float(screen?.maximumPotentialExtendedDynamicRangeColorComponentValue ?? 1.0)
+        #else
+        Float(screen?.potentialEDRHeadroom ?? 1.0)
+        #endif
     }
 
     /// Highlights go to at most 4× SDR white unless a host says otherwise:
@@ -66,7 +78,7 @@ public enum LerpEDR {
     /// - on battery and in Low Power Mode the 8-bit path is the cheaper one,
     ///   and a screensaver that drains a laptop to show brighter highlights is
     ///   the wrong trade.
-    @MainActor public static func blocker(on screen: NSScreen?) -> String? {
+    @MainActor public static func blocker(on screen: LerpScreen?) -> String? {
         if potentialHeadroom(of: screen) <= 1.0 { return "screen has no EDR headroom" }
         // One reader of the power state per process: LerpPowerMonitor, which
         // also logs every change.

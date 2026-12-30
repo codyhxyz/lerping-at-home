@@ -1,5 +1,9 @@
 import Foundation
+#if os(macOS)
 import IOKit.ps
+#else
+import UIKit
+#endif
 import os
 
 /// The power conditions EDR gives way to. Frame rate gives way to none of them.
@@ -86,6 +90,7 @@ public final class LerpPowerMonitor {
         // sandbox refuses the source, the state read above is all there is and
         // `onBattery` simply never moves — nothing worse than before this
         // existed.
+        #if os(macOS)
         if let source = IOPSNotificationCreateRunLoopSource({ _ in
             DispatchQueue.main.async { MainActor.assumeIsolated { LerpPowerMonitor.shared.refresh("power source") } }
         }, nil)?.takeRetainedValue() {
@@ -93,6 +98,12 @@ public final class LerpPowerMonitor {
         } else {
             Self.log.error("power: no IOKit power-source notifications; AC/battery will not be tracked")
         }
+        #else
+        observers.append(NotificationCenter.default.addObserver(
+            forName: UIDevice.batteryStateDidChangeNotification, object: nil, queue: .main) { _ in
+            MainActor.assumeIsolated { LerpPowerMonitor.shared.refresh("power source") }
+        })
+        #endif
     }
 
     private func refresh(_ trigger: String) {
@@ -113,9 +124,14 @@ public final class LerpPowerMonitor {
 
     /// Unreadable counts as AC: an unknown answer must not dim the saver.
     private static func providingSourceIsBattery() -> Bool {
+        #if os(macOS)
         guard let blob = IOPSCopyPowerSourcesInfo()?.takeRetainedValue(),
               let type = IOPSGetProvidingPowerSourceType(blob)?.takeUnretainedValue()
         else { return false }
         return (type as String) == kIOPMBatteryPowerKey
+        #else
+        UIDevice.current.isBatteryMonitoringEnabled = true
+        return UIDevice.current.batteryState == .unplugged
+        #endif
     }
 }

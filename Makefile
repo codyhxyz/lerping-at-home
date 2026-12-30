@@ -286,6 +286,19 @@ community-test: $(BUILD)/collections.json
 	LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest \
 		node platform/test/serve.mjs $< $(BUILD)/LerpPreview --community-contract-test
 
+# The iPad and iPhone app: what it ships, then its Xcode project
+# (ios/project.yml). ios/README.md says how it is tested and released.
+IOS_RESOURCES := $(BUILD)/ios/Resources
+ios: $(BUILD)/LerpPreview images splats
+	python3 scripts/ios-assets.py $(IOS_RESOURCES) $(BUILD)/splats $(BUILD)/images
+	LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest \
+		$(BUILD)/LerpPreview --ios-stills $(IOS_RESOURCES)
+	cd ios && xcodegen generate
+
+# What Xcode Cloud downloads in place of the step above. REMOTE=1 uploads it.
+ios-pack:
+	python3 scripts/ios-pack.py $(if $(REMOTE),--remote)
+
 # What the platform shows of everything built in, posters included: what to run
 # after adding, renaming or removing a shader. Writes platform/.seed, and with
 # REMOTE=1 puts it on the live platform.
@@ -517,7 +530,7 @@ depth-window: $(BUILD)/DepthWindow $(DEPTH_MODEL_STAMP)
 # the result, and commit the regenerated files. CRITTER_SHEET=dir also renders
 # Workbench contact sheets of every model into dir (GPU: take the lock).
 BLENDER ?= /Applications/Blender.app/Contents/MacOS/Blender
-.PHONY: critter-assets
+.PHONY: critter-assets ios ios-pack
 critter-assets:
 	"$(BLENDER)" -b --factory-startup --python tools/critter-assets/build.py -- \
 		Sources/Critter $(if $(CRITTER_SHEET),--sheet $(CRITTER_SHEET))

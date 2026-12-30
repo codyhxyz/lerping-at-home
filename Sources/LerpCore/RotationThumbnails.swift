@@ -1,4 +1,5 @@
-import AppKit
+import CoreGraphics
+import Foundation
 import ImageIO
 import Metal
 
@@ -72,6 +73,15 @@ public final class RotationThumbnails {
             return recipe
         }()
 
+        /// The iOS app's card, twice the gallery's still: sharp at 240 points
+        /// wide on a 2x screen.
+        public static let card: Recipe = {
+            var recipe = Recipe()
+            recipe.width = 480
+            recipe.height = 720
+            return recipe
+        }()
+
         public var token: String { "\(width)x\(height)-t\(time)-s\(seed)-v\(version)" }
 
         /// Told apart in the file name as well as in the hash, so that clearing
@@ -103,6 +113,14 @@ public final class RotationThumbnails {
         }
     }
 
+    /// One job a shader: the first look it offers, which is what its card shows
+    /// and what opens from it.
+    public static func cards(for shaders: [LerpShader]) -> [Job] {
+        shaders.compactMap { shader in
+            [shader].rotationEntries().first.map { Job(entry: $0, shader: shader) }
+        }
+    }
+
     public let recipe: Recipe
     private let searchURLs: [URL]
     private let directory: URL
@@ -112,7 +130,7 @@ public final class RotationThumbnails {
 
     /// Decoded stills, keyed the same way the files are. Held so a filter
     /// change or a window resize redraws instantly.
-    private var memory: [String: NSImage] = [:]
+    private var memory: [String: LerpImage] = [:]
 
     /// Bumped by every `start` and every `cancel`; a delivery from an older
     /// generation is dropped rather than painted over the new one.
@@ -177,6 +195,7 @@ public final class RotationThumbnails {
         LerpBundleResources.directories(named: bundledFolder)
     }
 
+    #if os(macOS)
     /// The installed screensaver's baked stills, for hosts that are not the
     /// saver (the playground): same content-addressed filenames, so a hit is
     /// exactly the still this host would have rendered. Without this tier the
@@ -188,6 +207,7 @@ public final class RotationThumbnails {
             .appendingPathComponent(bundledFolder, isDirectory: true)
         return FileManager.default.fileExists(atPath: saver.path) ? [saver] : []
     }
+    #endif
 
     /// The folder name `make saver` renders into and `bundledDirectories()`
     /// looks for. One constant, so the Makefile and the lookup cannot drift.
@@ -270,7 +290,7 @@ public final class RotationThumbnails {
     /// so the decode moved here, where it is paid as tiles arrive instead of as
     /// the gallery scrolls. nil for a file that is missing, truncated or not an
     /// image, which the callers already treat as a miss.
-    static func decodedImage(at url: URL) -> NSImage? {
+    static func decodedImage(at url: URL) -> LerpImage? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
               let decoded = CGImageSourceCreateImageAtIndex(
                 source, 0, [kCGImageSourceShouldCacheImmediately: true] as CFDictionary)
@@ -285,16 +305,16 @@ public final class RotationThumbnails {
                                       space: decoded.colorSpace ?? CGColorSpace(name: CGColorSpace.sRGB)!,
                                       bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue
                                           | CGBitmapInfo.byteOrder32Little.rawValue)
-        else { return NSImage(cgImage: decoded, size: NSSize(width: width, height: height)) }
+        else { return .lerp(decoded) }
         context.draw(decoded, in: CGRect(x: 0, y: 0, width: width, height: height))
         let image = context.makeImage() ?? decoded
-        return NSImage(cgImage: image, size: NSSize(width: width, height: height))
+        return .lerp(image)
     }
 
     // MARK: - Lookup
 
     /// The still for a look if it is already decoded, without touching the disk.
-    public func image(entry: LerpRotationEntry, source: String) -> NSImage? {
+    public func image(entry: LerpRotationEntry, source: String) -> LerpImage? {
         lock.lock(); defer { lock.unlock() }
         return memory[key(entry: entry, source: source)]
     }
@@ -306,7 +326,7 @@ public final class RotationThumbnails {
     /// `onImage` and `onFinished` are called on the main queue. Calling `start`
     /// again supersedes the run in flight.
     public func start(_ jobs: [Job],
-                      onImage: @escaping (LerpRotationEntry, NSImage) -> Void,
+                      onImage: @escaping (LerpRotationEntry, LerpImage) -> Void,
                       onProgress: @escaping (_ done: Int, _ total: Int) -> Void,
                       onFinished: @escaping () -> Void) {
         lock.lock()
@@ -316,7 +336,7 @@ public final class RotationThumbnails {
         // Deliver what is already decoded before anything touches the disk, so
         // a filter change or a reopen paints instantly.
         var pending: [Job] = []
-        var warm: [(LerpRotationEntry, NSImage)] = []
+        var warm: [(LerpRotationEntry, LerpImage)] = []
         for job in jobs {
             if let image = memory[key(entry: job.entry, source: job.shader.source)] {
                 warm.append((job.entry, image))
@@ -338,7 +358,7 @@ public final class RotationThumbnails {
         guard !pending.isEmpty else { return }
 
         /// One delivery. Counts, then hands the image to the UI.
-        func deliver(_ entry: LerpRotationEntry, _ image: NSImage) {
+        func deliver(_ entry: LerpRotationEntry, _ image: LerpImage) {
             DispatchQueue.main.async {
                 guard self.isCurrent(run) else { return }
                 done += 1
@@ -455,7 +475,7 @@ public final class RotationThumbnails {
         return generation == run
     }
 
-    private func store(_ image: NSImage, forKey key: String) {
+    private func store(_ image: LerpImage, forKey key: String) {
         lock.lock(); memory[key] = image; lock.unlock()
     }
 
@@ -479,7 +499,7 @@ public final class RotationThumbnails {
     /// `MTLDevice` and the per-device `LerpPipelineCompiler` underneath them are
     /// shared and thread-safe, so a pipeline is still compiled only once.
     private func render(_ jobs: [Job], run: Int,
-                        deliver: (LerpRotationEntry, NSImage) -> Void) {
+                        deliver: (LerpRotationEntry, LerpImage) -> Void) {
         guard !jobs.isEmpty else { return }
         // Grouped by shader, in first-seen order, so a worker that takes a
         // shader compiles its pipeline once and reuses it for every preset.

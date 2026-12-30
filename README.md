@@ -7,7 +7,8 @@
 - 121 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
 - Collections of screensavers to browse, install, publish and vote on, in the app and at [lerping.codyh.xyz](https://lerping.codyh.xyz/) (a Cloudflare Worker with D1 and R2, in `platform/`)
 - Custom `.metal` files and portable `.lerplook` / `.lerpplaylist` / `.lerppiece` artifacts are supported without rebuilding the engine.
-- No Xcode project. Builds with `swiftc` through a Makefile.
+- Builds with `swiftc` through a Makefile. Only the iPad and iPhone app has an Xcode project.
+- An iPad and iPhone app that plays 85 of the shaders, to turn, zoom and tune by hand: [`ios/README.md`](ios/README.md)
 - No build-time Metal toolchain and no precompiled shader archive.
 
 ## Requirements
