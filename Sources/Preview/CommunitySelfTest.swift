@@ -12,15 +12,18 @@ enum CommunitySelfTest {
 
     typealias Check = (Bool, @autoclosure () -> String) -> Void
 
-    static func run() {
+    static func run() { finish("community self-test", runAll) }
+
+    /// Runs the main thread until `body` is done.
+    static func finish(_ name: String, _ body: @escaping @MainActor () async -> Void) {
         var finished = false
         Task {
-            await runAll()
+            await body()
             finished = true
         }
         let deadline = Date().addingTimeInterval(120)
         while !finished, Date() < deadline { RunLoop.main.run(until: Date().addingTimeInterval(0.01)) }
-        if !finished { PreviewMain.fail("community self-test: still waiting after two minutes") }
+        if !finished { PreviewMain.fail("\(name): still waiting after two minutes") }
     }
 
     private static func runAll() async {

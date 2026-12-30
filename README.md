@@ -231,6 +231,7 @@ make preview && ./build/LerpPreview
 - `q` — quit.
 - `./build/LerpPreview --list` — print discovered shaders.
 - `./build/LerpPreview --collections-json` — print the built-in collections and screensavers as JSON.
+- `./build/LerpPreview --posters DIR` — render the posters the platform shows for them, except any drawn with Minecraft's textures or a photo.
 - `./build/LerpPreview --collections-snapshot strip.png` — draw Discover's strip of collections to a PNG, without a window.
   - Flags: `--size WxH`, `--posters DIR`, `--installed scenes,splats`, `--card abstract`.
 - `./build/LerpPreview --snapshot out/` — render every shader to PNG.
@@ -245,6 +246,7 @@ make preview && ./build/LerpPreview
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --artifacts-selftest` — checks metadata directives, RFC 8785 canonical JSON / SHA-256 refs, strict Look validation, lineage bounds, `lerp://` URL parsing, and asset safety limits.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --export-selftest` — renders and decodes a 300-frame, 10.0s H.264 Rec.709 MP4 loop.
   - `./build/LerpPreview --critter-selftest` — checks `CritterLedger` and vitals against a synthetic clock.
+  - `make community-test` — runs the app's client against the platform's own Worker, on this Mac with a database in memory: every route, and one table of names, licenses, files and posters that both sides must judge alike. Needs Node 22.13+.
   - `make verify-rotation` — audits real-host unified logs against your ByHost rotation plist.
   - `python3 scripts/verify-release-licenses.py` — verifies every shader/capture against `Packaging/release-allowlist.json` and checks commercial exclusions.
 
@@ -503,6 +505,40 @@ Other targets:
   it; `make uninstall-playground` gracefully stops and removes it.
 - `build/LerpPlayground.staging.app/Contents/MacOS/LerpPlayground --shaders` — print the checkout this copy reads, how it resolved it, and the shaders in it. Exits non-zero if there are none.
 - `build/LerpPlayground.staging.app/Contents/MacOS/LerpPlayground --capture out.png` — build the real window the way a launch does, say what it opened on and whether that came from the memory or from a draw against your rotation, and write a PNG of it. Reads your screensaver settings, writes none of them, and puts the last-opened memory back as it found it. The render pane is empty in the PNG: it is a `CAMetalLayer`, which `cacheDisplay` cannot reach.
+
+## Collections
+
+A collection is a named set of screensavers with a poster. **View → Discover…**
+is where they are installed and voted on, and the **File** menu is where they are
+published. [`docs/collections.md`](docs/collections.md) is the contract between
+the app, the saver and the platform; change it first, then the code.
+
+- **Installed** means in the Library, the arrows, Shortcuts and the rotation.
+  There is one built-in collection per Library shelf. Removing one keeps your
+  picks in it for when it comes back, and the last one playing stays.
+- **Community** has what other people published, once it has been reviewed.
+  Installing a collection downloads the `.metal` files its author wrote, checks
+  each against its SHA-256, refuses any that reads another file or needs a photo
+  or a capture, and compiles them all before one is put in place. They go in
+  `~/Library/Application Support/Lerping/Collections/<owner>.<slug>/` and never
+  replace a built-in shader or one of yours.
+- **Like, dislike and favorite** work on every collection and screensaver, built
+  in or not, and offline; they are sent when there is a network. Dislikes change
+  the order of the list and are not shown.
+- **File → Publish Collection…** and **Publish Screensaver…** send a title, a
+  poster, a license and the shaders for review. A shader that ships with the app
+  is named rather than sent. Posters lose their metadata, and one drawn with
+  Minecraft's textures or a photo look is refused. **My Submissions…** says what is
+  waiting, approved or rejected, and why; an approved version stays up while its
+  update waits.
+- The first vote, install from Community, or submission makes an account: a
+  random token in `~/Library/Application Support/Lerping/account.json`, and no
+  email. Publishing also claims a handle, which cannot be changed. Losing the file
+  loses the account.
+- Nothing is fetched until you open Community, press Install, or vote.
+- The server is the Worker in [`platform/`](platform/README.md), which also has the
+  review queue. After adding, renaming or removing a shader, `make platform-seed
+  REMOTE=1` renders the posters that changed and updates its listings.
 
 ## Custom shaders
 
@@ -796,6 +832,7 @@ Sources/LerpCore/     shared engine, no ScreenSaver dependency
   AmbientPolicy.swift  shared battery, Low Power Mode, thermal, and occlusion policy for passive surfaces
   LoopExport.swift     offscreen Metal -> AVAssetWriter 10-second H.264 Rec.709 MP4 exporter
   RotationState.swift  single ByHost `rotationState` v3 store (named profiles + v2 migration)
+  Collections.swift    built-in and downloaded collections, and what installed means
   DataProvider.swift   optional per-frame CPU→GPU data for shaders that need it
   LerpRenderer.swift   fullscreen-triangle pass encoder
   GPUDiagnostics.swift per-look GPU cost meter + signposts
@@ -805,10 +842,10 @@ Sources/Shaders/     120 built-in shaders, shipped as bundle Resources
 Sources/Saver/       ScreenSaverView shim + Info.plist
 Sources/Pulse/       LerpPulse, the LaunchAgent supplying critter ledger and local weather/music/day signals
 Sources/Preview/     LerpPreview dev app, snapshot/bench CLI, and self-test suites
-Sources/Playground/  LerpPlayground (Tune/Studio editor, Discover, Named Playlists, Desktop Mode, Frame Mode, Loop Export, ImportSheet)
+Sources/Playground/  LerpPlayground (Tune/Studio editor, Discover, Community, publishing, Named Playlists, Desktop Mode, Frame Mode, Loop Export, ImportSheet)
   Info.plist           bundle identity, `lerp://` URL scheme, `.lerplook`/`.lerpplaylist`/`.lerppiece` UTIs
 docs/                Editorial web gallery & still-first Live Postcards (`index.html`, `lerp-web/`)
-platform/            Cloudflare Workers + D1 + private R2 publishing, quarantine, and revocation backend
+platform/            Cloudflare Workers + D1 + private R2: community listings, votes, review, and Live Postcards
 Packaging/           Installer choices, release license allowlist (`release-allowlist.json`), copy, and update scripts
 Templates/           example shaders
 ```

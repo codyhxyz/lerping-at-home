@@ -1,14 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { createServer } from "node:http";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { buildSeed, drawsMinecraft } from "../scripts/seed.mjs";
 import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
-import { SECRET, blobPath, digest, fixture } from "./harness.mjs";
+import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
 
 const ORIGIN = "https://lerping.codyh.xyz";
 const COUNTS = { likes: 0, favorites: 0, installs: 0 };
@@ -602,18 +601,10 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
 test("review.mjs works the queue from a terminal", async (t) => {
   const f = platform(t);
   const ada = await f.account("ada");
-  // Hand the script a socket onto the same Worker.
-  const server = createServer(async (req, res) => {
-    const chunks = [];
-    for await (const chunk of req) chunks.push(chunk);
-    const response = await f.call(req.url, { method: req.method, headers: { authorization: req.headers.authorization }, ...(chunks.length && { body: Buffer.concat(chunks).toString() }) });
-    res.writeHead(response.status, Object.fromEntries(response.headers));
-    res.end(Buffer.from(await response.arrayBuffer()));
-  });
-  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  const { origin, server } = await listen(f);
   t.after(() => server.close());
   const run = async (...args) => (await promisify(execFile)(process.execPath, [fileURLToPath(new URL("../scripts/review.mjs", import.meta.url)), ...args],
-    { env: { ...process.env, LERP_ORIGIN: `http://127.0.0.1:${server.address().port}`, LERP_ADMIN_TOKEN: SECRET } })).stdout;
+    { env: { ...process.env, LERP_ORIGIN: origin, LERP_ADMIN_TOKEN: SECRET } })).stdout;
   await f.submit(ada, NIGHTS);
   assert.match(await run(), /collection\/ada\/neon-nights@1 {2}Neon Nights {2}2 items, 1 new[\s\S]*1 waiting/);
   const shown = await run("show", `${ID}@1`);

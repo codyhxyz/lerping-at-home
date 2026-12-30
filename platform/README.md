@@ -7,11 +7,12 @@ A Cloudflare Worker at `https://lerping.codyh.xyz`. It serves two things that sh
 
 ## Local checks
 
-Node 22.13+ runs the suite without dependencies. Tests exercise the Worker against SQLite using the real D1 migration, in-memory private R2, and signed Cloudflare Access test assertions.
+Node 22.13+ runs the suite without dependencies. Tests exercise the Worker against SQLite using the real D1 migration, in-memory private R2, and signed Cloudflare Access test assertions. `make community-test`, from the repository root, puts the same Worker behind a socket (`test/serve.mjs`) and runs the Mac app's own client and `scripts/review.mjs` against it.
 
 ```sh
 node --test platform/test/
 
+make build/collections.json
 cd platform
 wrangler d1 migrations apply lerping-platform --local
 node scripts/seed.mjs ../build/collections.json --local
@@ -34,9 +35,7 @@ security find-generic-password -s lerping-admin -w | tr -d '\n' | wrangler secre
 cd ..
 
 # Now, and after any release that adds, renames or removes a shader.
-make build/LerpPreview
-build/LerpPreview --collections-json > build/collections.json
-node platform/scripts/seed.mjs build/collections.json --posters <directory of slug.jpg> --remote
+make platform-seed REMOTE=1
 
 # Check.
 curl -fsS https://lerping.codyh.xyz/api/v1/listings/collection/lerping/splats
@@ -47,7 +46,7 @@ After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is 
 
 ### The seed
 
-`scripts/seed.mjs` makes the database match its input. It writes `seed.sql` and the pictures to `platform/.seed`, and `--local` or `--remote` applies them: pictures first, then the SQL. A listing gets a new version only when its words, contents or poster changed. A shader the input no longer names stops being shown, and its votes are kept for the day it returns. Votes are never touched.
+`make platform-seed` prints what the app ships as JSON, renders its posters on this Mac's GPU, and gives both to `scripts/seed.mjs`, which makes the database match its input. It writes `seed.sql` and the pictures to `platform/.seed`, and `--local` or `--remote` applies them: pictures first, then the SQL. A listing gets a new version only when its words, contents or poster changed. A shader the input no longer names stops being shown, and its votes are kept for the day it returns. Votes are never touched.
 
 Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. The poster of anything that draws with Minecraft's textures is skipped and named in the output, because those textures are not ours to publish.
 
@@ -89,7 +88,7 @@ Revoking a listing, or the bytes of any file in it, takes it out of lists, pages
 [docs/collections.md](../docs/collections.md) has the table and the shapes. What it leaves open:
 
 - A listing's `updatedAt` is when its current version was approved. `sort=new` orders by first approval, so an update does not make a listing new again. `sort=top` is the 95% Wilson lower bound on likes against dislikes, then favorites, then installs. Pages hold 30, and a cursor carries the last row's sort values, so other listings arriving, leaving or being voted on never shift the next page.
-- An `Item` may leave out a null `preset` or `source`, and a `Submission` a null `poster`. A community shader's short name follows the same pattern as a slug.
+- An `Item` may leave out a null `preset` or `source`, and a `Submission` a null `poster` or `license`. A community shader's short name follows the same pattern as a slug.
 - `me/listings` has one entry per listing, for its newest submission. Only the newest submission to a listing waits; an earlier one still waiting is replaced. An account can have 10 listings waiting.
 - An approved listing that is withdrawn answers 410. Anything never approved answers 404, as if it did not exist.
 - `GET /api/v1/admin/reports` lists open reports and `POST /api/v1/admin/reports` with `{id}` resolves one. `POST /api/v1/admin/reviews` also takes an optional `card`, the base64 link preview.

@@ -1,4 +1,5 @@
 import AppKit
+import ImageIO
 import Metal
 
 /// LerpPreview — development host for Lerping@Home shaders.
@@ -18,8 +19,14 @@ import Metal
 ///                                   a stand-in for the platform (CPU only)
 ///   LerpPreview --publish-selftest  check what a listing sends and refuses to
 ///                                   (CPU only)
+///   LerpPreview --community-contract-test ORIGIN
+///                                   check the same client against the platform's
+///                                   own Worker at ORIGIN, on this Mac (CPU
+///                                   only): `make community-test` runs both
 ///   LerpPreview --collections-json  the built-in collections and screensavers,
 ///                                   for the platform (no Metal device needed)
+///   LerpPreview --posters DIR       their posters, for the platform: SLUG.jpg
+///                                   for each whose picture is ours to upload
 ///   LerpPreview --collections-snapshot PATH
 ///                                   Discover's strip of collections to a PNG:
 ///                                   no window, and nothing rendered
@@ -104,6 +111,20 @@ enum PreviewMain {
 
         if args.contains("--publish-selftest") {
             PublishSelfTest.run()
+            return
+        }
+
+        if args.contains("--community-contract-test") {
+            guard !LerpDefaults.isProduction else {
+                fail("--community-contract-test requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
+            }
+            CommunityContractTest.run(args)
+            return
+        }
+
+        if args.contains("--posters") {
+            guard let folder = flagValue(args, "--posters") else { fail("--posters DIR") }
+            writePosters(to: URL(fileURLWithPath: folder))
             return
         }
 
@@ -319,14 +340,28 @@ enum PreviewMain {
 
     /// The built-in collections and screensavers, from the checkout's shader
     /// files alone: the same answer on every machine, so shaders this one
-    /// cannot run are in it. Ids are listing ids, the ones votes are counted by.
-    static func printCollections() {
+    /// cannot run are in it. `drawn` is the shaders whose pictures may be
+    /// uploaded, and a collection's cover is one of them where it has any.
+    private static func platformCatalog() -> (shaders: [LerpShader], collections: [LerpCollection], drawn: [LerpShader]) {
         guard let directory = ShaderLocations.repoShaderDirectory() else { fail("no Sources/Shaders here") }
         let shaders = LerpShaderFolders(builtIn: [directory]).shaders()
         guard !shaders.isEmpty else { fail("no .metal files in \(directory.path)") }
+        let rules = PublishShaders(shaders)
+        let drawn = shaders.filter { rules.stillProblem(of: LerpRotationEntry(shader: $0.name)) == nil }
+        let covers = Dictionary(uniqueKeysWithValues: LerpCollection.builtIn(from: drawn).map { ($0.id, $0.cover) })
+        let collections = LerpCollection.builtIn(from: shaders).map {
+            LerpCollection(id: $0.id, title: $0.title, summary: $0.summary, author: $0.author, tier: $0.tier,
+                           cover: covers[$0.id] ?? $0.cover, items: $0.items)
+        }
+        return (shaders, collections, drawn)
+    }
+
+    /// Ids are listing ids, the ones votes are counted by.
+    static func printCollections() {
+        let (shaders, collections, _) = platformCatalog()
         let owner = LerpCollectionID.builtInOwner
         let json: [String: Any] = [
-            "collections": LerpCollection.builtIn(from: shaders).map { collection -> [String: Any] in
+            "collections": collections.map { collection -> [String: Any] in
                 ["id": "collection/\(collection.id)", "title": collection.title, "summary": collection.summary,
                  "tier": collection.tier?.rawValue ?? NSNull(),
                  "cover": ["shader": collection.cover.shader, "preset": collection.cover.preset ?? NSNull()] as [String: Any],
@@ -343,6 +378,34 @@ enum PreviewMain {
                                                   options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
             print(String(decoding: data, as: UTF8.self))
         } catch { fail("collections JSON: \(error)") }
+    }
+
+    /// The posters `platform/scripts/seed.mjs --posters` reads. The stills they
+    /// are made of stay in `.stills`, so another run draws only what changed.
+    static func writePosters(to folder: URL) {
+        let (shaders, collections, drawn) = platformCatalog()
+        guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
+        let runnable = drawn.filter { $0.isSupported(on: device) }
+        let catalog = LerpCollectionCatalog(shaders: shaders)
+        let posters = collections.compactMap { collection in
+            catalog.cover(of: collection).map { (slug: collection.id.slug, job: $0) }
+        }.filter { poster in runnable.contains { $0.name == poster.job.shader.name } }
+            + runnable.map { (slug: $0.name, job: .init(entry: [$0].rotationEntries()[0], shader: $0)) }
+
+        let stills = RotationThumbnails(searchURLs: ShaderLocations.repoSearchURLs(), recipe: .poster,
+                                        directory: folder.appendingPathComponent(".stills"))
+        var failed = stills.renderMissing(posters.map(\.job)).failed
+        for (slug, job) in posters {
+            guard let still = stills.existingURL(entry: job.entry, source: job.shader.source),
+                  let image = PublishPoster.image(CGImageSourceCreateWithURL(still as CFURL, nil)) else { continue }
+            do {
+                let size = CGSize(width: image.width, height: image.height)
+                try PublishPoster.jpeg(image, crop: .init(of: size)).write(to: folder.appendingPathComponent(slug + ".jpg"))
+            } catch { failed.append("\(slug): \(error.localizedDescription)") }
+        }
+        for failure in failed { print("FAIL  \(failure)") }
+        print("\(failed.isEmpty ? "OK   " : "FAIL ") \(posters.count) posters -> \(folder.path)")
+        exit(failed.isEmpty ? 0 : 1)
     }
 
     // MARK: - Parameter listing

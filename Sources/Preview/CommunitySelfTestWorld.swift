@@ -9,6 +9,8 @@ extension CommunitySelfTest {
 
     @MainActor final class World {
         let platform = Platform()
+        /// The real thing to talk to instead of `platform`.
+        private let server: URL?
         let root: URL
         let suite: String
         let defaults: UserDefaults
@@ -26,8 +28,10 @@ extension CommunitySelfTest {
         var afterRecord: () -> Void = {}
         var onForget: () -> Void = {}, afterForget: () -> Void = {}
 
-        /// Six built-in shaders and a personal one.
-        init() throws {
+        /// Six built-in shaders and a personal one; or, for a real server, the
+        /// ones in `builtIn`.
+        init(server: URL? = nil, builtIn: URL? = nil) throws {
+            self.server = server
             root = FileManager.default.temporaryDirectory.appendingPathComponent("lerp-community-\(UUID().uuidString)")
             // A domain named by a path is a file at that path, so it goes when
             // the folder does.
@@ -36,16 +40,17 @@ extension CommunitySelfTest {
             guard let defaults = UserDefaults(suiteName: suite) else { throw CocoaError(.fileNoSuchFile) }
             self.defaults = defaults
             folders = LerpShaderFolders(collections: [root.appendingPathComponent("Collections")],
-                                        builtIn: [root.appendingPathComponent("BuiltIn")],
+                                        builtIn: [builtIn ?? root.appendingPathComponent("BuiltIn")],
                                         personal: [root.appendingPathComponent("Personal")])
+            try FileManager.default.createDirectory(at: folders.personal[0], withIntermediateDirectories: true)
+            guard builtIn == nil else { return }
             try add("calm", ["Day", "Night"], "Scenes")
             try add("hill", [], "Scenes")
             try add("julia", ["Red", "Blue"], "Fractals")
             try add("water", ["Calm", "Deep", "Storm"], "Simulations")
             try add("dots", [], "Patterns")
             try add("loose", [])
-            try FileManager.default.createDirectory(at: folders.personal[0], withIntermediateDirectories: true)
-            try Self.metal([]).write(to: folders.personal[0].appendingPathComponent("mine.metal"), atomically: true, encoding: .utf8)
+            try addPersonal("mine", Self.metal([]))
         }
 
         func tearDown() {
@@ -68,12 +73,18 @@ extension CommunitySelfTest {
                 .write(to: folders.builtIn[0].appendingPathComponent(name + ".metal"), atomically: true, encoding: .utf8)
         }
 
+        func addPersonal(_ name: String, _ source: String) throws {
+            try source.write(to: folders.personal[0].appendingPathComponent(name + ".metal"), atomically: true, encoding: .utf8)
+        }
+
         // MARK: The service
 
         /// A new one is a new launch.
         func service() -> CommunityClient {
             CommunityClient(
-                http: CommunityHTTP(origin: platform.origin, protocols: [PlatformProtocol.self]), folder: support,
+                http: server.map { CommunityHTTP(origin: $0) }
+                    ?? CommunityHTTP(origin: platform.origin, protocols: [PlatformProtocol.self]),
+                folder: support,
                 workspace: CommunityWorkspace(
                     folder: folder,
                     catalog: { [unowned self] in catalog },

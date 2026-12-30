@@ -22,10 +22,11 @@ extension Community {
         }
     }
 
-    /// A stranger's words on one line.
+    /// A stranger's words on one line. Empty when there is nothing in them to see.
     static func plainText(_ text: String) -> String {
         var scalars = String.UnicodeScalarView()
         scalars.append(contentsOf: text.unicodeScalars.lazy.compactMap(shown))
+        guard scalars.contains(where: { !$0.properties.isWhitespace && $0.properties.generalCategory != .format }) else { return "" }
         return String(scalars).split(whereSeparator: \.isWhitespace).joined(separator: " ")
     }
 

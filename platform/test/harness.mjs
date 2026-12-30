@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
 import { readFileSync } from "node:fs";
+import { createServer } from "node:http";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createWorker } from "../src/index.js";
 
@@ -78,10 +79,11 @@ export function fixture(t) {
       return new Response(null, { status: 404 });
     } },
   };
-  const call = (path, { body, headers, method = body ? "POST" : "GET" } = {}) => worker.fetch(new Request(`https://lerping.codyh.xyz${path}`, {
+  const fetch = (path, init) => worker.fetch(new Request(`https://lerping.codyh.xyz${path}`, init), env);
+  const call = (path, { body, headers, method = body ? "POST" : "GET" } = {}) => fetch(path, {
     method, headers: body && !(body instanceof URLSearchParams) ? { "Content-Type": "application/json", ...headers } : headers,
     body: body && (body instanceof URLSearchParams || typeof body === "string" ? body : JSON.stringify(body)),
-  }), env);
+  });
   const publish = (body, email = MAIN_EMAIL) => call("/api/v1/publish", { body,
     headers: { "CF-Access-Jwt-Assertion": token(email) } });
   const accept = (id) => sqlite.prepare("UPDATE artifacts SET approval='approved', listing='unlisted', remix_enabled=1 WHERE id=?").run(id);
@@ -89,5 +91,18 @@ export function fixture(t) {
     body: { target, reason: "Withdrawn by request" }, headers: { Authorization: `Bearer ${SECRET}` },
   });
   t.after(() => assert.ok(primaryReads > 0));
-  return { sqlite, call, publish, accept, revoke, env, contents };
+  return { sqlite, fetch, call, publish, accept, revoke, env, contents };
+}
+
+/// The same Worker behind a socket, for a client in another process.
+export async function listen(f) {
+  const server = createServer(async (req, res) => {
+    const chunks = [];
+    for await (const chunk of req) chunks.push(chunk);
+    const response = await f.fetch(req.url, { method: req.method, headers: req.headers, body: chunks.length ? Buffer.concat(chunks) : undefined });
+    res.writeHead(response.status, Object.fromEntries(response.headers));
+    res.end(Buffer.from(await response.arrayBuffer()));
+  });
+  await new Promise((ready) => server.listen(0, "127.0.0.1", ready));
+  return { server, origin: `http://127.0.0.1:${server.address().port}` };
 }

@@ -32,7 +32,7 @@ a table elsewhere. The table holds only what the files cannot say:
 
 | Collection | Tier | Summary | Cover |
 | --- | --- | --- | --- |
-| Scenes | recommended | Places to rest your eyes on. | `lantern-hill` |
+| Scenes | recommended | Places to rest your eyes on. | `lantern-hill`, then `dusk-terrain` |
 | Splats | recommended | Real places and objects, captured in 3D. | `splat-castle` |
 | Simulations | recommended | Systems that grow, flow and settle. | `ink-fluid` |
 | Abstract | recommended | Light, glass and moving form. | `prism-caustics` |
@@ -42,7 +42,8 @@ a table elsewhere. The table holds only what the files cannot say:
 | Minecraft | extra | Worlds drawn with your own copy of the game. | `overworld` |
 
 A collection with no shader that can run on this Mac is not shown (Minecraft
-without the game, Splats in a build without captures).
+without the game, Splats in a build without captures). The first cover that can
+run is the one shown.
 
 ## Posters
 
@@ -51,7 +52,7 @@ the poster is the existing still of its cover look, rendered at 640×960 instead
 of 240×360. Same `RotationThumbnails` path and cache, larger recipe. The
 built-in covers are baked by `--thumbnails` next to the gallery stills. No
 poster binary goes in git, and nothing drawn with Minecraft's textures is ever
-uploaded.
+uploaded: on the platform Scenes shows its second cover, and Minecraft none.
 
 ## What "installed" means
 
@@ -116,7 +117,8 @@ Shaders/<owner>.<slug>.<name>.metal
   nothing and says why.
 - Shader source only: at most 512 KiB, UTF-8, no NUL, no `#include`, `#import`,
   `__has_include` or `_Pragma`, and no look that needs an image or a capture.
-  Client and Worker both check.
+  Client and Worker both check, by the same rule: `make community-test` puts one
+  table of sources, names and licenses to both.
 - Nothing is fetched until the user opens Community, presses Install, or votes.
 
 ## Opinions
@@ -132,10 +134,11 @@ Dislikes affect ranking and are never shown as a number.
 
 ## Accounts
 
-The first vote or publish asks the Worker for an account: a random token, kept
-in `~/Library/Application Support/Lerping/account.json` with mode 0600. (Not the
-Keychain: local builds are ad-hoc signed, and every deploy would prompt.) No
-email. Publishing also claims a handle, which becomes the owner in ids.
+The first vote, community install or publish asks the Worker for an account: a
+random token, kept in `~/Library/Application Support/Lerping/account.json` with
+mode 0600. (Not the Keychain: local builds are ad-hoc signed, and every deploy
+would prompt.) No email. Publishing also claims a handle, which becomes the
+owner in ids.
 
 ## Review
 
@@ -143,7 +146,9 @@ Nothing a stranger uploads is served to anyone but its author until it is
 approved: no text, no image, no source. Approval makes it listed. An update to a
 listing is reviewed too, and the approved version stays up meanwhile.
 `platform/scripts/review.mjs` is the queue. Reports and revocations work as they
-do for postcards.
+do for postcards. The app keeps its own copy of what it sent, in
+`~/Library/Application Support/Lerping/Submissions`, so a rejected listing can be
+corrected.
 
 ## HTTP
 
@@ -165,6 +170,7 @@ Origin `https://lerping.codyh.xyz`. JSON, `no-store`. `Authorization: Bearer
 | `GET /api/v1/admin/queue` | admin | Everything pending, with sources and poster digests |
 | `POST /api/v1/admin/reviews` | admin | `{"target", "decision": "approve"\|"reject", "reason"?}` |
 | `GET /api/v1/admin/blobs/<hex>` | admin | Pending bytes, for the reviewer |
+| `GET /api/v1/admin/reports` | admin | Open reports. `POST {"id"}` resolves one. |
 | `GET /c/<owner>/<slug>`, `/s/<owner>/<slug>` | | Page with `og:` tags and the poster. The link people share. |
 | `GET /collections` | | Page of approved and built-in collections. |
 
@@ -173,7 +179,7 @@ Counts     {"likes": 12, "favorites": 4, "installs": 90}
 Item       {"title": "Water · Deep", "shader": "water", "preset": "Deep", "source": null}
 Listing    {"id","kind","owner","slug","title","summary","poster": path or null,
             "builtIn": bool,"version": int,"updatedAt": iso8601,"counts": Counts,"items": [Item]}
-Submission {"kind","slug","title","summary","license","items": [Item],
+Submission {"kind","slug","title","summary","license": SPDX or null,"items": [Item],
             "poster": hex or null,"uploads": {hex: base64}}
 ```
 
@@ -183,7 +189,17 @@ Submission {"kind","slug","title","summary","license","items": [Item],
   for every look, the same meanings `LerpRotationEntry` gives them.
 - For a community shader, `shader` is its short name; the app adds the
   `<owner>.<slug>.` prefix.
-- 1 to 100 items. Title ≤ 80 bytes, summary ≤ 160, poster JPEG ≤ 1 MiB.
+- 1 to 100 items. Title ≤ 80 bytes, summary and item title ≤ 160, preset name
+  ≤ 120, poster JPEG ≤ 1 MiB. A submission is at most 9 MiB of JSON, and an
+  account has at most 10 waiting.
+- Text has something in it to see, and no control, line break or mark that
+  reorders what is around it. A preset name also has no quote, no other invisible
+  character, and is not a path, `*` or `Defaults`.
+- `license` is SPDX. It may be null when no item has a `source`: a list of what
+  the app ships has nothing in it to license.
+- A listing that never was, or is not approved, answers `404`; a withdrawn one
+  `410`. Only a community collection can be installed; a community screensaver is
+  a page to vote on.
 - `lerp://collection/<owner>/<slug>` and `lerp://screensaver/<owner>/<slug>`
   open Discover on that listing. They never install anything by themselves.
 

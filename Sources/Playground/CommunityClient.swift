@@ -103,7 +103,10 @@ final class CommunityClient: CommunityService {
     private func send(_ opinion: Community.Opinion, of id: Community.ListingID) async throws {
         // Taken back before the server ever heard: nothing to make an account for.
         if opinion == Community.Opinion(), try account.existing() == nil { return }
-        learn([id: try await http.set(opinion, of: id, token: account.token())])
+        do { learn([id: try await http.set(opinion, of: id, token: account.token())]) }
+        catch CommunityError.refused(let status, _) where opinion == Community.Opinion() && [404, 410].contains(status) {
+            // The listing is gone, and what was said of it went too.
+        }
     }
 
     private func opinionFailed(_ id: Community.ListingID, _ error: Error) {

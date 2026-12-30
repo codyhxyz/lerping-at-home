@@ -253,7 +253,7 @@ define STAGE_DMG
 endef
 
 .PHONY: splats images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
-        verify-rotation pulse uninstall-pulse \
+        verify-rotation community-test platform-seed pulse uninstall-pulse \
         install install-example install-playground uninstall-playground package dmg release clean \
         FORCE
 
@@ -273,6 +273,24 @@ $(BUILD)/LerpPreview: $(CORE) $(PREVIEW)
 	@mkdir -p $(BUILD)
 	swiftc -O -parse-as-library -target $(TARGET) \
 		-o $@ $(CORE) $(PREVIEW) $(FRAMEWORKS)
+
+# The built-in collections and screensavers as the platform lists them.
+$(BUILD)/collections.json: $(BUILD)/LerpPreview $(SHADERS)
+	$< --collections-json > $@.new
+	mv $@.new $@
+
+# The app's own client against the platform's own Worker, on 127.0.0.1 with a
+# database in memory. Nothing leaves this Mac, and no app or window is involved.
+community-test: $(BUILD)/collections.json
+	LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest \
+		node platform/test/serve.mjs $< $(BUILD)/LerpPreview --community-contract-test
+
+# What the platform shows of everything built in, posters included: what to run
+# after adding, renaming or removing a shader. Writes platform/.seed, and with
+# REMOTE=1 puts it on the live platform.
+platform-seed: $(BUILD)/collections.json
+	$(BUILD)/LerpPreview --posters $(BUILD)/posters
+	node platform/scripts/seed.mjs $< --posters $(BUILD)/posters $(if $(REMOTE),--remote)
 
 # Live shader playground: source editor + hot-reloading Metal view.
 # The build-tree bundle is staging only. The normal target installs it, asks any
