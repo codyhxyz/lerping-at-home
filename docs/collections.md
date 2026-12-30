@@ -57,7 +57,9 @@ of 240×360. Same `RotationThumbnails` path and cache, larger recipe. The
 built-in covers, the second of Scenes' included, are baked by `--thumbnails`
 next to the gallery stills. No
 poster binary goes in git, and nothing drawn with Minecraft's textures is ever
-uploaded: on the platform Scenes shows its second cover, and Minecraft none.
+uploaded: on the platform Scenes shows its second cover, and Minecraft none. Nor
+is a still of a capture the release may not ship, or of a screensaver that can
+show this Mac's own pictures. A capture's listing has its credit for a summary.
 
 ## What "installed" means
 

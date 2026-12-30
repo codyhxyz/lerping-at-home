@@ -4,7 +4,7 @@ import { execFile } from "node:child_process";
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
-import { buildSeed, drawsMinecraft } from "../scripts/seed.mjs";
+import { buildSeed, barred, credit } from "../scripts/seed.mjs";
 import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
 import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
@@ -31,7 +31,7 @@ const SHIPPED = {
 };
 const WATER = jpeg(640, 960, 1), CARD = jpeg(1200, 630, 2), POSTER = jpeg(640, 960, 3);
 const seedOf = (input = SHIPPED, posters = { water: WATER }) => buildSeed(input, {
-  poster: (slug) => posters[slug] ?? null, card: ({ title }) => Buffer.concat([CARD, Buffer.from(title)]), isMinecraft: (shader) => shader === "overworld",
+  poster: (slug) => posters[slug] ?? null, card: ({ title }) => Buffer.concat([CARD, Buffer.from(title)]), isBarred: (shader) => shader === "overworld" ? "not ours" : null, creditOf: (shader) => shader === "mandelbulb" ? "Bulb by Daniel" : "",
 });
 
 const SIGN = `// lerp-param: glow float 0 1 = 0.5 "Glow"
@@ -661,7 +661,7 @@ test("seeding twice changes nothing; seeding a change keeps votes and retires wh
   assert.equal(f.sqlite.prepare("SELECT dislikes FROM listings WHERE id = 'collection/lerping/fractals'").get().dislikes, 1);
 });
 
-test("the seed refuses what it cannot place and never uploads Minecraft's textures", () => {
+test("the seed refuses what it cannot place and never uploads what is not ours", () => {
   const change = (edit) => { const input = structuredClone(SHIPPED); edit(input); return () => seedOf(input); };
   assert.throws(change((x) => { x.collections[0].id = "collection/ada/fractals"; }), /Not a built-in/);
   assert.throws(change((x) => { x.collections[0].id = "screensaver/lerping/fractals"; }), /Not a built-in/);
@@ -671,10 +671,16 @@ test("the seed refuses what it cannot place and never uploads Minecraft's textur
   assert.throws(change((x) => { x.screensavers[0].title = "a\u202e"; }), /needs a title/);
   assert.throws(() => seedOf(SHIPPED, { water: jpeg(960, 640) }), /2:3/);
   const seed = seedOf(SHIPPED, { water: WATER, overworld: jpeg(640, 960, 8) });
-  assert.deepEqual(seed.skipped, ["overworld.jpg"]);
+  assert.deepEqual(seed.skipped, ["overworld.jpg: not ours"]);
   assert.ok(!seed.blobs.has(digest(jpeg(640, 960, 8))) && !seed.sql.includes(digest(jpeg(640, 960, 8))));
-  assert.equal(drawsMinecraft("overworld"), true);
-  assert.equal(drawsMinecraft("water"), false);
+  assert.ok(seed.sql.includes("'Bulb by Daniel'"));
+  assert.match(barred("overworld"), /Minecraft/);
+  assert.match(barred("depth-window"), /own pictures/);
+  for (const shader of ["splat-rose", "splat-milano-apartment", "splat-coke-can"]) assert.match(barred(shader), /not licensed/);
+  for (const shader of ["water", "splat-castle", "splat-sefer-torah"]) assert.equal(barred(shader), null);
+  assert.equal(credit("splat-castle"), "Castle by ethan3111 (Ethan), CC BY 4.0");
+  assert.equal(credit("splat-nuo-mask"), "Nuo mask by yichen1 (Yichen)");
+  assert.equal(credit("water"), "");
 });
 
 test("a shared page unfurls, opens in the app, and survives hostile text", async (t) => {

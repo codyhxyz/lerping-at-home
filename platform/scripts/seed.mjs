@@ -32,14 +32,32 @@ function listingID(kind, id) {
   return `${kind}/lerping/${slug}`;
 }
 
-/// Which shaders draw with the game's own textures. Their stills stay on this
-/// Mac: they are not ours to publish.
-export function drawsMinecraft(shader) {
-  return /^\s*\/\/\s*lerp-requires:.*\bminecraft\b/im.test(readFileSync(join(SHADERS, `${shader}.metal`), "utf8"));
+const readJSON = (path) => JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
+const CAPTURES = readJSON("../../Sources/Splats/captures.json").captures;
+const RELEASED = readJSON("../../Packaging/release-allowlist.json").captures;
+const source = (shader) => readFileSync(join(SHADERS, `${shader}.metal`), "utf8");
+const data = (shader) => source(shader).match(/^\s*\/\/\s*lerp-data:\s*(\S+)/m)?.[1].split(":") ?? [];
+
+/// Why a shader's still may not leave this Mac, or null when it may. A capture
+/// is held to what the release may ship, because a still of it is a copy too.
+export function barred(shader) {
+  if (/^\s*\/\/\s*lerp-requires:.*\bminecraft\b/im.test(source(shader))) return "drawn with Minecraft's textures";
+  const [kind, , capture] = data(shader);
+  if (kind === "image") return "may show this Mac's own pictures";
+  if (kind === "splat" && !Object.hasOwn(RELEASED, capture)) return "capture not licensed for release";
+  return null;
+}
+
+/// Whose capture a splat is, which its license asks to be said beside it.
+export function credit(shader) {
+  const [kind, , capture] = data(shader);
+  if (kind !== "splat") return "";
+  const { title, author, license } = CAPTURES[capture];
+  return `${title} by ${author}${license === "none" ? "" : `, ${license}`}`;
 }
 
 /// The SQL, the bytes it refers to, and the posters that were left out.
-export function buildSeed(input, { poster = () => null, card = makeCard, isMinecraft = drawsMinecraft } = {}) {
+export function buildSeed(input, { poster = () => null, card = makeCard, isBarred = barred, creditOf = credit } = {}) {
   const blobs = new Map(), skipped = [], listings = [];
   const titles = new Map(input.screensavers.map((entry) => [entry.shader, entry.title]));
   need(titles.size === input.screensavers.length, "A shader is listed twice");
@@ -47,7 +65,7 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isMinec
   // The page of a collection with no poster shows its first screensaver that has
   // one, and so does its card.
   const slugs = new Map(input.screensavers.map((entry) => [entry.shader, listingID("screensaver", entry.id).split("/")[2]]));
-  const firstOf = (shaders) => shaders.filter((shader) => !isMinecraft(shader)).map((shader) => poster(slugs.get(shader))).find(Boolean) ?? null;
+  const firstOf = (shaders) => shaders.filter((shader) => !isBarred(shader)).map((shader) => poster(slugs.get(shader))).find(Boolean) ?? null;
 
   function add(kind, entry, summary, shows, items) {
     const id = listingID(kind, entry.id), slug = id.split("/")[2];
@@ -55,7 +73,8 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isMinec
     need(summary === "" || plain(summary, 160), `${id} has an invalid summary`);
     need(!listings.some((other) => other.id === id), `${id} is listed twice`);
     let picture = poster(slug);
-    if (picture && isMinecraft(shows)) { skipped.push(`${slug}.jpg`); picture = null; }
+    const why = picture && isBarred(shows);
+    if (why) { skipped.push(`${slug}.jpg: ${why}`); picture = null; }
     // One directory of <slug>.jpg cannot say which kind a shared name is for.
     need(!picture || !listings.some((other) => other.slug === slug && other.poster), `${slug}.jpg would serve two listings`);
     const size = picture && posterSize(picture);
@@ -78,7 +97,7 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isMinec
   for (const entry of collections) add("collection", entry, entry.summary, entry.cover.shader, entry.shaders.map(whole));
   const catalogue = input.screensavers.map((entry) => {
     need(SLUG.test(entry.shader), `Not a shader name: ${entry.shader}`);
-    const id = add("screensaver", entry, "", entry.shader, [whole(entry.shader)]);
+    const id = add("screensaver", entry, creditOf(entry.shader), entry.shader, [whole(entry.shader)]);
     const shelf = entry.collection ? listingID("collection", entry.collection) : null;
     need(!shelf || listings.some((other) => other.id === shelf), `${id} is in ${shelf}, which is not listed`);
     return `INSERT INTO catalogue (shader, title, listing_id, collection_id, presets)
@@ -132,7 +151,7 @@ async function main() {
   for (const [digest, bytes] of seed.blobs) writeFileSync(join(files, digest), bytes);
   writeFileSync(join(out, "seed.sql"), seed.sql);
   console.log(`${seed.listings} listings, ${seed.blobs.size} pictures in ${out}`);
-  if (seed.skipped.length) console.log(`Not uploaded, drawn with Minecraft's textures: ${seed.skipped.join(", ")}`);
+  if (seed.skipped.length) console.log(`Not uploaded:\n  ${seed.skipped.join("\n  ")}`);
   if (seed.without.length) console.log(`${seed.without.length} without a poster: ${seed.without.map((id) => id.split("/")[2]).join(", ")}`);
   if (!values.local && !values.remote) return;
 

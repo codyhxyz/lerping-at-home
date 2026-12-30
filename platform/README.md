@@ -48,7 +48,7 @@ After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is 
 
 `make platform-seed` prints what the app ships as JSON, renders its posters on this Mac's GPU, and gives both to `scripts/seed.mjs`, which makes the database match its input. It writes `seed.sql` and the pictures to `platform/.seed`, and `--local` or `--remote` applies them: pictures first, then the SQL. A listing gets a new version only when its words, contents or poster changed. A shader the input no longer names stops being shown, and its votes are kept for the day it returns. Votes are never touched.
 
-Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. The poster of anything that draws with Minecraft's textures is skipped and named in the output, because those textures are not ours to publish.
+Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. Posters that are not ours to publish are skipped and named in the output: anything drawn with Minecraft's textures, a capture that `Packaging/release-allowlist.json` keeps out of the release, and a screensaver that can show this Mac's own pictures. A capture's listing has its author and license for a summary.
 
 ### Link previews
 
