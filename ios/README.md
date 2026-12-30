@@ -37,3 +37,11 @@ make ios ios-pack REMOTE=1
 ```
 
 uploads one archive and pins its hash in `ios/resources.sha256`, which `ci_scripts/ci_post_clone.sh` fetches and checks. The build stops if a shader in git differs from the one in the archive.
+
+Commit the hash and push. Then build `main` and send it to TestFlight:
+
+```sh
+asc xcode-cloud run --app com.hergenroeder.lerping.ios --workflow "Internal TestFlight Build" --branch main --wait
+```
+
+Everyone in the app's Internal group gets each build. Nothing builds on a push: the project's other workflow, Default, is turned off.
