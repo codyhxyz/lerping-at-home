@@ -21,7 +21,7 @@ SUBMISSIONS_A_DAY = "50"
 [[d1_databases]]
 binding = "DB"
 database_name = "lerping-platform"
-database_id = "REPLACE-WITH-D1-DATABASE-ID"
+database_id = "80b4adfe-01db-4f2e-8f43-90fa48beae3e"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
