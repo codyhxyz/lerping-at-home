@@ -99,6 +99,8 @@ public final class RotationTile: NSView {
     /// Where the picture will be, until it is. Empty for a look there is
     /// nothing to draw from.
     public var placeholder = "rendering…"
+    /// What being on puts the look in, for VoiceOver.
+    public var place = "screensaver"
     public var isOn = true { didSet { if isOn != oldValue { redraw() } } }
     /// Off while the gallery is inactive — a pinned shader means the rotation
     /// does not apply, so its tiles must not answer a click either.
@@ -312,7 +314,7 @@ public final class RotationTile: NSView {
     public override func isAccessibilityElement() -> Bool { true }
     public override func accessibilityRole() -> NSAccessibility.Role? { .button }
     public override func accessibilityLabel() -> String? {
-        lookLabel + (showsRotationBadge && !isOn ? " (not in the screensaver)" : "")
+        lookLabel + (showsRotationBadge && !isOn ? " (not in the \(place))" : "")
     }
     public override func accessibilityValue() -> Any? { showsRotationBadge ? (isOn ? 1 : 0) : nil }
     public override func isAccessibilityEnabled() -> Bool { isLive }
@@ -670,6 +672,11 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         }
     }
 
+    /// What the badges put a look in, where that is not the rotation: a picker
+    /// for something else says so before the first `show`.
+    public var place = "screensaver" { didSet { placeLabel.stringValue = place.capitalized + ":" } }
+    private let placeLabel = Chrome.label("Screensaver:", size: 11)
+
     public private(set) var shaders: [LerpShader] = []
     public private(set) var selection = LerpRotationSelection(discovered: [])
     public var entries: [LerpRotationEntry] { selection.discovered }
@@ -807,14 +814,13 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
 
         // Over the shaders on screen, so with a filter up they are "all the dark
         // ones" rather than a button that quietly ignores the search.
-        let label = Chrome.label("Screensaver:", size: 11)
         let all = Chrome.button("All", target: self, action: #selector(selectAllShaders))
         let none = Chrome.button("None", target: self, action: #selector(deselectAllShaders))
         all.identifier = NSUserInterfaceItemIdentifier("rotation-all")
         none.identifier = NSUserInterfaceItemIdentifier("rotation-none")
         selectAllButton = all
         deselectAllButton = none
-        bulk = [label, all, none]
+        bulk = [placeLabel, all, none]
 
         let bar = Chrome.bar([search, Chrome.flexible(), progress, countLabel] + bulk)
 
@@ -887,6 +893,7 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
             guard let cover = cover(of: name) else { continue }
             let card = RotationTile(entry: cover, shaderTitle: shader.cardTitle, size: tileSize)
             card.summary = ""
+            card.place = place
             card.onToggle = { [weak self] _ in self?.toggleShader(name) }
             card.onBadge = { [weak self] tile in self?.badgeClicked(name, tile) }
             card.onOpen = { [weak self] _ in self?.openCard(name) }
@@ -1017,7 +1024,7 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
     /// Said out loud when a click is refused. Cleared by the next one that is
     /// not, so it reads as a response rather than as a state.
     private var refusal: String?
-    public static let floorNote = "At least one must stay in the screensaver."
+    private var floorNote: String { "At least one must stay in the \(place)." }
 
     private func refuse(_ why: String) {
         refusal = why
@@ -1033,11 +1040,10 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
     /// an empty rotation into a full one, because that is the behaviour that
     /// made a deselected look play — so an empty rotation has to be
     /// unreachable, and this is where it becomes unreachable.
-    private func change(refusing why: String = floorNote,
-                        _ edit: (inout LerpRotationSelection) -> Void) {
+    private func change(_ edit: (inout LerpRotationSelection) -> Void) {
         guard canEdit else { return refuse(Self.readOnlyNote) }
         let next = selection.applying(edit)
-        guard !next.playable.isEmpty else { return refuse(why) }
+        guard !next.playable.isEmpty else { return refuse(floorNote) }
         selection = next
         commit()
     }
@@ -1055,12 +1061,12 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         guard canEdit else { return refuse(Self.readOnlyNote) }
         let looks = selection.looks(of: name)
         guard looks.count > 1 else {
-            return tile.isToggleable ? toggleShader(name) : refuse(Self.floorNote)
+            return tile.isToggleable ? toggleShader(name) : refuse(floorNote)
         }
         let menu = NSMenu()
         menu.autoenablesItems = false
         let plays = selection.shaderPlays(name)
-        let whole = NSMenuItem(title: "In Screensaver", action: #selector(menuToggledShader(_:)),
+        let whole = NSMenuItem(title: "In " + place.capitalized, action: #selector(menuToggledShader(_:)),
                                keyEquivalent: "")
         whole.target = self
         whole.representedObject = name
@@ -1235,9 +1241,9 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         } else if playable.isEmpty {
             // Only reachable by hand-editing the defaults: every control here
             // refuses to get there.
-            note.stringValue = "Nothing is in the screensaver."
+            note.stringValue = "Nothing is in the \(place)."
         } else {
-            note.stringValue = "\(shaderCount) of \(shaders.count) shaders in the screensaver"
+            note.stringValue = "\(shaderCount) of \(shaders.count) shaders in the \(place)"
         }
         if let refusal { note.stringValue += " · " + refusal }
     }

@@ -7,10 +7,11 @@ TARGET     := arm64-apple-macos14.0
 SDK        := $(shell xcrun --show-sdk-path --sdk macosx)
 CORE       := $(wildcard Sources/LerpCore/*.swift)
 SAVER_SRC  := Sources/Saver/LerpSaverView.swift
-# The client for Collections is the playground's, and has no app in it but for
-# the one file. LerpPreview compiles the rest to test it (--community-selftest).
+# What LerpPreview's self-tests check of the playground: the files with no views
+# and no app in them. CommunityLive.swift is the one that ties the client to it.
 COMMUNITY  := $(filter-out %/CommunityLive.swift,$(wildcard Sources/Playground/Community*.swift))
-PREVIEW    := $(wildcard Sources/Preview/*.swift) $(COMMUNITY)
+PREVIEW    := $(wildcard Sources/Preview/*.swift) $(COMMUNITY) \
+	Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift
 PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
 

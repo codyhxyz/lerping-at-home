@@ -30,7 +30,8 @@ check() { # name, then swiftc arguments
 check LerpPlayground -I "$midi" Sources/LerpCore/*.swift Sources/Playground/*.swift &
 check LerpSaver Sources/LerpCore/*.swift Sources/Saver/LerpSaverView.swift &
 community="$(ls Sources/Playground/Community*.swift | grep -v /CommunityLive.swift)"
-check LerpPreview Sources/LerpCore/*.swift Sources/Preview/*.swift $community &
+check LerpPreview Sources/LerpCore/*.swift Sources/Preview/*.swift $community \
+    Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift &
 wait
 
 failed=0

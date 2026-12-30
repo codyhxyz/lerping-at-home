@@ -16,6 +16,8 @@ import Metal
 ///   LerpPreview --community-selftest
 ///                                   check downloads, votes and accounts against
 ///                                   a stand-in for the platform (CPU only)
+///   LerpPreview --publish-selftest  check what a listing sends and refuses to
+///                                   (CPU only)
 ///   LerpPreview --collections-json  the built-in collections and screensavers,
 ///                                   for the platform (no Metal device needed)
 ///   LerpPreview --collections-snapshot PATH
@@ -97,6 +99,11 @@ enum PreviewMain {
                 fail("--community-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
             }
             CommunitySelfTest.run()
+            return
+        }
+
+        if args.contains("--publish-selftest") {
+            PublishSelfTest.run()
             return
         }
 
