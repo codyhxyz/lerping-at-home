@@ -29,7 +29,8 @@ final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
         strip = DiscoverCollections(model)
         let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? parent.frame
         let height = min(DiscoverController.tallest, screen.height * 0.9).rounded(), footer: CGFloat = 52
-        let width = min(screen.width * 0.9, CollectionStripLayout.width(showing: 2, height: height - footer - 28))
+        let width = min(screen.width * 0.9, CollectionStripLayout.width(
+            showing: 2, height: height - footer - 28 - 1, summaries: model.collections.map(\.collection.summary)))
         let window = NSWindow(contentRect: NSRect(x: screen.midX - width / 2, y: screen.midY - height / 2,
                                                   width: width, height: height - 28),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)

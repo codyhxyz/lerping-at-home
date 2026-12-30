@@ -30,21 +30,21 @@ bucket_name = "lerping-private-media"
 
 [[ratelimits]]
 name = "REPORT_LIMIT"
-namespace_id = "1001"
+namespace_id = "4201"
 simple = { limit = 8, period = 60 }
 
 [[ratelimits]]
 name = "PUBLISH_LIMIT"
-namespace_id = "1002"
+namespace_id = "4202"
 simple = { limit = 12, period = 60 }
 
 [[ratelimits]]
 name = "ACCOUNT_LIMIT"
-namespace_id = "1003"
+namespace_id = "4203"
 simple = { limit = 4, period = 60 }
 
 # Opinions made offline go out together when the app next connects.
 [[ratelimits]]
 name = "OPINION_LIMIT"
-namespace_id = "1004"
+namespace_id = "4204"
 simple = { limit = 300, period = 60 }

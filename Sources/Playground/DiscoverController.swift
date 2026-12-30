@@ -69,7 +69,8 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
         detail = CollectionDetail(model, preview: preview)
         let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
         let height = min(Self.tallest, screen.height * 0.9).rounded()
-        let width = min(screen.width * 0.9, CollectionStripLayout.width(showing: 3, height: height - Self.barHeight))
+        let width = min(screen.width * 0.9, CollectionStripLayout.width(
+            showing: 3, height: height - Self.barHeight, summaries: model.collections.map(\.collection.summary)))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Discover"
