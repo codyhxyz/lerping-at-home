@@ -1,13 +1,14 @@
 import { canonicalJSON, sha256 } from "./canonical.js";
 import { isAdmin, verifiedEmail } from "./auth.js";
 import { address, isListing, listingRoutes, requireListing } from "./listings.js";
-import { listingPages, reportReceived } from "./pages.js";
+import { listingPages, postcardPage, reportReceived } from "./pages.js";
 import { HTTPError, check, object, prepareUpload, rate, reference, requestJSON, requestText, store, text, validateParameters, validateRecord } from "./records.js";
-import { artifactResponse, headers, json, lookup, page, postcard, stockTarget, visibleEdition } from "./postcards.js";
+import { artifactResponse, headers, json, lookup, postcard, stockTarget } from "./postcards.js";
 
 const POSTCARD = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const ARTIFACT = /^\/api\/v1\/artifacts\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const BLOB = /^\/api\/v1\/blobs\/([0-9a-f]{64})$/;
+const CLIP = /^\/clips\/([0-9a-f]{64})\.(mp4|jpg)$/;
 const RECEIPT = /^\/api\/v1\/receipts\/([0-9a-f]{64})$/;
 const TAGS = { motion: ["still", "slow", "moderate", "brisk"], brightness: ["dim", "balanced", "bright"], medium: ["procedural", "simulation", "splat"] };
 const FORM = "application/x-www-form-urlencoded";
@@ -177,20 +178,36 @@ async function blobResponse(ctx, request, digest) {
   if (row.killed || (!row.content_type && row.withdrawn)) return json({ error: "Blob withdrawn" }, 410, PUBLIC_ERROR);
   if (!row.content_type) return json({ error: "Blob not found" }, 404, PUBLIC_ERROR);
   const h = headers({ privateLink: !row.listed, cors: true });
-  const range = sliceRange(request.headers.get("Range"), row.size);
-  h.set("Accept-Ranges", "bytes");
-  if (range === null) {
-    h.set("Content-Range", `bytes */${row.size}`);
-    return new Response(null, { status: 416, headers: h });
-  }
-  const file = request.method === "HEAD" ? await ctx.env.MEDIA.head(digest) : await ctx.env.MEDIA.get(digest, range && { range });
-  if (!file || file.size !== row.size) return json({ error: "Blob not found" }, 404, PUBLIC_ERROR);
   h.set("Content-Type", row.content_type);
-  h.set("Content-Length", String(range?.length ?? row.size));
   h.set("Cross-Origin-Resource-Policy", "cross-origin");
   if (!/^(image|video)\//.test(row.content_type)) h.set("Content-Disposition", "attachment");
-  if (range) h.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${row.size}`);
-  return new Response(request.method === "HEAD" ? null : file.body, { status: range ? 206 : 200, headers: h });
+  return file(ctx, request, digest, row.size, h);
+}
+
+/// What the homepage plays, put there by scripts/clips.mjs under a prefix no
+/// blob has. The name is the digest, so a copy never goes stale. Safari plays
+/// nothing from a server that cannot answer a range.
+async function clipResponse(ctx, request, digest, type) {
+  const key = `clips/${digest}`, found = await ctx.env.MEDIA.head(key);
+  if (!found) return json({ error: "Clip not found" }, 404, PUBLIC_ERROR);
+  const h = headers();
+  h.set("Content-Type", type === "mp4" ? "video/mp4" : "image/jpeg");
+  h.set("Cache-Control", "public, max-age=31536000, immutable");
+  return file(ctx, request, key, found.size, h);
+}
+
+async function file(ctx, request, key, size, h) {
+  const range = sliceRange(request.headers.get("Range"), size);
+  h.set("Accept-Ranges", "bytes");
+  if (range === null) {
+    h.set("Content-Range", `bytes */${size}`);
+    return new Response(null, { status: 416, headers: h });
+  }
+  const found = request.method === "HEAD" ? await ctx.env.MEDIA.head(key) : await ctx.env.MEDIA.get(key, range && { range });
+  if (!found || found.size !== size) return json({ error: "Blob not found" }, 404, PUBLIC_ERROR);
+  h.set("Content-Length", String(range?.length ?? size));
+  if (range) h.set("Content-Range", `bytes ${range.offset}-${range.offset + range.length - 1}/${size}`);
+  return new Response(request.method === "HEAD" ? null : found.body, { status: range ? 206 : 200, headers: h });
 }
 
 async function handleReport(ctx, request) {
@@ -205,7 +222,7 @@ async function handleReport(ctx, request) {
   else check((await lookup(ctx, target)).status === 200, "Postcard not found", 404);
   await ctx.db.prepare("INSERT INTO reports (id, target, reason) VALUES (?, ?, ?)")
     .bind(crypto.randomUUID(), target.value, data.reason).run();
-  return form ? reportReceived(ctx) : json({ received: true }, 202, PRIVATE);
+  return form ? reportReceived() : json({ received: true }, 202, PRIVATE);
 }
 
 async function nominate(ctx, request, email) {
@@ -252,16 +269,17 @@ async function handle(request, env, fetcher) {
     const privateLink = result.status !== 200 || (result.row && result.row.listing !== "listed");
     if (result.status !== 200) return api
       ? json({ error: result.status === 410 ? "Postcard withdrawn" : "Postcard not found" }, result.status, PUBLIC_ERROR)
-      : page(env, { status: result.status, privateLink: true });
+      : postcardPage(ctx, { status: result.status });
     const canonical = result.row?.canonical_json;
     const record = result.stock?.record ?? JSON.parse(canonical);
     if (api && url.searchParams.get("view") !== "postcard") return artifactResponse(record, canonical ?? canonicalJSON(record), privateLink);
     const entry = await postcard(ctx, record, result);
-    return api ? json(entry, 200, { privateLink, cors: true }) : page(env, { entry, privateLink });
+    return api ? json(entry, 200, { privateLink, cors: true }) : postcardPage(ctx, { entry, privateLink });
   }
   const blob = path.match(BLOB);
   if (safe && blob) return blobResponse(ctx, request, blob[1]);
-  if (safe && (path === "/api/v1/editorial" || path === "/lerp-web/editorial.json")) return json(await visibleEdition(ctx), 200, { cors: true });
+  const clip = path.match(CLIP);
+  if (safe && clip) return clipResponse(ctx, request, ...clip.slice(1));
   if (method === "POST" && path === "/api/v1/reports") return handleReport(ctx, request);
   if (method === "POST" && path === "/api/v1/admin/revocations") return revoke(ctx, request);
   const getReceipt = safe && path.match(RECEIPT);
@@ -272,16 +290,11 @@ async function handle(request, env, fetcher) {
     await rate(env.PUBLISH_LIMIT, email);
     return path.endsWith("/publish") ? publish(ctx, email, request) : nominate(ctx, request, email);
   }
-  if (safe && ["/", "/index.html"].includes(path)) return page(env);
-  if (path.startsWith("/p/")) return page(env, { status: 404, privateLink: true });
+  if (path.startsWith("/p/")) return postcardPage(ctx, { status: 404 });
   if (path.startsWith("/api/")) return json({ error: "Route not found" }, 404, PUBLIC_ERROR);
-  if (safe && env.SITE) {
-    // Never expose a percent-encoded alias of the static editorial JSON:
-    // the curated catalog must go through visibility checks on this host.
-    let decoded;
-    try { decoded = decodeURIComponent(path); } catch { throw new HTTPError(400, "Invalid path"); }
-    if (decoded === path && path !== "/lerp-web/editorial.json") return env.SITE.fetch(request);
-  }
+  // docs/index.html is there to send GitHub Pages' visitors here.
+  if (safe && path === "/index.html") return new Response(null, { status: 301, headers: { Location: "/" } });
+  if (safe && env.SITE) return env.SITE.fetch(request);
   return json({ error: "Route not found" }, 404, PRIVATE);
 }
 

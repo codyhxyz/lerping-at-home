@@ -82,7 +82,7 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isBarre
     const preview = card({ title: entry.title, summary, owner: "Lerping@Home", poster: picture ?? firstOf(items.map((item) => item.shader)) });
     if (picture) blobs.set(digest, picture);
     blobs.set(sha256(preview), preview);
-    listings.push({ id, kind, slug, title: entry.title, summary, items: JSON.stringify(items),
+    listings.push({ id, kind, slug, tier: entry.tier ?? null, title: entry.title, summary, items: JSON.stringify(items),
       poster: digest, width: size?.width ?? null, height: size?.height ?? null, card: sha256(preview) });
     return id;
   }
@@ -116,7 +116,7 @@ export function buildSeed(input, { poster = () => null, card = makeCard, isBarre
   SELECT ${id}, COALESCE(${latest}, 0) + 1, 'approved', ${[row.title, row.summary, row.items, row.poster, row.width, row.height].map(sql).join(", ")}, ${now}, ${now}
   WHERE NOT EXISTS (SELECT 1 FROM listing_versions WHERE listing_id = ${id} AND version = ${latest}
     AND title = ${sql(row.title)} AND summary = ${sql(row.summary)} AND items = ${sql(row.items)} AND poster IS ${sql(row.poster)});`,
-      `UPDATE listings SET position = ${position}, version = ${latest}, approved_at = COALESCE(approved_at, ${now}),
+      `UPDATE listings SET position = ${position}, tier = ${sql(row.tier)}, version = ${latest}, approved_at = COALESCE(approved_at, ${now}),
   updated_at = CASE WHEN version = ${latest} THEN updated_at ELSE ${now} END WHERE id = ${id};`,
       `UPDATE listing_versions SET card = ${sql(row.card)} WHERE listing_id = ${id} AND version = ${latest};`,
       ...[row.poster, row.card].filter(Boolean).map((digest) =>

@@ -1,0 +1,44 @@
+{
+  "scenes": {
+    "shader": "dusk-terrain",
+    "look": "Golden Hour",
+    "video": "a2e6d55f5cf464bbfdca65bf2eb89bc8fefb98b3aabf59ae02c353eba93795b7",
+    "still": "4a1ddd71b72a00507bc9238b4f49240778eb6283b011b43ad51cf0d859b23a58"
+  },
+  "splats": {
+    "shader": "splat-castle",
+    "look": null,
+    "video": "7e990f41a4739dae3ee035a540bba288aaf5ce056a0b818b12a8e6d9a23552d1",
+    "still": "ccf73ecaaa6e3d11fa8cd0f897bc24c1112622d18e342ae4655da74f8a1db079"
+  },
+  "simulations": {
+    "shader": "ink-fluid",
+    "look": null,
+    "video": "ffe9d2cc7873449a52f65b90c83e0e67ff1c56a835ecee18d0e3a9827cf8ff4c",
+    "still": "c8088032a823f4a9ed3e9bfb103993613ff7147aaebf464a8b5cfbc96bf578d1"
+  },
+  "abstract": {
+    "shader": "gem-smoke",
+    "look": "Fire",
+    "video": "821df852755cdcffadfc3af3f24853acabe300323f86220fb25d3f6bb0f9fcc7",
+    "still": "57b0c38b872373e2a44071777aa11b3353d6563cb4ee00ece615c71438d3e93b"
+  },
+  "fractals": {
+    "shader": "mandelbulb",
+    "look": null,
+    "video": "49b55d737f5fdb44198460bc178c343b94eccf6434161b258ff62758e45790c4",
+    "still": "3d6b86e5988a9fa86a2fc289336f81c9b5f87762f9b56aac525e8ceb02feabb4"
+  },
+  "gradients": {
+    "shader": "agate",
+    "look": "Malachite",
+    "video": "8f65b81bd19e39100ba1bb74d8eff3e332267503b7e8af63190b02f1781ded17",
+    "still": "f5ba9acb40808e683ab44221785d258bf3663eb9337461d5233e203ea113bc8b"
+  },
+  "patterns": {
+    "shader": "waves",
+    "look": "Tangled up",
+    "video": "7c4ce3f8c19c0c9a81299631a047ccb70694f73948e9d16577f45814716f9400",
+    "still": "f1bf06a1fb4ff0a55748986efbb160a6bb529c2effc17588182f22e1f1318374"
+  }
+}

@@ -8,6 +8,7 @@ import { buildSeed, barred, credit } from "../scripts/seed.mjs";
 import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
 import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
+import clips from "../src/clips.json" with { type: "json" };
 
 const ORIGIN = "https://lerping.codyh.xyz";
 const COUNTS = { likes: 0, favorites: 0, installs: 0 };
@@ -705,9 +706,9 @@ test("a shared page unfurls, opens in the app, and survives hostile text", async
   assert.deepEqual([card.status, card.headers.get("Content-Type"), card.headers.get("X-Robots-Tag")], [200, "image/jpeg", null]);
   assert.equal(html.match(/class="button primary"/g).length, 1);
   assert.ok(html.includes(`<a class="button primary" href="lerp://collection/ada/neon-nights">Open in Lerping</a>`));
-  assert.match(html, /releases\/latest">Download for Mac/);
-  assert.ok(html.includes(`<a href="/s/lerping/water"><figure>`));
-  assert.match(html, /<ul class="tags" aria-label="Screensavers"><li>&quot;&gt;&lt;script/);
+  assert.match(html, /href="\/#get">Get the app/);
+  assert.ok(html.includes(`<li><a href="/s/lerping/water"><img class="poster"`));
+  assert.match(html, /<ul class="names" aria-label="Screensavers"><li>&quot;&gt;&lt;script/);
 
   // Reported from the page itself, which has no script to send JSON with.
   assert.equal(response.headers.get("Referrer-Policy"), "same-origin");
@@ -731,7 +732,7 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
   assert.ok(existsSync(new URL("../../docs/images/social.jpg", import.meta.url)));
   const screensaver = await (await f.call("/s/lerping/water")).text();
   assert.ok(screensaver.includes("lerp://screensaver/lerping/water") && screensaver.includes("<li>It&#39;s Late</li>"));
-  assert.ok(screensaver.includes(`<a href="/c/lerping/scenes">← Scenes</a>`) && !screensaver.includes("Report"));
+  assert.ok(screensaver.includes(`<a href="/c/lerping/scenes">Scenes</a>`) && !screensaver.includes("Report"));
   // Neither has a picture of its own, so both show the first work that does.
   for (const path of ["/c/lerping/scenes", "/c/ada/neon-nights"]) assert.ok((await (await f.call(path)).text()).includes(`class="poster" src="${blobPath(digest(WATER))}" alt="Poster for`));
   const robots = await f.call("/robots.txt");
@@ -746,6 +747,38 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
     assert.doesNotMatch(await missing.text(), /<script|og:image/);
   }
   assert.equal((await f.call("/c/lerping/scenes", { method: "HEAD" })).status, 200);
+});
+
+test("the homepage plays a clip for each collection, says which are extras, and shows the community's", async (t) => {
+  const f = platform(t);
+  const response = await f.call("/"), html = await response.text();
+  assert.equal(response.status, 200);
+  const at = ["<h2>Recommended</h2>", 'href="/c/lerping/scenes"', "<h2>Extras</h2>", 'href="/c/lerping/fractals"'].map((text) => html.indexOf(text));
+  assert.ok(at.every((i) => i > 0) && at.toSorted((a, b) => a - b).join() === at.join(), String(at));
+  // Only mandelbulb of what the clips show is in this catalogue, and its caption says whose it is.
+  assert.ok(html.includes(`data-video="/clips/${clips.fractals.video}.mp4"`) && !html.includes(clips.scenes.video));
+  assert.match(html, /<a href="\/s\/lerping\/mandelbulb">Bulb by Daniel<\/a>/);
+  assert.doesNotMatch(html, /From the community/);
+  assert.deepEqual([...html.matchAll(/<script[^>]*>/g)].map(String), ['<script type="module" src="/home.js">']);
+  assert.match(response.headers.get("Content-Security-Policy"), /script-src 'self'/);
+  for (const [, path] of html.matchAll(/(?:src|href)="(\/(?:images\/|home)[^"]*)"/g)) assert.equal((await f.call(path)).status, 200, path);
+
+  await f.approve(await f.account("ada"), BUILT_IN_ONLY);
+  assert.match(await (await f.call("/")).text(), /From the community[\s\S]*href="\/c\/ada\/neon-nights"/);
+  const moved = await f.call("/index.html");
+  assert.deepEqual([moved.status, moved.headers.get("Location")], [301, "/"]);
+  assert.equal((await f.call("/lerp-web/app.js")).status, 404);
+});
+
+test("a clip answers ranges, and its path opens nothing else in the bucket", async (t) => {
+  const f = platform(t), name = digest("clip"), secret = digest("secret");
+  f.contents.set(`clips/${name}`, Buffer.from("a video"));
+  f.contents.set(secret, Buffer.from("waiting for review"));
+  const part = await f.call(`/clips/${name}.mp4`, { headers: { Range: "bytes=2-" } });
+  assert.deepEqual([part.status, part.headers.get("Content-Type"), part.headers.get("Content-Range"), await part.text()], [206, "video/mp4", "bytes 2-6/7", "video"]);
+  const whole = await f.call(`/clips/${name}.mp4`);
+  assert.deepEqual([whole.status, whole.headers.get("Cache-Control")], [200, "public, max-age=31536000, immutable"]);
+  assert.equal((await f.call(`/clips/${secret}.mp4`)).status, 404);
 });
 
 test("review.mjs works the queue from a terminal", async (t) => {

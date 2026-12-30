@@ -1,44 +1,93 @@
 import { blobPath, browse, coverOf, findListing, pagePath, shipped } from "./listings.js";
-import { ORIGIN, escapeHTML as e, headers, site } from "./postcards.js";
+import { ORIGIN, escapeHTML as e, headers } from "./postcards.js";
+import CLIPS from "./clips.json" with { type: "json" };
 
 // The pages people share. They work with no script: the poster, what is in the
 // set, and one button that opens it on the Mac.
 
 const PAGE = /^\/([cs])\/([a-z0-9-]{2,40})\/([a-z0-9-]{2,40})$/;
-const DOWNLOAD = "https://github.com/codyhxyz/lerping-at-home/releases/latest";
+const SOURCE = "https://github.com/codyhxyz/lerping-at-home";
+const INSTALLER = "https://raw.githubusercontent.com/codyhxyz/lerping-at-home/main/scripts/install.sh";
 const SHOWCASE = { path: "/images/social.jpg", width: 1200, height: 630, alt: "Six Lerping@Home screensavers side by side" };
-const ABOUT = `<section class="about"><h2>What a collection is</h2>
-<p>A collection is a set of screensavers that belong together. Install one, and everything in it joins the rotation your Mac plays when it is idle. Remove it, and the rest stay as they were. Install it again, and the choices you made in it come back.</p>
-<p>The built-in collections come with Lerping@Home. Community collections are made by people who use the app. Anyone can publish one from LerpPlayground, with a poster and a short description, under a handle they choose. It takes no email address. A person checks each submission before it is listed, because a screensaver is code that runs on your Mac.</p>
-<p>Open a collection here to see what is in it. The button on its page opens it in the app, where you can look through it before you install it. People who have the app can like a collection or keep it as a favorite, and the best liked come first.</p></section>`;
+const TIERS = [["recommended", "Recommended"], ["extra", "Extras"]];
 
+// Posters are the color here. Everything else is what the Mac itself looks
+// like with the lights off: its own typeface, set wide, on black.
 const CSS = `
-  .masthead nav { display:flex; gap:1.2rem }
-  .share { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:start }
-  .share h1 { font-size:clamp(2.3rem,5vw,4.55rem) }
-  .share .poster { max-height:82vh; width:auto; max-width:100%; margin-inline:auto }
-  .poster { display:block; width:100%; aspect-ratio:2 / 3; object-fit:cover; background:#dfded4 }
-  .blank { display:grid; place-items:center; padding:1rem; text-align:center; font:1.9rem/1.1 var(--serif); overflow-wrap:anywhere }
-  .tags { row-gap:.55rem }
-  .tags li { text-transform:none }
-  .posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,190px),1fr)); gap:1.6rem 1.3rem; padding:0; margin:0; list-style:none }
-  .posters figure { margin:0 }
-  .posters figcaption { display:block }
-  .posters strong { display:block; color:var(--ink) }
-  .posters a { text-decoration:none }
-  .posters a:hover strong { text-decoration:underline; text-underline-offset:.25em }
-  section.shelf { margin-top:clamp(2rem,5vw,4rem) }
-  form input[type=text] { font:inherit; width:100%; padding:.48rem .8rem; border:1px solid var(--line); background:var(--white) }
-  form label { display:block; margin-block:.6rem }
-  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .poster { max-height:58vh } }`;
+  :root { color-scheme:dark; --dim:#a1a1a6; --edge:#ffffff24; --gutter:clamp(1.1rem,3.4vw,3rem) }
+  * { box-sizing:border-box }
+  body { margin:0; color:#fff; background:#000; font:1.0625rem/1.5 system-ui,-apple-system,sans-serif; -webkit-font-smoothing:antialiased }
+  h1, h2 { margin:0; font-weight:700; font-variation-settings:"wdth" 130; line-height:1.04; letter-spacing:-.018em; text-wrap:balance; overflow-wrap:anywhere }
+  h1 { font-size:clamp(2.1rem,5.2vw,4.6rem) }
+  h2 { font-size:clamp(1.5rem,2.6vw,2.3rem) }
+  h3 { margin:0; font-size:1.0625rem; font-weight:600 }
+  p { margin:0; max-width:34rem; text-wrap:pretty }
+  a { color:inherit; text-underline-offset:.2em; text-decoration-color:#ffffff66 }
+  a:hover { text-decoration-color:currentColor }
+  ul { margin:0; padding:0; list-style:none }
+  :focus-visible { outline:3px solid #fff; outline-offset:3px; border-radius:4px }
+  .dim { color:var(--dim) }
+  .button, button { display:inline-block; padding:.5rem 1.05rem; border:0; border-radius:8px; color:#fff; background:#ffffff2e; font:inherit; font-weight:600; text-decoration:none; cursor:pointer }
+  .button:hover, button:hover { background:#ffffff47 }
+  .button.primary { color:#000; background:#fff }
+  .button.primary:hover { background:#dcdce0 }
+  .masthead { position:relative; z-index:2; display:flex; justify-content:space-between; gap:1rem; padding:1.1rem var(--gutter) }
+  .masthead a { font-weight:600; text-decoration:none }
+  main { padding:clamp(1.5rem,4vw,3.5rem) var(--gutter) clamp(4rem,9vw,8rem) }
+  main > * + * { margin-top:clamp(3rem,7vw,6rem) }
+  footer { display:flex; flex-wrap:wrap; gap:.4rem 1.6rem; padding:1.6rem var(--gutter); color:var(--dim); font-size:.9375rem }
 
-async function render(env, { title, description, path, picture = SHOWCASE, main, status = 200, listed = true }) {
-  // The front page owns the look; a second copy of its colors here would drift.
-  const front = await site(env, "/index.html");
-  const style = (await front.text()).match(/<style>([\s\S]*?)<\/style>/)[1];
+  .poster { display:block; width:100%; aspect-ratio:2 / 3; object-fit:cover; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px; background:#1c1c1e }
+  .blank { display:grid; align-content:end; padding:.8em; color:var(--dim); line-height:1.3 }
+  .posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(44%,190px),1fr)); gap:1.8rem 1.2rem }
+  .posters a, .strip a { display:block; text-decoration:none }
+  .posters strong, .strip strong { display:block; margin-top:.55rem; font-weight:600; line-height:1.3 }
+  .posters a:hover strong { text-decoration:underline }
+  .posters span { color:var(--dim); font-size:.9375rem }
+  section h2 + * { margin-top:1.3rem }
+  .about > p + p { margin-top:.9rem }
+
+  .share { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:end }
+  .share .poster { width:auto; max-width:100%; max-height:76vh; margin-left:auto }
+  .facts > * + * { margin-top:1rem }
+  .facts h1 + p { margin-top:.5rem }
+  .actions { display:flex; flex-wrap:wrap; gap:.7rem; margin-top:1.6rem }
+  .names li { display:inline }
+  .names li:not(:last-child)::after { content:", " }
+  form { display:grid; gap:.7rem; max-width:24rem; margin-top:.7rem; justify-items:start }
+  form label { display:grid; gap:.4rem; width:100% }
+  form input[type=text] { font:inherit; padding:.45rem .7rem; border:1px solid var(--edge); border-radius:8px; background:#1c1c1e }
+  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .poster { margin:0; max-height:62vh } }`;
+
+const HOME_CSS = `
+  .stage { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; min-height:100vh; min-height:100svh; overflow:hidden }
+  .stage video { position:absolute; inset:0; z-index:-3; width:100%; height:100%; object-fit:cover; opacity:0 }
+  .stage video.under { opacity:1 }
+  .stage video.on { z-index:-2; opacity:1; transition:opacity 1.2s }
+  .stage::after { content:""; position:absolute; inset:0; z-index:-1; pointer-events:none; background:linear-gradient(to top,#000 0,#000000f2 22%,#000000b8 48%,#0000008c 60%,#0000 88%), linear-gradient(#00000073,#0000 7rem) }
+  .pitch { display:flex; flex-wrap:wrap; align-items:end; justify-content:space-between; gap:1.2rem 3rem; padding:0 var(--gutter) }
+  .pitch p { margin-top:.7rem; font-size:1.1875rem }
+  .pitch .button { margin-top:1.2rem }
+  .playing { display:flex; align-items:center; gap:.8rem; max-width:none }
+  .playing button { padding:.2rem .7rem; font-size:.9375rem }
+  .strip { --gap:.9rem; --w:clamp(6.6rem,min((100vw - 2 * var(--gutter) - 7 * var(--gap) - 1.4rem) / 8,18svh),13rem); display:flex; gap:calc(var(--gap) + 1.4rem); margin-top:1.8rem; padding:.3rem var(--gutter) 1.6rem; overflow-x:auto; scrollbar-width:none }
+  .strip h2 { font-size:1rem; font-weight:600; font-variation-settings:normal; letter-spacing:0; line-height:1.4 }
+  .strip ul { display:flex; gap:var(--gap); margin-top:.6rem }
+  .strip li { flex:none; width:var(--w) }
+  .strip .blank { font-size:.875rem }
+  .strip .current .poster { outline:3px solid #fff; outline-offset:2px }
+  .make { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:center }
+  .make img { display:block; width:100%; height:auto; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px }
+  .make div > * + *, .get > * + * { margin-top:1.1rem }
+  pre { margin:0; padding:.9rem 1.1rem; max-width:100%; width:fit-content; overflow-x:auto; border-radius:10px; background:#1c1c1e; font:.9375rem/1.5 ui-monospace,Menlo,monospace; user-select:all }
+  code { font:.94em ui-monospace,Menlo,monospace; white-space:nowrap }
+  @media (max-width:860px) { .make { grid-template-columns:1fr } }
+  @media (prefers-reduced-motion:reduce) { .stage video.on { transition:none } }`;
+
+function render({ title, description, path, picture = SHOWCASE, main, above = "", css = "", script = "", policy = "", status = 200, listed = true }) {
   const h = headers({ privateLink: !listed });
   h.set("Content-Type", "text/html; charset=utf-8");
-  h.set("Content-Security-Policy", "default-src 'none'; img-src 'self'; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'");
+  h.set("Content-Security-Policy", `default-src 'none'; img-src 'self' data:; style-src 'unsafe-inline'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'${policy}`);
   // With no-referrer a browser posts this page's own form as Origin: null.
   h.set("Referrer-Policy", "same-origin");
   const url = ORIGIN + path, image = ORIGIN + picture.path;
@@ -50,29 +99,31 @@ async function render(env, { title, description, path, picture = SHOWCASE, main,
 <meta property="og:title" content="${e(title)}">
 <meta property="og:description" content="${e(description)}">
 <meta property="og:url" content="${e(url)}">
-<meta property="og:image" content="${e(image)}">
+<meta property="og:image" content="${e(image)}">${picture.width ? `
 <meta property="og:image:type" content="image/jpeg">
 <meta property="og:image:width" content="${picture.width}">
-<meta property="og:image:height" content="${picture.height}">
+<meta property="og:image:height" content="${picture.height}">` : ""}
 <meta property="og:image:alt" content="${e(picture.alt)}">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="${e(title)}">
 <meta name="twitter:description" content="${e(description)}">
 <meta name="twitter:image" content="${e(image)}">` : `
 <meta name="robots" content="noindex, nofollow">`;
+  const masthead = `<header class="masthead"><a href="/">Lerping@Home</a><a href="/collections">Collections</a></header>`;
   return new Response(`<!doctype html>
 <html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(title)} — Lerping@Home</title>${tags}
-<style>${style}${CSS}
-</style>
+<title>${e(title)}${path === "/" ? "" : " · Lerping@Home"}</title>${tags}
+<link rel="icon" href="/images/icon.png"><link rel="apple-touch-icon" href="/images/icon-large.png">
+<style>${CSS}${css}
+</style>${script}
 </head>
 <body>
-<header class="masthead"><div class="wrap"><a class="wordmark" href="/">Lerping@Home</a><nav><a href="/collections">Collections</a></nav></div></header>
-<main class="wrap">${main}</main>
-<footer><div class="wrap"><span>Works for idle screens.</span><a href="${DOWNLOAD}">Lerping for Mac</a><a href="https://github.com/codyhxyz/lerping-at-home">Source &amp; credits</a></div></footer>
+${above ? above(masthead) : masthead}
+<main>${main}</main>
+<footer><a href="/collections">Collections</a><a href="${SOURCE}">Source and credits</a></footer>
 </body>
 </html>`, { status, headers: h });
 }
@@ -87,7 +138,7 @@ function blurb(row) {
 
 const poster = (digest, alt, lazy) => `<img class="poster" src="${blobPath(digest)}" alt="${e(alt)}"${lazy ? ' loading="lazy"' : ""}>`;
 const tile = ({ image, title, note, href }) =>
-  `<li><a href="${e(href)}"><figure>${image}<figcaption><strong>${e(title)}</strong>${e(note)}</figcaption></figure></a></li>`;
+  `<li><a href="${e(href)}">${image}<strong>${e(title)}</strong>${note ? `<span>${e(note)}</span>` : ""}</a></li>`;
 
 // What a collection holds, one entry to a screensaver. Only shipped ones have a
 // public picture; the rest are named.
@@ -101,32 +152,31 @@ function contents(row, catalogue) {
     if (known?.poster) tiles.push(tile({ image: poster(known.poster, name, true), title: name, note, href: pagePath(known) }));
     else names.push(`<li>${known ? `<a href="${e(pagePath(known))}">${e(name)}</a>` : e(name)}</li>`);
   }
-  return `<section class="shelf">${tiles.length ? `<ul class="posters">${tiles.join("\n")}</ul>` : ""}${
-    names.length ? `<ul class="tags" aria-label="Screensavers">${names.join("")}</ul>` : ""}</section>`;
+  return `<section>${tiles.length ? `<ul class="posters">${tiles.join("\n")}</ul>` : ""}${
+    names.length ? `<ul class="names" aria-label="Screensavers">${names.join("")}</ul>` : ""}</section>`;
 }
 
 function looks(row, catalogue) {
   const items = JSON.parse(row.items);
   const names = items.some((item) => item.preset === "*") && !items[0].source
     ? JSON.parse(catalogue.get(items[0].shader)?.presets ?? "[]") : items.map((item) => item.preset).filter((name) => name && name !== "*");
-  return names.length ? `<ul class="tags" aria-label="Looks">${names.map((name) => `<li>${e(name)}</li>`).join("")}</ul>` : "";
+  return names.length ? `<ul class="names dim" aria-label="Looks">${names.map((name) => `<li>${e(name)}</li>`).join("")}</ul>` : "";
 }
 
 async function listingPage(ctx, row) {
   const catalogue = await shipped(ctx, [row]);
   const cover = coverOf(row, catalogue);
-  const shelf = row.kind === "screensaver" && row.built_in ? catalogue.get(JSON.parse(row.items)[0].shader) : null;
-  const back = shelf?.shelf_slug ? { href: pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }), title: shelf.shelf_title }
-    : { href: "/collections", title: "Collections" };
+  const known = row.kind === "screensaver" && row.built_in ? catalogue.get(JSON.parse(row.items)[0].shader) : null;
+  const shelf = known?.shelf_slug ? known : null;
   const totals = [["like", row.likes], ["favorite", row.favorites], ["install", row.installs]]
     .filter(([, n]) => n).map(([word, n]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ");
   const alt = `Poster for ${row.title}`;
-  const main = `<nav class="breadcrumb"><a href="${e(back.href)}">← ${e(back.title)}</a></nav>
-<article${cover ? ` class="share"><div>${poster(cover, alt)}</div>` : ">"}<div class="placard">
-<p class="label">${row.kind === "collection" ? "Collection" : "Screensaver"}</p><h1>${e(row.title)}</h1><p>By ${e(by(row))}</p>
-${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="muted">${totals}</p>` : ""}
-<div class="actions"><a class="button primary" href="lerp://${e(row.id)}">Open in Lerping</a> <a href="${DOWNLOAD}">Download for Mac</a></div>
-${row.license ? `<p class="secondary">License: ${e(row.license)}</p>` : ""}${row.built_in ? "" : `<details class="secondary"><summary>Report</summary>
+  const main = `<article${cover ? ` class="share"><div>${poster(cover, alt)}</div>` : ">"}<div class="facts">
+${shelf ? `<p><a href="${e(pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }))}">${e(shelf.shelf_title)}</a></p>
+` : ""}<h1>${e(row.title)}</h1><p class="dim">By ${e(by(row))}</p>
+${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="dim">${totals}</p>` : ""}
+<div class="actions"><a class="button primary" href="lerp://${e(row.id)}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
+${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built_in ? "" : `<details class="dim"><summary>Report</summary>
 <form method="post" action="/api/v1/reports"><input type="hidden" name="target" value="${e(row.id)}">
 <label>What is wrong? <input type="text" name="reason" required maxlength="1000"></label><button>Send</button></form></details>`}
 </div></article>${row.kind === "collection" ? contents(row, catalogue) : ""}`;
@@ -134,36 +184,95 @@ ${row.license ? `<p class="secondary">License: ${e(row.license)}</p>` : ""}${row
   // portrait poster, so they get the card made from it when it was reviewed.
   const picture = row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
     : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
-  return render(ctx.env, { title: row.title, description: blurb(row), path: pagePath(row), picture, main });
+  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture, main });
+}
+
+const builtIn = async (ctx) => (await ctx.db.prepare(`SELECT * FROM public_listings
+  WHERE built_in = 1 AND kind = 'collection' ORDER BY position`).all()).results;
+const cover = (row, catalogue, lazy) => {
+  const digest = coverOf(row, catalogue);
+  return digest ? poster(digest, "", lazy) : `<div class="poster blank">${e(row.summary)}</div>`;
+};
+const shelf = (title, rows, catalogue) => rows.length ? `<section><h2>${title}</h2><ul class="posters">${rows.map((row) => tile({
+  image: cover(row, catalogue, true), title: row.title, note: coverOf(row, catalogue) ? row.summary : "", href: pagePath(row) })).join("\n")}</ul></section>` : "";
+
+/// The front door: a Mac that has gone idle, playing what is in the collections
+/// lined up along the bottom of its screen.
+async function homePage(ctx) {
+  const [ours, { rows: theirs }] = await Promise.all([builtIn(ctx), browse(ctx, { kind: "collection", sort: "top", q: "", cursor: null })]);
+  const catalogue = await shipped(ctx, [...ours, ...theirs]);
+  const shown = Object.values(CLIPS).map(({ shader }) => catalogue.get(shader)).filter(Boolean).map((known) => `${known.kind}/${known.owner}/${known.slug}`);
+  // A capture's listing says whose it is, and its license asks for that here too.
+  const { results } = await ctx.db.prepare(`SELECT id, title, summary FROM public_listings WHERE id IN (SELECT value FROM json_each(?))`).bind(JSON.stringify(shown)).all();
+  const named = new Map(results.map((row) => [row.id, row.summary || row.title]));
+  const clipOf = (row) => {
+    const clip = CLIPS[row.slug], known = clip && catalogue.get(clip.shader);
+    return known && { video: `/clips/${clip.video}.mp4`, still: `/clips/${clip.still}.jpg`, name: named.get(`${known.kind}/${known.owner}/${known.slug}`), href: pagePath(known) };
+  };
+  const first = ours.map(clipOf).find(Boolean);
+  const entry = (row) => {
+    const clip = clipOf(row);
+    const data = clip ? Object.entries(clip).map(([key, value]) => ` data-${key}="${e(value)}"`).join("") : "";
+    return `<li><a href="${e(pagePath(row))}"${clip && clip.video === first.video ? ' class="current"' : ""}${data}>${cover(row, catalogue)}<strong>${e(row.title)}</strong></a></li>`;
+  };
+  const strip = TIERS.map(([tier, title]) => [title, ours.filter((row) => row.tier === tier)]).filter(([, rows]) => rows.length)
+    .map(([title, rows]) => `<section><h2>${title}</h2><ul>${rows.map(entry).join("")}</ul></section>`).join("");
+  return render({
+    title: "Lerping@Home: screensavers for Mac", path: "/", css: HOME_CSS,
+    description: "Collections of screensavers for Mac, drawn live by its graphics chip: landscapes, 3D captures, simulations, fractals and more. Free and open source.",
+    script: `\n<script type="module" src="/home.js"></script>`, policy: "; script-src 'self'; media-src 'self'",
+    above: (masthead) => `<div class="stage">${first ? `<video class="on" muted playsinline preload="none" poster="${first.still}" src="${first.video}"></video><video muted playsinline></video>` : ""}
+${masthead}
+<div><div class="pitch"><div><h1>Screensavers for Mac</h1><p>Pick a collection. Your Mac plays it when you step away.</p><a class="button primary" href="#get">Get the app</a></div>
+${first ? `<p class="playing"><a href="${e(first.href)}">${e(first.name)}</a><button hidden>Pause</button></p>` : ""}</div>
+<div class="strip">${strip}</div></div></div>`,
+    main: `${shelf("From the community", theirs.slice(0, 12), catalogue)}
+<section class="make"><div><h2>Make your own</h2>
+<p>In the app, none of these are videos. Each one is a small program that your Mac’s graphics chip runs while you watch.</p>
+<p>LerpPlayground comes with the app and shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
+<img src="/images/playground.jpg" width="1600" height="988" loading="lazy" alt="LerpPlayground, with the source of a water screensaver on the left, the picture in the middle and its sliders on the right"></section>
+<section class="get" id="get"><h2>Get the app</h2>
+<p>Lerping@Home is free and open source. It needs macOS 14 or later and Apple silicon.</p>
+<p>Paste this into Terminal. It builds the app on your Mac and installs it.</p>
+<pre>bash -c "$(curl -fsSL ${INSTALLER})"</pre>
+<p class="dim">If your Mac doesn’t have Apple’s command-line tools, run <code>xcode-select --install</code> first.</p></section>`,
+  });
 }
 
 async function collectionsPage(ctx, cursor) {
   const { rows, next } = await browse(ctx, { kind: "collection", sort: "top", q: "", cursor });
-  const { results: ours } = cursor ? { results: [] } : await ctx.db.prepare(`SELECT * FROM public_listings
-    WHERE built_in = 1 AND kind = 'collection' ORDER BY position`).all();
+  const ours = cursor ? [] : await builtIn(ctx);
   const catalogue = await shipped(ctx, [...ours, ...rows]);
-  const entry = (row) => {
-    const cover = coverOf(row, catalogue);
-    return tile({ image: cover ? poster(cover, `Poster for ${row.title}`, true) : `<div class="poster blank" aria-hidden="true">${e(row.title)}</div>`,
-      title: row.title, note: row.summary, href: pagePath(row) });
-  };
-  const shelf = (title, entries) => entries.length ? `<section class="shelf"><div class="shelf-header"><h2>${title}</h2></div><ul class="posters">${
-    entries.map(entry).join("\n")}</ul></section>` : "";
-  return render(ctx.env, {
+  return render({
     title: "Screensaver collections", description: "Sets of screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more.",
     path: "/collections", listed: !cursor,
-    main: `<h1>Collections</h1><p>Sets of screensavers for Mac, drawn live on the GPU.</p>${shelf("Built in", ours)}${shelf("Community", rows)}${cursor ? "" : ABOUT}${
-      next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}`,
+    main: `<h1>Collections</h1>${TIERS.map(([tier, title]) => shelf(title, ours.filter((row) => row.tier === tier), catalogue)).join("")}${shelf("Community", rows, catalogue)}${
+      next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}${cursor ? "" : `<section class="about"><h2>What a collection is</h2>
+<p>A set of screensavers that belong together. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were.</p>
+<p>Anyone with the app can publish one, under any free name and without an email address. A person checks each one before it is listed here, because a screensaver is code that runs on your Mac.</p></section>`}`,
   });
 }
 
-function unavailable(env, status) {
-  return render(env, { status, listed: false, title: status === 410 ? "Withdrawn" : "Not found",
-    main: `<nav class="breadcrumb"><a href="/collections">← Collections</a></nav><h1>${status === 410 ? "Withdrawn" : "Not found"}</h1>` });
-}
-export function reportReceived(ctx) {
-  return render(ctx.env, { status: 202, listed: false, title: "Report sent",
-    main: `<nav class="breadcrumb"><a href="/collections">← Collections</a></nav><h1>Report sent</h1>` });
+const note = (title, status, extra = "") => render({ status, listed: false, title, path: "",
+  main: `<div class="facts"><h1>${title}</h1>${extra}<p><a href="/collections">Collections</a></p></div>` });
+const unavailable = (status) => note(status === 410 ? "Withdrawn" : "Not found", status);
+export const reportReceived = () => note("Report sent", 202);
+
+/// A single piece, look or playlist shared from the app by its digest.
+export function postcardPage(ctx, { entry, status = 200, privateLink = false }) {
+  if (!entry) return unavailable(status);
+  const { record, title, description, artist, lineage = [], license } = entry;
+  const route = (other) => `/p/v1/${other.kind}/${other.id}`;
+  const still = /^\/api\/v1\/blobs\/[0-9a-f]{64}$|^data:image\/webp;base64,[A-Za-z0-9+/=]+$/.test(entry.still ?? "") ? entry.still : null;
+  const credits = lineage.map((from) => `<p class="dim">Remixed from ${from.id ? `<a href="${e(route(from))}">${e(from.title)}</a>` : e(from.title)} by ${e(from.artist.name)}</p>`).join("");
+  const members = entry.members?.map((member) => `<li><a href="${e(route(member))}">${e(member.title)}</a></li>`).join("");
+  return render({
+    title, description: description ?? `A screensaver for Mac by ${artist.name}.`, path: `/p/v1/${record.kind}/${entry.id}`, listed: !privateLink,
+    main: `<article${still ? ` class="share"><div><img class="poster" style="aspect-ratio:auto" src="${e(still)}" alt="Still from ${e(title)}"></div>` : ">"}<div class="facts">
+<h1>${e(title)}</h1><p class="dim">By ${e(artist.name)}</p>${description ? `<p>${e(description)}</p>` : ""}${credits}${members ? `<ul class="names">${members}</ul>` : ""}
+<div class="actions"><a class="button primary" href="lerp://open/v1/${record.kind}/${entry.id}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
+${license ? `<p class="dim">License: ${e(license)}</p>` : ""}</div></article>`,
+  });
 }
 
 function plainText(body, type) {
@@ -184,13 +293,14 @@ ${pages.map(({ path, changed }) => `<url><loc>${e(ORIGIN + path)}</loc>${changed
 
 /// The Response for one of these pages, or undefined when it is not one.
 export async function listingPages(ctx, url) {
+  if (url.pathname === "/") return homePage(ctx);
   if (url.pathname === "/collections") return collectionsPage(ctx, url.searchParams.get("cursor"));
   // Pictures live under /api/, and a link preview obeys robots.txt.
   if (url.pathname === "/robots.txt") return plainText(`User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain");
   if (url.pathname === "/sitemap.xml") return sitemap(ctx);
   if (!/^\/[cs]\//.test(url.pathname)) return undefined;
   const [, letter, owner, slug] = url.pathname.match(PAGE) ?? [];
-  if (!letter) return unavailable(ctx.env, 404);
+  if (!letter) return unavailable(404);
   const { status, row } = await findListing(ctx, `${letter === "c" ? "collection" : "screensaver"}/${owner}/${slug}`);
-  return row ? listingPage(ctx, row) : unavailable(ctx.env, status);
+  return row ? listingPage(ctx, row) : unavailable(status);
 }

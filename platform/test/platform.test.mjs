@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { canonicalJSON, contentReference, parseIJSON, sha256 } from "../src/canonical.js";
-import { MAIN_EMAIL, REMIX_EMAIL, blobPath, catalogue, digest, fixture, recordPath, token } from "./harness.mjs";
-import { defaultParamValues, detectPreviewCapability, playShader, previewSize, transpile } from "../../docs/lerp-web/engine.js";
+import { MAIN_EMAIL, REMIX_EMAIL, blobPath, digest, fixture, recordPath, token } from "./harness.mjs";
+import stock from "../src/stock.json" with { type: "json" };
 
 const MSL = `// lerp-param: hue float 0 1 = 0.2 "Hue"
 // lerp-param: toggle bool = true "Toggle"
@@ -12,8 +12,7 @@ fragment half4 lerpMain(float4 pos [[position]], const LerpUniforms& u) {
   return half4(0.0);
 }`;
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==", "base64");
-const edition = JSON.parse(catalogue);
-const MP4 = Buffer.from(edition.entries.find((e) => e.slug === "ink-fluid").video.url.split(",")[1], "base64");
+const MP4 = Buffer.from(stock.find((e) => e.slug === "ink-fluid").video.url.split(",")[1], "base64");
 const sourceId = digest(MSL);
 const stillId = digest(PNG);
 const videoId = digest(MP4);
@@ -142,95 +141,35 @@ test("revocation disables public HTML, canonical import JSON, descendants and pr
   assert.ok(f.contents.has(sourceId), "R2 deletion is not needed for revocation");
 });
 
-test("kill by blob digest, report and nominate stock cards, and filter revoked entries from hosted edition", async (t) => {
+test("kill by blob digest; report, nominate and withdraw a stock piece", async (t) => {
   const f = fixture(t);
   await seed(f);
   assert.equal((await f.revoke(`blob:sha256:${stillId}`)).status, 200);
   assert.equal((await f.call(recordPath(pieceRef))).status, 410);
   assert.equal((await f.call(blobPath(stillId), { method: "HEAD" })).status, 410);
-  const stock = edition.entries[0];
-  const ref = await contentReference(stock.record);
-  assert.equal(ref.split(":").at(-1), stock.id);
+  const [piece] = stock;
+  const ref = await contentReference(piece.record);
+  assert.equal(ref.split(":").at(-1), piece.id);
   assert.equal((await f.call(recordPath(ref))).headers.get("X-Robots-Tag"), null);
+  const shared = await f.call(`/p/v1/piece/${piece.id}`);
+  assert.deepEqual([shared.status, shared.headers.get("X-Robots-Tag")], [200, null]);
+  assert.ok((await shared.text()).includes(`href="lerp://open/v1/piece/${piece.id}"`));
   assert.equal((await f.call("/api/v1/reports", { body: { target: ref, reason: "Credit correction" } })).status, 202);
   assert.equal((await f.call("/api/v1/nominations", {
     body: { target: ref, note: "A mood for the shelf" }, headers: { "CF-Access-Jwt-Assertion": token(MAIN_EMAIL) },
   })).status, 202);
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM reports").get().n, 1);
   assert.equal(f.sqlite.prepare("SELECT count(*) AS n FROM nominations").get().n, 1);
-  assert.equal((await f.revoke(stock.record.source)).status, 200);
-  const publicEdition = await (await f.call("/api/v1/editorial")).json();
-  assert.ok(!publicEdition.entries.some((e) => e.id === stock.id));
+  assert.equal((await f.revoke(piece.record.source)).status, 200);
   assert.equal((await f.call(recordPath(ref))).status, 410);
 });
 
-test("stock cards are exact hashes of the prior-art source and use renderable inline stills", async () => {
-  const featuredSlugs = new Set(edition.shelves.flatMap((s) => s.entries));
+test("stock pieces are exact hashes of the shader source, with inline stills", async () => {
   const splats = { "saka-shrine": "splat-shrine-telephoto", trogir: "splat-trogir" };
-  for (const card of edition.entries) {
-    assert.ok(featuredSlugs.has(card.slug));
-    assert.match(card.still, /^data:image\/webp;base64,UklGR/);
-    const file = splats[card.slug] || card.slug;
-    const source = readFileSync(new URL(`../../Sources/Shaders/${file}.metal`, import.meta.url));
-    assert.equal(card.record.source, `blob:sha256:${digest(source)}`);
-    assert.equal(await contentReference(card.record), `piece:sha256:${card.id}`);
+  for (const piece of stock) {
+    assert.match(piece.still, /^data:image\/webp;base64,UklGR/);
+    const source = readFileSync(new URL(`../../Sources/Shaders/${splats[piece.slug] ?? piece.slug}.metal`, import.meta.url));
+    assert.equal(piece.record.source, `blob:sha256:${digest(source)}`);
+    assert.equal(await contentReference(piece.record), `piece:sha256:${piece.id}`);
   }
-});
-
-test("WebGL bool declarations/types and capability fallbacks match Metal, and the 1 MP cap holds", () => {
-  const { glsl, params } = transpile(MSL);
-  assert.match(glsl, /uniform int u_toggle;/);
-  assert.match(glsl, /if \(bool\(u_toggle\)\)/);
-  assert.deepEqual(defaultParamValues(params), { hue: 0.2, toggle: 1 });
-  const fakeGL = { isContextLost: () => false };
-  const canvas = { getContext: () => fakeGL };
-  const video = { canPlayType: (type) => type === "video/mp4" ? "probably" : "" };
-  assert.equal(detectPreviewCapability({ canvas, shader: {}, motionAllowed: true }).mode, "webgl2");
-  assert.equal(detectPreviewCapability({ video, videoType: "video/mp4", motionAllowed: true }).mode, "video");
-  assert.equal(detectPreviewCapability({ canvas, shader: {}, video, videoType: "video/mp4", motionAllowed: false }).mode, "still");
-  const [width, height] = previewSize(3000, 2000, 3);
-  assert.ok(width * height <= 1_000_000);
-  assert.ok(Math.abs(width / height - 1.5) < 0.01);
-  assert.equal(typeof playShader, "function");
-});
-
-test("a 120 Hz WebGL render loop paces frames and disposes GPU state on stop", (t) => {
-  const prevRAF = globalThis.requestAnimationFrame, prevCancel = globalThis.cancelAnimationFrame;
-  const pending = new Map();
-  let raf = 0, draws = 0, deleted = 0, lost = 0, removed = 0;
-  globalThis.requestAnimationFrame = (next) => { pending.set(++raf, next); return raf; };
-  globalThis.cancelAnimationFrame = (id) => pending.delete(id);
-  t.after(() => {
-    if (prevRAF === undefined) delete globalThis.requestAnimationFrame;
-    else globalThis.requestAnimationFrame = prevRAF;
-    if (prevCancel === undefined) delete globalThis.cancelAnimationFrame;
-    else globalThis.cancelAnimationFrame = prevCancel;
-  });
-  const gl = {
-    MAX_VIEWPORT_DIMS: 1, MAX_RENDERBUFFER_SIZE: 2,
-    createShader: () => ({}), shaderSource() {}, compileShader() {}, getShaderParameter: () => true, deleteShader() {},
-    createProgram: () => ({}), attachShader() {}, linkProgram() {}, getProgramParameter: () => true, useProgram() {},
-    getUniformLocation() {}, getParameter: (id) => id === 1 ? [2048, 2048] : 2048,
-    viewport() {}, uniform2f() {}, uniform1f() {}, uniform1i() {}, drawArrays() { draws++; },
-    deleteProgram() { deleted++; }, isContextLost: () => lost > 0,
-    getExtension(name) { assert.equal(name, "WEBGL_lose_context"); return { loseContext() { lost++; } }; },
-  };
-  const canvas = {
-    clientWidth: 1600, clientHeight: 1200,
-    addEventListener() {}, removeEventListener() {}, remove() { removed++; },
-  };
-  const shader = transpile(MSL);
-  const dispose = playShader(canvas, gl, shader, defaultParamValues(shader.params), { seed: 0, time: 0 }, () => {});
-  const time = performance.now();
-  for (let step = 0; step <= 120; step++) {
-    assert.equal(pending.size, 1);
-    const [next, frame] = [...pending][0];
-    pending.delete(next);
-    frame(time + 1000 * step / 120);
-  }
-  assert.ok(draws >= 30 && draws <= 31, `drew ${draws} frames`);
-  assert.ok(canvas.width * canvas.height <= 1_000_000);
-  dispose();
-  dispose();
-  assert.deepEqual([deleted, lost, removed, pending.size, canvas.width, canvas.height], [1, 1, 1, 0, 1, 1]);
 });

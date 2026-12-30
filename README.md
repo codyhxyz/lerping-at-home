@@ -5,7 +5,7 @@
 - Screensaver, desktop canvas, and shader playground for macOS that renders procedural shaders and 3D Gaussian splats with Metal.
 - Shaders are single `.metal` files compiled at runtime via `MTLDevice.makeLibrary(source:)`.
 - 121 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
-- Editorial web gallery and still-first Live Postcards at `docs/index.html` ([live on GitHub Pages](https://codyhxyz.github.io/lerping-at-home/)), with an optional Cloudflare Workers / D1 / R2 publishing backend in `platform/`.
+- Collections of screensavers to browse, install, publish and vote on, in the app and at [lerping.codyh.xyz](https://lerping.codyh.xyz/) (a Cloudflare Worker with D1 and R2, in `platform/`)
 - Custom `.metal` files and portable `.lerplook` / `.lerpplaylist` / `.lerppiece` artifacts are supported without rebuilding the engine.
 - No Xcode project. Builds with `swiftc` through a Makefile.
 - No build-time Metal toolchain and no precompiled shader archive.
@@ -844,7 +844,7 @@ Sources/Pulse/       LerpPulse, the LaunchAgent supplying critter ledger and loc
 Sources/Preview/     LerpPreview dev app, snapshot/bench CLI, and self-test suites
 Sources/Playground/  LerpPlayground (Tune/Studio editor, Discover, Community, publishing, Named Playlists, Desktop Mode, Frame Mode, Loop Export, ImportSheet)
   Info.plist           bundle identity, `lerp://` URL scheme, `.lerplook`/`.lerpplaylist`/`.lerppiece` UTIs
-docs/                Editorial web gallery & still-first Live Postcards (`index.html`, `lerp-web/`)
+docs/                Documentation, and the site's script and pictures. `index.html` only sends GitHub Pages to the site
 platform/            Cloudflare Workers + D1 + private R2: community listings, votes, review, and Live Postcards
 Packaging/           Installer choices, release license allowlist (`release-allowlist.json`), copy, and update scripts
 Templates/           example shaders

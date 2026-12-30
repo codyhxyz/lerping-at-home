@@ -1,6 +1,5 @@
 import { parseIJSON, sha256 } from "./canonical.js";
 import { isSPDX } from "./licenses.js";
-import { parseShader } from "../../docs/lerp-web/engine.js";
 
 export const DIGEST = /^[0-9a-f]{64}$/;
 const REFERENCE = /^(piece|look|playlist|blob):sha256:([0-9a-f]{64})$/;
@@ -116,8 +115,18 @@ export function presetNames(source) {
   const lines = source.split("\n").map((line) => line.match(/^\s*\/\/\s*lerp-preset:\s*(?:"([^"]+)"|([^"\s]+))\s+\S/));
   return new Set(lines.filter(Boolean).map((m) => m[1] ?? m[2]));
 }
+// The `// lerp-param:` lines of a shader: name, type, and bounds for a number.
+function declared(source) {
+  const lines = source.split("\n").map((line) =>
+    line.match(/^\s*\/\/\s*lerp-param:\s*([A-Za-z_]\w*)\s+(color|float|int|bool)\s+(.*?)\s*=\s*.+?\s+"[^"]*"\s*$/));
+  return new Map(lines.filter(Boolean).map(([, name, type, bounds]) => {
+    const [min, max] = bounds.trim().split(/\s+/).map(parseFloat);
+    return [name, { type, min, max }];
+  }));
+}
+
 export function validateParameters(record, source) {
-  const params = new Map(parseShader(source).params.map((p) => [p.name, p]));
+  const params = declared(source);
   check(record.preset === null || presetNames(source).has(record.preset), "Preset does not belong to this Piece");
   for (const [name, value] of Object.entries(record.tuning)) {
     const param = params.get(name);

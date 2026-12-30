@@ -1,11 +1,11 @@
 import assert from "node:assert/strict";
 import { DatabaseSync } from "node:sqlite";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { createServer } from "node:http";
 import { createHash, generateKeyPairSync, sign } from "node:crypto";
 import { createWorker } from "../src/index.js";
 
-// The Worker against the real migration in SQLite, a private R2 in memory, and
+// The Worker against the real migrations in SQLite, a private R2 in memory, and
 // signed Cloudflare Access assertions.
 
 const { privateKey, publicKey } = generateKeyPairSync("rsa", { modulusLength: 2048 });
@@ -19,9 +19,8 @@ const worker = createWorker(async (url) => {
   assert.equal(url, `${ISSUER}/cdn-cgi/access/certs`);
   return Response.json({ keys: [key] });
 });
-const migration = readFileSync(new URL("../migrations/0001_init.sql", import.meta.url), "utf8");
-export const catalogue = readFileSync(new URL("../../docs/lerp-web/editorial.json", import.meta.url), "utf8");
-const shell = readFileSync(new URL("../../docs/index.html", import.meta.url), "utf8");
+const MIGRATIONS = new URL("../migrations/", import.meta.url);
+const migrations = readdirSync(MIGRATIONS).sort().map((name) => readFileSync(new URL(name, MIGRATIONS), "utf8"));
 export const recordPath = (ref) => "/api/v1/artifacts/" + ref.replace(":sha256:", "/");
 export const blobPath = (id) => `/api/v1/blobs/${id}`;
 export const digest = (x) => createHash("sha256").update(x).digest("hex");
@@ -35,7 +34,7 @@ export function token(email, claims = {}) {
 export function fixture(t) {
   const sqlite = new DatabaseSync(":memory:");
   sqlite.exec("PRAGMA foreign_keys = ON;");
-  sqlite.exec(migration);
+  for (const migration of migrations) sqlite.exec(migration);
   t.after(() => sqlite.close());
   let primaryReads = 0;
   const DB = {
@@ -74,10 +73,9 @@ export function fixture(t) {
       },
     },
     SITE: { fetch(request) {
-      const path = new URL(request.url).pathname;
-      if (path === "/lerp-web/editorial.json") return new Response(catalogue);
-      if (path === "/index.html") return new Response(shell);
-      return new Response(null, { status: 404 });
+      const file = new URL(`../../docs${new URL(request.url).pathname}`, import.meta.url);
+      const type = { js: "text/javascript", jpg: "image/jpeg", png: "image/png" }[file.pathname.split(".").at(-1)];
+      return type && existsSync(file) ? new Response(readFileSync(file), { headers: { "Content-Type": type } }) : new Response(null, { status: 404 });
     } },
   };
   const fetch = (path, init) => worker.fetch(new Request(`https://lerping.codyh.xyz${path}`, init), env);

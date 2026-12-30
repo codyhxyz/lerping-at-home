@@ -3,7 +3,7 @@
 A Cloudflare Worker at `https://lerping.codyh.xyz`. It serves two things that share a database, a private bucket, a revocation list and a set of limits:
 
 - **Collections** ([docs/collections.md](../docs/collections.md) is the contract): the collections and screensavers people publish, install and vote on, their share pages, and the listings of everything built in.
-- **Postcards**: listed and unlisted postcard links, the live catalog, publishing, and revocation. The static edition in `docs/` is an offline editorial snapshot, with hash routes on any static host; this Worker is authoritative. The front door does not create a GPU context until a visitor presses Play. Only known, pinned stock shaders are transpiled in the browser; published works use a poster and an optional recorded clip, never user-supplied GPU code.
+- **Postcards**: the older links to a single piece, look or playlist by its digest, with their publishing and revocation. Nothing on the site links to them. The app still makes them with **File → Copy Share Link**.
 
 ## Local checks
 
@@ -42,13 +42,21 @@ curl -fsS https://lerping.codyh.xyz/api/v1/listings/collection/lerping/splats
 curl -fsS https://lerping.codyh.xyz/sitemap.xml
 ```
 
-After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is the whole deploy. No Cloudflare Access application is needed for collections; without one, the three postcard routes that use it answer 401.
+After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is the whole deploy. A new file in `migrations/` goes first: `wrangler d1 migrations apply lerping-platform --remote`. No Cloudflare Access application is needed for collections; without one, the three postcard routes that use it answer 401.
 
 ### The seed
 
 `make platform-seed` prints what the app ships as JSON, renders its posters on this Mac's GPU, and gives both to `scripts/seed.mjs`, which makes the database match its input. It writes `seed.sql` and the pictures to `platform/.seed`, and `--local` or `--remote` applies them: pictures first, then the SQL. A listing gets a new version only when its words, contents or poster changed. A shader the input no longer names stops being shown, and its votes are kept for the day it returns. Votes are never touched.
 
 Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. Posters that are not ours to publish are skipped and named in the output: anything drawn with Minecraft's textures, a capture that `Packaging/release-allowlist.json` keeps out of the release, and a screensaver that can show this Mac's own pictures. A capture's listing has its author and license for a summary.
+
+### The homepage
+
+`/` is a screen playing what is in the built-in collections, over a strip of their posters. `src/pages.js` draws it and `docs/home.js` runs it: the clips take turns, and a poster under the pointer plays its own. Without the script, or for someone who has asked for less motion, it is a still.
+
+The clips are recordings of the real screensavers. `scripts/clips.mjs` says which, encodes them, writes `src/clips.json` and with `--remote` uploads them to `clips/` in the bucket, which `/clips/<sha256>.mp4` serves to anyone. Minecraft has no clip, for the reason it has no poster.
+
+`docs/index.html` is not the homepage. It sends visitors of the old GitHub Pages address to the site.
 
 ### Link previews
 
@@ -83,7 +91,7 @@ Blocking a handle leaves what is approved up; revoke that. A blocked account can
 
 - Use an account-owned D1 database and **private** R2 bucket. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*`, `/c/*`, `/s/*`, `/collections` and `/api/*`.
 - Collections accounts are 32 random bytes the app keeps; `accounts` holds only their SHA-256. There is no email and no recovery. New accounts are limited by address (an IPv6 /64 counts as one), opinions and submissions by account. `SUBMISSIONS_A_DAY` in `wrangler.toml` is the most one account can send in a day.
-- Keep `run_worker_first = true` so neither `/index.html` nor `/lerp-web/editorial.json` can bypass the Worker on this host.
+- Keep `run_worker_first = true` so that `docs/index.html` cannot answer for the homepage on this host.
 - For postcard publishing only: configure a Cloudflare Access self-hosted application to cover only `/api/v1/publish`, `/api/v1/nominations`, and `/api/v1/receipts/*`. Require email OTP or an IdP that supplies verified email; do not use Bypass, Service Auth, or an IdP that permits unverified email. Enter the team issuer (`https://<team>.cloudflareaccess.com`) and the application AUD in `wrangler.toml`. The Worker also verifies the RS256 assertion against the team's published public keys, including issuer, audience, time window, application type, and email. Sending an email field in a request does not authenticate it. Reports are anonymous and rate limited.
 - `ADMIN_TOKEN` is a random base64url token of at least 32 characters. Keep it out of source, browser clients, and logs. Rate-limit namespace IDs must not collide with other bindings in the account.
 - Operator D1/R2 access controls the manual postcard review queue. No deployment or account setup is required to run the tests.
@@ -106,17 +114,16 @@ References are `<piece|look|playlist>:sha256:<64 lowercase hex>`. IDs are the lo
 
 | Route | Result |
 | --- | --- |
-| `GET /p/v1/<kind>/<hex>` | Server-rendered still and credits, then enhanced controls; no autoplay. |
+| `GET /p/v1/<kind>/<hex>` | Still, credits and a button that opens it in the app. |
 | `GET /api/v1/artifacts/<kind>/<hex>` | Exact canonical native record. `?view=postcard` adds presentation, lineage, and media URLs for the browser. |
 | `GET /api/v1/blobs/<hex>` | Revocation-gated private R2 bytes. Supports `HEAD` and one byte range for video. A digest alone is not authorization. |
-| `GET /api/v1/editorial` | Curated, listed stock cards after withdrawals are filtered. Does not enumerate unlisted works. |
 | `POST /api/v1/publish` | Verified artist submits a portable record. |
 | `GET /api/v1/receipts/<hex>` | Verified owner reads quarantine/review status. Other users get 404. |
 | `POST /api/v1/nominations` | Verified artist submits `{target, note, artist?}` for editorial consideration. |
 | `POST /api/v1/reports` | Anonymous `{target, reason}` for a visible work. |
 | `POST /api/v1/admin/revocations` | Admin bearer token + `{target, reason}`; target is an artifact, a listing id or `blob:sha256:<hex>`. |
 
-All JSON writes use `Content-Type: application/json`. Unlisted direct links and their exclusively unlisted bytes carry `X-Robots-Tag: noindex, nofollow`; unlisted is not private. API reads and postcard pages use `Cache-Control: no-store` so previously shared URLs cannot be fulfilled from the Worker/CDN cache after a withdrawal. The revocation query starts at the D1 primary and follows remix and playlist edges. Revoking a work removes bytes owned only by withdrawn works; if the same digest is legitimately shared by an independent live owner, revoke the digest itself to block all uses. Requests already in flight and copies already downloaded (including local stock shaders and the static edition) cannot be recalled. The browser rechecks the hosted artifact before starting playback.
+All JSON writes use `Content-Type: application/json`. Unlisted direct links and their exclusively unlisted bytes carry `X-Robots-Tag: noindex, nofollow`; unlisted is not private. API reads and postcard pages use `Cache-Control: no-store` so previously shared URLs cannot be fulfilled from the Worker/CDN cache after a withdrawal. The revocation query starts at the D1 primary and follows remix and playlist edges. Revoking a work removes bytes owned only by withdrawn works; if the same digest is legitimately shared by an independent live owner, revoke the digest itself to block all uses. Requests already in flight and copies already downloaded (including shaders that ship with the app) cannot be recalled.
 
 ### Publishing and review of postcards
 
@@ -129,6 +136,6 @@ Submit a JSON object with these fields:
 
 A Playlist or parameter-only Look against an approved, explicitly remix-enabled Piece is published immediately, **unlisted**, with `201` and `{state, ref, href}`. A new Piece never publishes directly; `202` returns an opaque receipt and a receipt URL. R2 objects have no serving permission until an approved, visible revision references them. A failed D1 commit, or a deletion cut short, can leave inaccessible orphan bytes; periodically audit bucket keys against `blobs`, which lists only files something names, before deleting old orphans (allow an upload-to-commit grace period).
 
-The review queue is `SELECT * FROM artifacts WHERE approval = 'pending' ORDER BY created_at`; review the `revisions.canonical_json` and the `revision_blobs` referenced by the ID via operator-only tools. Reviewers check authorship, asset rights, the actual still, native syntax/data validation and resource budget before approval. Check video dimensions (≤1 MP) and frame rate (≤30 fps); sniffed formats are not a substitute for decoding or native ingress checks. Do not enable remixes unless rights and the parameter schema allow them. Approve with one guarded D1 update, e.g. `UPDATE artifacts SET approval='approved', listing='unlisted', remix_enabled=1 WHERE id=? AND approval='pending';`. Reject via `approval='rejected'` (leave listing private). A change to the approved record must have a new digest, never rewrite `revisions`. Nominations are reviewed separately; they do not change visibility. The landing shelves are intentionally maintained in `docs/lerp-web/editorial.json`, not assembled from the queue.
+The review queue is `SELECT * FROM artifacts WHERE approval = 'pending' ORDER BY created_at`; review the `revisions.canonical_json` and the `revision_blobs` referenced by the ID via operator-only tools. Reviewers check authorship, asset rights, the actual still, native syntax/data validation and resource budget before approval. Check video dimensions (≤1 MP) and frame rate (≤30 fps); sniffed formats are not a substitute for decoding or native ingress checks. Do not enable remixes unless rights and the parameter schema allow them. Approve with one guarded D1 update, e.g. `UPDATE artifacts SET approval='approved', listing='unlisted', remix_enabled=1 WHERE id=? AND approval='pending';`. Reject via `approval='rejected'` (leave listing private). A change to the approved record must have a new digest, never rewrite `revisions`. Nominations are reviewed separately; they do not change visibility.
 
-The stock catalog uses direct addresses over the exact bundled shader sources. These cards are locally resolved by the Mac client; they do not grant public R2 access or automatically opt in to hosted remixes. To accept community remixes against a stock Piece, register its identical portable record and verified source bytes in D1/R2 and review its remix rights through the same approval workflow before enabling remixes. The bundled native provider is required for the stock Gaussian splats; their web stills are cropped from the credited SuperSplat artwork.
+`src/stock.json` holds eight shipped shaders whose digests had links before collections existed, so those links still open. They are resolved in the app and grant no access to R2. To accept remixes of one, register its identical record and source bytes in D1 and R2 and review it like any other piece.
