@@ -1,237 +1,213 @@
 import AppKit
 
+/// What fills Discover under its bar: a tab, or a page opened from one.
+@MainActor
+protocol DiscoverPage: NSView {
+    var minimumSize: NSSize { get }
+    /// What the keys go to first.
+    var firstView: NSView? { get }
+    /// `again` when it is coming back from a page that was opened from it.
+    func appear(again: Bool)
+    func disappear()
+}
+
+extension DiscoverPage {
+    func disappear() {}
+}
+
+/// The Discover window: Collections, Community and Picks, and the page of one
+/// collection or screensaver in their place, with a way back.
 final class DiscoverController: NSWindowController, NSWindowDelegate {
-    private final class TopClipView: NSClipView {
-        override var isFlipped: Bool { true }
+    private enum Tab: String, CaseIterable {
+        case collections, community, picks
+        var title: String { rawValue.capitalized }
     }
 
-    private let scroll = NSScrollView()
-    private let shelves = NSStackView()
-    private let thumbnails = RotationThumbnails(
-        searchURLs: RepoLocation.searchURLs,
-        readOnlyDirectories: RotationThumbnails.bundledDirectories()
-            + RotationThumbnails.installedSaverDirectories())
-    private lazy var preview = RotationPreviewPlayer(recipe: thumbnails.recipe)
-    private let mood = NSSegmentedControl(labels: ["Any mood"] + EditorialCatalog.Mood.allCases.map(\.rawValue),
-                                           trackingMode: .selectOne, target: nil, action: nil)
-    private let motion = NSSegmentedControl(labels: ["Any motion"] + EditorialCatalog.Motion.allCases.map(\.rawValue),
-                                             trackingMode: .selectOne, target: nil, action: nil)
-    private let brightness = NSSegmentedControl(labels: ["Any brightness"] + EditorialCatalog.Brightness.allCases.map(\.rawValue),
-                                                 trackingMode: .selectOne, target: nil, action: nil)
-    private var installed: [LerpRotationEntry: LerpShader] = [:]
-    private var tiles: [LerpRotationEntry: RotationTile] = [:]
-    private var rotationButtons: [LerpRotationEntry: NSButton] = [:]
-    private var selection: LerpRotationSelection?
+    /// The least a strip of cards can be shown in.
+    static let oneCard = NSSize(width: 300, height: 420)
+    private static let barHeight: CGFloat = 46
+    private static let tabKey = "DiscoverTab"
+    private static let autosave = "LerpDiscoverWindow"
 
+    /// Open a look in the editor. The window closes first.
     var onOpen: ((LerpRotationEntry) -> Void)?
-    var onAdd: ((LerpRotationEntry) throws -> LerpRotationSelection)?
+    /// Send something in, starting from this window.
+    var onPublish: ((NSWindow) -> Void)? {
+        didSet {
+            community.onPublish = onPublish == nil ? nil : { [weak self] in
+                if let self, let window { onPublish?(window) }
+            }
+        }
+    }
 
-    init() {
-        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 810, height: 700),
+    let picks: DiscoverPicks
+    private let model: DiscoverModel
+    private let collections: DiscoverCollections
+    private let community: DiscoverCommunity
+    private let detail: CollectionDetail
+    /// One live view, lent to whichever tile is pointed at on any page.
+    private let preview = RotationPreviewPlayer()
+    private let tabs = NSSegmentedControl(labels: Tab.allCases.map(\.title), trackingMode: .selectOne,
+                                          target: nil, action: nil)
+    private lazy var back = Chrome.button("Back", target: self, action: #selector(goBack))
+    private let body = NSView()
+    private var shown: (any DiscoverPage)?
+
+    private var tab: Tab {
+        get { Tab(rawValue: UserDefaults.standard.string(forKey: Self.tabKey) ?? "") ?? .collections }
+        set { UserDefaults.standard.set(newValue.rawValue, forKey: Self.tabKey) }
+    }
+
+    init(model: DiscoverModel) {
+        self.model = model
+        picks = DiscoverPicks(preview: preview)
+        collections = DiscoverCollections(model)
+        community = DiscoverCommunity(model)
+        detail = CollectionDetail(model, preview: preview)
+        let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
+        let height = min(860, screen.height * 0.9).rounded()
+        let width = min(screen.width * 0.9, CollectionStripLayout.width(showing: 3, height: height - Self.barHeight))
+        let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
         window.title = "Discover"
         window.isReleasedWhenClosed = false
-        window.minSize = NSSize(width: 760, height: 400)
+        window.autorecalculatesKeyViewLoop = true      // pages and cards come and go
         super.init(window: window)
         window.delegate = self
         window.center()
+        window.setFrameAutosaveName(Self.autosave)
         build(window)
-        NotificationCenter.default.addObserver(self, selector: #selector(stopHover),
-                                               name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        picks.onOpen = { [weak self] in self?.open($0) }
+        collections.onOpen = { [weak self] in self?.show($0.id, item: $0) }
+        community.onOpen = { [weak self] in self?.show($0.id, item: $0) }
+        detail.onOpen = { [weak self] in self?.open($0) }
+        model.onOpen = { [weak self] in self?.open($0) }
     }
 
     required init?(coder: NSCoder) { nil }
 
-    func present(shaders: [LerpShader], selection: LerpRotationSelection) {
-        let entries = Set(shaders.rotationEntries())
-        let builtIns = Dictionary(uniqueKeysWithValues: shaders.filter(\.isBuiltIn).map { ($0.name, $0) })
-        installed = Dictionary(uniqueKeysWithValues: EditorialCatalog.shelves.flatMap(\.pieces).compactMap { piece in
-            guard entries.contains(piece.entry), let shader = builtIns[piece.entry.shader] else { return nil }
-            return (piece.entry, shader)
-        })
-        self.selection = selection
-        rebuild()
-        showWindow(nil)
-        window?.makeKeyAndOrderFront(nil)
-    }
-
-    func showSelection(_ selection: LerpRotationSelection) {
-        self.selection = selection
-        for (entry, button) in rotationButtons {
-            let plays = selection.plays(entry)
-            button.title = plays ? "In Rotation" : "Add to Rotation"
-            button.isEnabled = !plays
-        }
-    }
-
     private func build(_ window: NSWindow) {
-        let root = NSStackView()
+        tabs.segmentStyle = .rounded
+        tabs.target = self
+        tabs.action = #selector(chooseTab)
+        tabs.setAccessibilityLabel("Section")
+        back.image = NSImage(systemSymbolName: "chevron.backward", accessibilityDescription: nil)
+        back.imagePosition = .imageLeading
+        back.keyEquivalent = "["
+        back.keyEquivalentModifierMask = .command
+        let root = NSStackView(views: [Chrome.bar([tabs, back, Chrome.flexible()], height: Self.barHeight), body])
         root.orientation = .vertical
         root.alignment = .width
+        root.distribution = .fill
         root.spacing = 0
-        root.addArrangedSubview(heading())
-        root.addArrangedSubview(NSBox.separator())
-        scroll.contentView = TopClipView()
-        scroll.hasVerticalScroller = true
-        scroll.autohidesScrollers = true
-        scroll.drawsBackground = false
-        scroll.contentView.postsBoundsChangedNotifications = true
-        let document = NSView()
-        document.translatesAutoresizingMaskIntoConstraints = false
-        shelves.translatesAutoresizingMaskIntoConstraints = false
-        shelves.orientation = .vertical
-        shelves.alignment = .leading
-        shelves.spacing = 32
-        document.addSubview(shelves)
-        scroll.documentView = document
-        NSLayoutConstraint.activate([
-            document.widthAnchor.constraint(equalTo: scroll.contentView.widthAnchor),
-            shelves.leadingAnchor.constraint(equalTo: document.leadingAnchor, constant: 24),
-            shelves.trailingAnchor.constraint(equalTo: document.trailingAnchor, constant: -24),
-            shelves.topAnchor.constraint(equalTo: document.topAnchor, constant: 22),
-            shelves.bottomAnchor.constraint(equalTo: document.bottomAnchor, constant: -28),
-        ])
-        root.addArrangedSubview(scroll)
         window.contentView = root
     }
 
-    private func heading() -> NSView {
-        let title = label("Discover", size: 25, weight: .semibold, ink: .labelColor)
-        let deck = label("Selected works from the built-in collection.", size: 13)
-        let filters = NSStackView(views: [mood, motion, brightness])
-        filters.spacing = 10
-        for (control, name) in [(mood, "Mood"), (motion, "Motion"), (brightness, "Brightness")] {
-            control.segmentStyle = .capsule
-            control.controlSize = .small
-            control.selectedSegment = 0
-            control.target = self
-            control.action = #selector(changeFilters)
-            control.setAccessibilityLabel(name)
+    // MARK: Going places
+
+    /// Opens on the tab it was last on, or comes forward as it is.
+    func present() {
+        if window?.isVisible != true {
+            refresh()
+            show(page(tab), again: false)
         }
-        let stack = NSStackView(views: [title, deck, filters])
-        stack.orientation = .vertical
-        stack.alignment = .leading
-        stack.spacing = 8
-        stack.setCustomSpacing(16, after: deck)
-        stack.edgeInsets = NSEdgeInsets(top: 18, left: 24, bottom: 16, right: 24)
-        return stack
+        window?.makeKeyAndOrderFront(nil)
     }
 
-    @objc private func changeFilters() { rebuild() }
-
-    private func rebuild() {
-        stopHover()
-        for view in shelves.arrangedSubviews { view.removeFromSuperview() }
-        tiles.removeAll()
-        rotationButtons.removeAll()
-        var jobs: [RotationThumbnails.Job] = []
-        for shelf in EditorialCatalog.shelves {
-            let cards = shelf.pieces.compactMap { piece -> NSView? in
-                guard let shader = installed[piece.entry], matchesFilters(piece) else { return nil }
-                jobs.append(.init(entry: piece.entry, shader: shader))
-                return card(piece, shader: shader)
-            }
-            guard !cards.isEmpty else { continue }
-            let row = NSStackView(views: cards)
-            row.alignment = .top
-            row.spacing = 28
-            let subtitle = label(shelf.placard, size: 12)
-            let section = NSStackView(views: [label(shelf.title, size: 18, weight: .semibold, ink: .labelColor),
-                                             subtitle, row])
-            section.orientation = .vertical
-            section.alignment = .leading
-            section.spacing = 5
-            section.setCustomSpacing(13, after: subtitle)
-            shelves.addArrangedSubview(section)
-        }
-        if jobs.isEmpty {
-            shelves.addArrangedSubview(label("No installed works match these filters.", size: 13))
-        }
-        if let selection { showSelection(selection) }
-        thumbnails.start(jobs, onImage: { [weak self] entry, image in self?.tiles[entry]?.image = image },
-                         onProgress: { _, _ in }, onFinished: {})
-        scroll.documentView?.layoutSubtreeIfNeeded()
-        scroll.documentView?.scrollToBeginningOfDocument(nil)
+    /// Opens on the page of one listing. Nothing is installed by it.
+    func present(_ id: Community.ListingID) {
+        if window?.isVisible != true { refresh() }
+        show(id, item: model.local(id))
+        window?.makeKeyAndOrderFront(nil)
     }
 
-    private func matchesFilters(_ piece: EditorialCatalog.Piece) -> Bool {
-        func matches(_ control: NSSegmentedControl, _ value: String) -> Bool {
-            control.selectedSegment <= 0 || control.label(forSegment: control.selectedSegment) == value
+    private func refresh() {
+        model.forgetProblems()
+        model.reload()
+    }
+
+    private func page(_ tab: Tab) -> any DiscoverPage {
+        switch tab {
+        case .collections: return collections
+        case .community: return community
+        case .picks: return picks
         }
-        return matches(mood, piece.mood.rawValue) && matches(motion, piece.motion.rawValue)
-            && matches(brightness, piece.brightness.rawValue)
     }
 
-    private func card(_ piece: EditorialCatalog.Piece, shader: LerpShader) -> NSView {
-        let size = RotationTile.size(width: 150)
-        let tile = RotationTile(entry: piece.entry, shaderTitle: piece.title, size: size, showsRotationBadge: false)
-        tile.summary = ""
-        tile.widthAnchor.constraint(equalToConstant: size.width).isActive = true
-        tile.heightAnchor.constraint(equalToConstant: size.height).isActive = true
-        tile.onOpen = { [weak self] entry in self?.open(entry) }
-        tile.onHover = { [weak self] tile, inside in
-            guard let self else { return }
-            if inside, tile.window?.isKeyWindow == true { preview.want(tile, shader: shader) }
-            else { preview.leave(tile) }
+    private func show(_ id: Community.ListingID, item: DiscoverItem?) {
+        detail.show(id, item: item)
+        show(detail, again: false)
+    }
+
+    private func show(_ page: any DiscoverPage, again: Bool) {
+        preview.stop()
+        if shown !== page {
+            shown?.disappear()
+            shown?.removeFromSuperview()
+            shown = page
+            body.fill(with: page)
         }
-        tiles[piece.entry] = tile
-
-        let tags = [piece.mood.rawValue, piece.motion.rawValue, piece.brightness.rawValue].joined(separator: " · ")
-        let note = NSTextField(wrappingLabelWithString: piece.placard)
-        note.font = .systemFont(ofSize: 12)
-        note.textColor = .secondaryLabelColor
-        note.preferredMaxLayoutWidth = 160
-        let open = Chrome.button("Open in Tune", target: self, action: #selector(openCard(_:)))
-        let add = Chrome.button("Add to Rotation", target: self, action: #selector(addCard(_:)))
-        open.identifier = NSUserInterfaceItemIdentifier(piece.entry.key)
-        rotationButtons[piece.entry] = add
-        let details = NSStackView(views: [note, label(tags, size: 10), open, add])
-        details.orientation = .vertical
-        details.alignment = .leading
-        details.spacing = 7
-        details.setCustomSpacing(13, after: details.arrangedSubviews[1])
-        details.widthAnchor.constraint(equalToConstant: 160).isActive = true
-        let card = NSStackView(views: [tile, details])
-        card.alignment = .centerY
-        card.spacing = 10
-        return card
+        tabs.selectedSegment = Tab.allCases.firstIndex(of: tab)!
+        tabs.isHidden = page === detail
+        back.isHidden = page !== detail
+        makeRoom(for: page.minimumSize)
+        page.appear(again: again)
+        window?.makeFirstResponder(page.firstView)
     }
 
-    @objc private func openCard(_ sender: NSButton) {
-        guard let key = sender.identifier?.rawValue,
-              let entry = tiles.keys.first(where: { $0.key == key }) else { return }
-        open(entry)
+    /// Picks needs a wider window than one card does.
+    private func makeRoom(for size: NSSize) {
+        guard let window else { return }
+        let least = NSSize(width: size.width, height: size.height + Self.barHeight)
+        window.contentMinSize = least
+        let now = window.contentLayoutRect.size
+        guard now.width < least.width || now.height < least.height else { return }
+        var frame = window.frame
+        let taller = max(0, least.height - now.height)
+        frame.size.width += max(0, least.width - now.width)
+        frame.size.height += taller
+        frame.origin.y -= taller
+        window.setFrame(window.constrainFrameRect(frame, to: window.screen), display: true)
     }
+
+    @objc private func chooseTab() {
+        tab = Tab.allCases[tabs.selectedSegment]
+        show(page(tab), again: false)
+    }
+
+    @objc private func goBack() { show(page(tab), again: true) }
+
+    override func cancelOperation(_ sender: Any?) { if shown === detail { goBack() } }
 
     private func open(_ entry: LerpRotationEntry) {
         close()
         onOpen?(entry)
     }
 
-    @objc private func addCard(_ sender: NSButton) {
-        guard let entry = rotationButtons.first(where: { $0.value === sender })?.key else { return }
-        do {
-            if let selection = try onAdd?(entry) { showSelection(selection) }
-        } catch {
-            guard let window else { return }
-            let alert = NSAlert(error: error)
-            alert.beginSheetModal(for: window)
-        }
-    }
+    // MARK: Window
 
-    @objc private func stopHover() { preview.stop() }
-    func windowDidResignKey(_ notification: Notification) { stopHover() }
-    func windowWillClose(_ notification: Notification) { stopHover(); thumbnails.cancel() }
+    func windowDidResignKey(_ notification: Notification) { preview.stop() }
 
-    private func label(_ title: String, size: CGFloat, weight: NSFont.Weight = .regular,
-                       ink: NSColor = .secondaryLabelColor) -> NSTextField {
-        let field = Chrome.label(title, size: size, color: ink)
-        field.font = .systemFont(ofSize: size, weight: weight)
-        return field
+    func windowWillClose(_ notification: Notification) {
+        preview.stop()
+        shown?.disappear()
+        shown?.removeFromSuperview()
+        shown = nil
     }
 }
 
-private extension NSBox {
+extension NSView {
+    func fill(with view: NSView) {
+        view.translatesAutoresizingMaskIntoConstraints = false
+        addSubview(view)
+        NSLayoutConstraint.activate([
+            view.leadingAnchor.constraint(equalTo: leadingAnchor), view.trailingAnchor.constraint(equalTo: trailingAnchor),
+            view.topAnchor.constraint(equalTo: topAnchor), view.bottomAnchor.constraint(equalTo: bottomAnchor),
+        ])
+    }
+}
+
+extension NSBox {
     static func separator() -> NSBox {
         let line = NSBox()
         line.boxType = .separator

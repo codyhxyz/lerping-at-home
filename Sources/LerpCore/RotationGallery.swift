@@ -96,6 +96,9 @@ public final class RotationTile: NSView {
     public var onHover: ((RotationTile, Bool) -> Void)?
 
     public var image: NSImage? { didSet { needsDisplay = true } }
+    /// Where the picture will be, until it is. Empty for a look there is
+    /// nothing to draw from.
+    public var placeholder = "rendering…"
     public var isOn = true { didSet { if isOn != oldValue { redraw() } } }
     /// Off while the gallery is inactive — a pinned shader means the rotation
     /// does not apply, so its tiles must not answer a click either.
@@ -342,7 +345,7 @@ public final class RotationTile: NSView {
                        respectFlipped: true, hints: [.interpolation: NSImageInterpolation.high])
             NSGraphicsContext.restoreGraphicsState()
         } else {
-            let waiting = NSAttributedString(string: "rendering…", attributes: [
+            let waiting = NSAttributedString(string: placeholder, attributes: [
                 .font: NSFont.systemFont(ofSize: 10),
                 .foregroundColor: EditorTheme.dim,
             ])
@@ -484,10 +487,10 @@ public final class RotationTile: NSView {
     /// alongside the rest of the shared card drawing: the "+" card lights up
     /// under the pointer the way its neighbours do, and one halo drawn twice is
     /// one halo that drifts.
-    static func drawHalo(around frame: NSRect) {
+    static func drawHalo(around frame: NSRect, radius: CGFloat = cornerRadius) {
         NSColor(white: 1, alpha: 0.16).setStroke()
         let halo = NSBezierPath(roundedRect: frame.insetBy(dx: -2.5, dy: -2.5),
-                                xRadius: cornerRadius + 2, yRadius: cornerRadius + 2)
+                                xRadius: radius + 2, yRadius: radius + 2)
         halo.lineWidth = 2
         halo.stroke()
     }
