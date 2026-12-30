@@ -960,7 +960,7 @@ enum LerpSplatError: Error, CustomStringConvertible {
 /// photo-window` turns into splats — from `~/Library/Application
 /// Support/Lerping/Splats`, beside the custom shaders that draw them. They
 /// are the user's, so they live there rather than in `build/` (which `make
-/// splats` prunes to captures.json, and which `make package` ships).
+/// splats` prunes to captures.json, and which `make mac-pack` ships).
 public enum LerpSplatAssets {
     /// `~/Library/Application Support/Lerping/Splats` (sandbox home first).
     public static func userDirectories() -> [URL] {

@@ -2672,6 +2672,11 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
+    /// Now, or once Install Collections has closed.
+    func afterFirstLaunch(_ action: @escaping () -> Void) {
+        if let firstLaunch, firstLaunch.window?.isVisible == true { firstLaunch.onClose = action } else { action() }
+    }
+
     func showAndStart() {
         window?.makeKeyAndOrderFront(nil)
         metalView.start()

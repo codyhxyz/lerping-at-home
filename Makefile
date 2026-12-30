@@ -17,8 +17,7 @@ PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
 
 # Build the usual saver (with captured Windows and the local Pulse agent), or
-# use `make saver-build MODULES=core` / `make dmg MODULES=core` for a lean bundle
-# with no shipped captures. The DMG never deploys Pulse or local-only assets.
+# use `make saver-build MODULES=core` for a lean bundle with no captures.
 # `make local-modules MODULES="core minecraft photo-window"` prepares Minecraft
 # assets and/or the SHARP tools on this Mac without touching any installed app.
 MODULES ?= core splats pulse
@@ -226,36 +225,12 @@ define FETCH
 	mv "$(3).part" "$(3)"
 endef
 
-# Public installer. The PKG supplies Installer's optional Playground checkbox;
-# the DMG is the downloadable release container. `release` signs and notarizes
-# both so the nested installer also works when its ticket must be checked offline.
-RELEASE_VERSION            ?= 0.1.0
-RELEASE_BUILD              ?= $(shell git rev-list --count HEAD)
-APP_SIGN_IDENTITY          ?= -
-INSTALLER_SIGN_IDENTITY    ?=
-NOTARY_PROFILE             ?=
-RELEASE_DIR                 = $(BUILD)/release
-RELEASE_PACKAGE             = $(RELEASE_DIR)/LerpingAtHome-$(RELEASE_VERSION)-arm64.pkg
-RELEASE_DMG                 = $(RELEASE_DIR)/LerpingAtHome-$(RELEASE_VERSION)-arm64.dmg
-RELEASE_DMG_ROOT            = $(RELEASE_DIR)/dmg-root
-RELEASE_SAVER_ROOT          = $(RELEASE_DIR)/saver-root
-RELEASE_PLAYGROUND_ROOT     = $(RELEASE_DIR)/playground-root
-RELEASE_SAVER               = $(RELEASE_SAVER_ROOT)/Library/Screen Savers/Lerping@Home.saver
-RELEASE_PLAYGROUND          = $(RELEASE_PLAYGROUND_ROOT)/Applications/LerpPlayground.app
-RELEASE_COMPONENTS          = $(RELEASE_DIR)/components
-RELEASE_RESOURCES           = $(RELEASE_DIR)/resources
-
-define STAGE_DMG
-	rm -rf "$(RELEASE_DMG_ROOT)" "$(RELEASE_DMG)"
-	mkdir -p "$(RELEASE_DMG_ROOT)"
-	cp "$(RELEASE_PACKAGE)" "$(RELEASE_DMG_ROOT)/Install Lerping@Home.pkg"
-	hdiutil create -quiet -ov -format UDZO -volname "Lerping@Home $(RELEASE_VERSION)" \
-		-srcfolder "$(RELEASE_DMG_ROOT)" "$(RELEASE_DMG)"
-endef
+# The version people see, written once: project.yml. A release stamps `v` and this.
+VERSION := $(shell sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
 
 .PHONY: splats images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
         verify-rotation community-test platform-seed platform-play pulse uninstall-pulse \
-        install install-example install-playground uninstall-playground package dmg release clean \
+        install install-example install-playground uninstall-playground mac-pack mac-project clean \
         FORCE
 
 # Did the screensaver put a switched-off look on screen? Asked of the unified
@@ -338,6 +313,7 @@ $(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/
 	cp Sources/Playground/Info.plist $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace CFBundleIdentifier -string $(PLAYGROUND_BUILD_ID) $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace CFBundleName -string LerpPlaygroundStaging $(PLAYGROUND_APP)/Contents/Info.plist
+	plutil -replace CFBundleShortVersionString -string $(VERSION) $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace CFBundleVersion -string $(BUNDLE_VERSION) $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace LerpBuild -string $(LERP_BUILD) $(PLAYGROUND_APP)/Contents/Info.plist
 	cp $(PLAYGROUND_ICNS) $(PLAYGROUND_APP)/Contents/Resources/LerpPlayground.icns
@@ -606,6 +582,7 @@ saver-build: $(BUILD)/LerpPreview $(CORE) $(SAVER_SRC) $(BUNDLED_SHADERS) $(CRIT
 		-L$(SDK)/usr/lib/swift -L/usr/lib/swift \
 		-Xlinker -rpath -Xlinker /usr/lib/swift
 	cp Sources/Saver/Info.plist $(SAVER_DIR)/Contents/Info.plist
+	plutil -replace CFBundleShortVersionString -string $(VERSION) $(SAVER_DIR)/Contents/Info.plist
 	plutil -replace CFBundleVersion -string $(BUNDLE_VERSION) $(SAVER_DIR)/Contents/Info.plist
 	plutil -replace LerpBuild -string $(LERP_BUILD) $(SAVER_DIR)/Contents/Info.plist
 	# Cleared first, like Splats below: `cp` only adds, so a shader deleted or
@@ -756,137 +733,25 @@ $(MIDI_SWIFT_STAMP): FORCE
 
 FORCE:
 
-# Builds the native Installer package without touching /Applications or
-# /Library. The screen saver is required; the standalone Playground is selected
-# by default and can be unchecked on Installer's Customize screen.
-package: saver-build playground-build Packaging/Distribution.xml Packaging/InstallerReadMe.txt \
-         Packaging/saver-scripts/preinstall Packaging/saver-scripts/postinstall \
-         Packaging/playground-scripts/preinstall Packaging/LerpPlayground.entitlements LICENSE NOTICE.txt \
-         Packaging/release-allowlist.json scripts/verify-release-licenses.py
-	@printf '%s' '$(RELEASE_VERSION)' | grep -Eq '^[0-9]+\.[0-9]+\.[0-9]+([.-][0-9A-Za-z.-]+)?$$' || { \
-		echo "package: RELEASE_VERSION must look like 1.2.3"; exit 1; }
-	rm -rf "$(RELEASE_DIR)"
-	mkdir -p "$(RELEASE_SAVER_ROOT)/Library/Screen Savers" \
-		"$(RELEASE_PLAYGROUND_ROOT)/Applications" \
-		"$(RELEASE_COMPONENTS)" "$(RELEASE_RESOURCES)"
-	cp -R "$(SAVER_DIR)" "$(RELEASE_SAVER)"
-	cp -R "$(PLAYGROUND_APP)" "$(RELEASE_PLAYGROUND)"
-	plutil -replace CFBundleShortVersionString -string "$(RELEASE_VERSION)" \
-		"$(RELEASE_SAVER)/Contents/Info.plist"
-	plutil -replace CFBundleVersion -string "$(RELEASE_BUILD)" \
-		"$(RELEASE_SAVER)/Contents/Info.plist"
-	plutil -replace CFBundleIdentifier -string com.hergenroeder.lerping.playground \
-		"$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	plutil -replace CFBundleName -string LerpPlayground \
-		"$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	plutil -replace CFBundleShortVersionString -string "$(RELEASE_VERSION)" \
-		"$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	plutil -replace CFBundleVersion -string "$(RELEASE_BUILD)" \
-		"$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	plutil -replace LerpBuild -string "$(LERP_BUILD)" \
-		"$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	@plutil -remove LerpRepoRoot "$(RELEASE_PLAYGROUND)/Contents/Info.plist" 2>/dev/null || true
-	plutil -replace LerpStandalone -bool YES "$(RELEASE_PLAYGROUND)/Contents/Info.plist" 2>/dev/null || \
-		plutil -insert LerpStandalone -bool YES "$(RELEASE_PLAYGROUND)/Contents/Info.plist"
-	mkdir -p "$(RELEASE_PLAYGROUND)/Contents/Resources/Shaders" \
-		"$(RELEASE_PLAYGROUND)/Contents/Resources/Thumbnails"
-	cp "$(RELEASE_SAVER)/Contents/Resources/Shaders/"*.metal \
-		"$(RELEASE_PLAYGROUND)/Contents/Resources/Shaders/"
-	cp "$(RELEASE_SAVER)/Contents/Resources/Thumbnails/"*.heic \
-		"$(RELEASE_PLAYGROUND)/Contents/Resources/Thumbnails/"
-ifeq ($(WITH_SPLATS),splats)
-	cp -R "$(RELEASE_SAVER)/Contents/Resources/Splats" "$(RELEASE_PLAYGROUND)/Contents/Resources/"
-endif
-	cp -R "$(RELEASE_SAVER)/Contents/Resources/Images" "$(RELEASE_PLAYGROUND)/Contents/Resources/"
-	cp LICENSE NOTICE.txt PORTING.md "$(RELEASE_SAVER)/Contents/Resources/"
-	cp LICENSE NOTICE.txt PORTING.md "$(RELEASE_PLAYGROUND)/Contents/Resources/"
-	@for app in "$(RELEASE_SAVER)" "$(RELEASE_PLAYGROUND)"; do \
-		cp third_party/growing-ca/LICENSE "$$app/Contents/Resources/NEURAL-CA-CC-BY-4.0.txt"; \
-		cp third_party/growing-ca/APACHE-2.0.txt "$$app/Contents/Resources/NEURAL-CA-APACHE-2.0.txt"; \
-	done
-	# Keep unlicensed/noncommercial captures, their shaders, paths and stills
-	# local. The updater ZIP uses this same commercial saver staging tree.
-	python3 -I scripts/verify-release-licenses.py --filter-staged "$(RELEASE_SAVER)" "$(RELEASE_PLAYGROUND)"
-	@if [ "$(APP_SIGN_IDENTITY)" = "-" ]; then \
-		codesign --force -s - "$(RELEASE_SAVER)"; \
-		codesign --force -s - "$(RELEASE_PLAYGROUND)"; \
-	else \
-		codesign --force --options runtime --timestamp -s "$(APP_SIGN_IDENTITY)" "$(RELEASE_SAVER)"; \
-		codesign --force --options runtime --timestamp --entitlements Packaging/LerpPlayground.entitlements \
-			-s "$(APP_SIGN_IDENTITY)" "$(RELEASE_PLAYGROUND)"; \
-	fi
-	codesign --verify --deep --strict "$(RELEASE_SAVER)"
-	codesign --verify --deep --strict "$(RELEASE_PLAYGROUND)"
-	"$(RELEASE_PLAYGROUND)/Contents/MacOS/LerpPlayground" --shaders
-	pkgbuild --analyze --root "$(RELEASE_SAVER_ROOT)" "$(RELEASE_DIR)/saver-components.plist"
-	plutil -replace 0.BundleIsRelocatable -bool NO "$(RELEASE_DIR)/saver-components.plist"
-	pkgbuild --root "$(RELEASE_SAVER_ROOT)" \
-		--component-plist "$(RELEASE_DIR)/saver-components.plist" \
-		--scripts Packaging/saver-scripts \
-		--identifier com.hergenroeder.lerping.installer.saver \
-		--version "$(RELEASE_VERSION)" --install-location / \
-		"$(RELEASE_COMPONENTS)/LerpingAtHomeSaver.pkg"
-	pkgbuild --analyze --root "$(RELEASE_PLAYGROUND_ROOT)" "$(RELEASE_DIR)/playground-components.plist"
-	plutil -replace 0.BundleIsRelocatable -bool NO "$(RELEASE_DIR)/playground-components.plist"
-	pkgbuild --root "$(RELEASE_PLAYGROUND_ROOT)" \
-		--component-plist "$(RELEASE_DIR)/playground-components.plist" \
-		--scripts Packaging/playground-scripts \
-		--identifier com.hergenroeder.lerping.installer.playground \
-		--version "$(RELEASE_VERSION)" --install-location / \
-		"$(RELEASE_COMPONENTS)/LerpPlayground.pkg"
-	cp LICENSE Packaging/InstallerReadMe.txt "$(RELEASE_RESOURCES)/"
-	@if [ -n "$(INSTALLER_SIGN_IDENTITY)" ]; then \
-		productbuild --distribution Packaging/Distribution.xml \
-			--package-path "$(RELEASE_COMPONENTS)" --resources "$(RELEASE_RESOURCES)" \
-			--identifier com.hergenroeder.lerping.installer --version "$(RELEASE_VERSION)" \
-			--sign "$(INSTALLER_SIGN_IDENTITY)" "$(RELEASE_PACKAGE)"; \
-	else \
-		productbuild --distribution Packaging/Distribution.xml \
-			--package-path "$(RELEASE_COMPONENTS)" --resources "$(RELEASE_RESOURCES)" \
-			--identifier com.hergenroeder.lerping.installer --version "$(RELEASE_VERSION)" \
-			"$(RELEASE_PACKAGE)"; \
-	fi
-	installer -showChoicesXML -pkg "$(RELEASE_PACKAGE)" -target / > "$(RELEASE_DIR)/choices.plist"
-	@test "$$(plutil -extract 0.childItems.0.choiceIdentifier raw "$(RELEASE_DIR)/choices.plist")" = screensaver
-	@test "$$(plutil -extract 0.childItems.0.choiceIsEnabled raw "$(RELEASE_DIR)/choices.plist")" = false
-	@test "$$(plutil -extract 0.childItems.1.choiceIdentifier raw "$(RELEASE_DIR)/choices.plist")" = playground
-	@test "$$(plutil -extract 0.childItems.1.choiceIsSelected raw "$(RELEASE_DIR)/choices.plist")" = 1
-	@test "$$(plutil -extract 0.childItems.1.choiceIsEnabled raw "$(RELEASE_DIR)/choices.plist")" = true
-	@echo "Built $(RELEASE_PACKAGE)"
+# The Mac app people download. Xcode Cloud compiles it from project.yml; it has
+# no captures and no GPU for the stills, so those are staged here, less what a
+# release may not carry, and pinned in Packaging/release-resources.sha256.
+# REMOTE=1 puts them where ci_scripts/ci_post_clone.sh fetches them. Run it
+# before a release when a shader, a capture or a notice has changed.
+RELEASE_DIR   := $(BUILD)/release
+RELEASE_SAVER := $(RELEASE_DIR)/Lerping@Home.saver
+mac-pack: saver-build $(MEDIAPIPE_STAMP)
+	rm -rf $(RELEASE_DIR)
+	mkdir -p $(RELEASE_SAVER)/Contents $(RELEASE_DIR)/app/Hands
+	cp -Rc $(SAVER_DIR)/Contents/Resources $(RELEASE_SAVER)/Contents/Resources
+	cp PORTING.md $(RELEASE_SAVER)/Contents/Resources/
+	python3 -I scripts/verify-release-licenses.py --filter-staged $(RELEASE_SAVER)
+	cp -R Sources/Playground/Hands/ $(MEDIAPIPE)/vendor $(MEDIAPIPE)/models $(RELEASE_DIR)/app/Hands/
+	cp LICENSE NOTICE.txt $(RELEASE_DIR)/app/
+	python3 -I scripts/release-pack.py $(if $(REMOTE),--remote)
 
-# The release download is a DMG; the PKG inside it retains Installer's Customize
-# screen, where the Playground can be unchecked.
-dmg: package
-	$(STAGE_DMG)
-	hdiutil verify "$(RELEASE_DMG)"
-	@echo "Built $(RELEASE_DMG)"
-
-# Requires credentials created once with:
-#   xcrun notarytool store-credentials PROFILE --apple-id ... --team-id ...
-#                                                --password ...
-release:
-	@test "$(APP_SIGN_IDENTITY)" != "-" || { echo "release: set APP_SIGN_IDENTITY to a Developer ID Application certificate"; exit 1; }
-	@test -n "$(INSTALLER_SIGN_IDENTITY)" || { echo "release: set INSTALLER_SIGN_IDENTITY to a Developer ID Installer certificate"; exit 1; }
-	@test -n "$(NOTARY_PROFILE)" || { echo "release: set NOTARY_PROFILE to a notarytool keychain profile"; exit 1; }
-	$(MAKE) package RELEASE_VERSION="$(RELEASE_VERSION)" RELEASE_BUILD="$(RELEASE_BUILD)" \
-		APP_SIGN_IDENTITY="$(APP_SIGN_IDENTITY)" \
-		INSTALLER_SIGN_IDENTITY="$(INSTALLER_SIGN_IDENTITY)"
-	xcrun notarytool submit "$(RELEASE_PACKAGE)" --keychain-profile "$(NOTARY_PROFILE)" --wait
-	xcrun stapler staple "$(RELEASE_PACKAGE)"
-	xcrun stapler validate "$(RELEASE_PACKAGE)"
-	pkgutil --check-signature "$(RELEASE_PACKAGE)"
-	spctl --assess --verbose=2 --type install "$(RELEASE_PACKAGE)"
-	$(STAGE_DMG)
-	codesign --force --timestamp --sign "$(APP_SIGN_IDENTITY)" "$(RELEASE_DMG)"
-	xcrun notarytool submit "$(RELEASE_DMG)" --keychain-profile "$(NOTARY_PROFILE)" --wait
-	xcrun stapler staple "$(RELEASE_DMG)"
-	xcrun stapler validate "$(RELEASE_DMG)"
-	codesign --verify --verbose=2 "$(RELEASE_DMG)"
-	spctl --assess --verbose=2 --type open --context context:primary-signature "$(RELEASE_DMG)"
-	hdiutil verify "$(RELEASE_DMG)"
-	shasum -a 256 "$(RELEASE_DMG)" > "$(RELEASE_DMG).sha256"
-	@echo "Release image: $(RELEASE_DMG)"
-	@echo "Checksum:      $(RELEASE_DMG).sha256"
+mac-project:
+	xcodegen generate --quiet
 
 install-example:
 	mkdir -p "$(CUSTOM_DIR)"

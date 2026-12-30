@@ -45,7 +45,7 @@
 #     bundled or shipped; this script downloads them onto this Mac only.
 #   - The splats and the look are made from the user's own photo. They live in
 #     ~/Library/Application Support/Lerping, outside the repo and outside
-#     build/, so they are never committed and `make package` never ships them.
+#     build/, so they are never committed and `make mac-pack` never ships them.
 #     Do not copy them into Sources/ or build/splats.
 set -euo pipefail
 

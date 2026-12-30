@@ -97,7 +97,7 @@ enum PlaygroundMain {
 
     /// `--shaders`: where this copy gets its shaders and what it found there.
     /// `make install-playground` uses it to verify a development install, and
-    /// `make package` uses it to verify the standalone release app.
+    /// a release is checked with it too.
     private static func reportShaders() -> Never {
         let outcome = RepoLocation.settled()
         let searchURLs: [URL]
@@ -110,8 +110,7 @@ enum PlaygroundMain {
             origin = foundOrigin.tag
         case .standalone:
             searchURLs = []
-            path = Bundle.main.resourceURL?.appendingPathComponent("Shaders").path
-                ?? Bundle.main.bundleURL.path
+            path = LerpBundleResources.directories(named: "Shaders").first?.path ?? "none"
             origin = "bundled shaders plus personal overrides"
         case .missing, .unset:
             let problem = RepoLocation.problem(outcome)!
@@ -210,6 +209,7 @@ final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
         pendingURLs.removeAll()
         menus = PlaygroundMenus.make(for: controller)
         NSApp.activate(ignoringOtherApps: true)
+        SaverInstall.onLaunch(controller)
     }
 
     /// One window is the whole app, so closing it quits — rather than leaving a

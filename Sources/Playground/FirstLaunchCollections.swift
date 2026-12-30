@@ -20,6 +20,7 @@ final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
         !RotationStore.hasRecord(in: rotation) && !UserDefaults.standard.bool(forKey: shownKey)
     }
 
+    var onClose: (() -> Void)?
     private let model: DiscoverModel
     private let strip: DiscoverCollections
     private lazy var button = Chrome.button("", target: self, action: #selector(pressed))
@@ -71,5 +72,6 @@ final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
         guard let window else { return }
         window.parent?.removeChildWindow(window)
         model.keepEverything()
+        onClose?()
     }
 }

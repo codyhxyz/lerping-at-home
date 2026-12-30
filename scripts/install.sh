@@ -2,7 +2,6 @@
 # Lerping@Home installer — the fresh-machine path.
 #
 # Usage: scripts/install.sh [--with-playground|--without-playground]
-#                           [--with-auto-update|--without-auto-update]
 #                           [--repo-dir DIR]
 #
 # Without flags it asks. Checks the prerequisites (macOS 14+ on Apple Silicon,
@@ -12,17 +11,14 @@
 set -euo pipefail
 
 PLAYGROUND=""
-AUTOUPDATE=""
 REPO_DIR=""
 
 while [ $# -gt 0 ]; do
     case "$1" in
         --with-playground) PLAYGROUND=yes; shift ;;
         --without-playground) PLAYGROUND=no; shift ;;
-        --with-auto-update) AUTOUPDATE=yes; shift ;;
-        --without-auto-update) AUTOUPDATE=no; shift ;;
         --repo-dir) REPO_DIR="$2"; shift 2 ;;
-        -h|--help) sed -n '2,11p' "$0"; exit 0 ;;
+        -h|--help) sed -n '2,10p' "$0"; exit 0 ;;
         *) echo "unknown flag: $1 (see --help)" >&2; exit 1 ;;
     esac
 done
@@ -69,22 +65,9 @@ if [ "$PLAYGROUND" = "yes" ]; then
     make install-playground
 fi
 
-[ -n "$AUTOUPDATE" ] || ask AUTOUPDATE "Enable automatic update checks? (yes/no)" "yes"
-if [ "$AUTOUPDATE" != "yes" ]; then
-    # The playground checks for updates itself and the toggle defaults to on;
-    # this records the opt-out before the first launch.
-    defaults write com.hergenroeder.lerping.playground.installed LerpAutoUpdateEnabled -bool false
-    echo "Automatic update checks disabled (enable them under LerpPlayground > Screen Saver Updates)."
-fi
-
-# Retire the LaunchAgent from the brief 2026-09-16 daemon experiment: updates
-# are in-app now. No-op when it was never enrolled.
-launchctl bootout "gui/$(id -u)/com.hergenroeder.lerping.autoupdate" 2>/dev/null || true
-rm -f "$HOME/Library/LaunchAgents/com.hergenroeder.lerping.autoupdate.plist"
-
 cat <<'EOF'
 
 Installed. Next steps:
 - Select "Lerping@Home" in System Settings > Screen Saver.
-- Update log: ~/Library/Logs/LerpingAutoUpdate.log
+- To update: git pull, then run this again.
 EOF

@@ -1,0 +1,67 @@
+# The Mac app people download, for Xcode Cloud. `make mac-project` writes
+# LerpPlayground.xcodeproj from this file; the project is committed because Xcode
+# Cloud opens it. Work on this Mac goes through the Makefile, not through here.
+name: LerpPlayground
+options:
+  bundleIdPrefix: com.hergenroeder
+  deploymentTarget: { macOS: "14.0" }
+  createIntermediateGroups: true
+  # The iOS app has its own project, and nothing here belongs to a group by accident.
+  generateEmptyDirectories: false
+settings:
+  base:
+    DEVELOPMENT_TEAM: DV6HKHC773
+    MARKETING_VERSION: "0.1.0"
+    CURRENT_PROJECT_VERSION: "1"
+    SWIFT_VERSION: "5.0"
+    SWIFT_COMPILATION_MODE: wholemodule
+    ARCHS: arm64
+    CODE_SIGN_STYLE: Automatic
+    ENABLE_HARDENED_RUNTIME: YES
+    # The script phases read the repo and build/release.
+    ENABLE_USER_SCRIPT_SANDBOXING: NO
+packages:
+  MIDIDeps: { path: Sources/MIDIDeps }
+targets:
+  LerpSaver:
+    type: bundle
+    platform: macOS
+    sources: [Sources/LerpCore, { path: Sources/Saver, excludes: [Info.plist] }]
+    settings:
+      base:
+        PRODUCT_NAME: Lerping@Home
+        PRODUCT_MODULE_NAME: LerpSaver
+        EXECUTABLE_NAME: LerpSaver
+        WRAPPER_EXTENSION: saver
+        PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping
+        INFOPLIST_FILE: Sources/Saver/Info.plist
+        SKIP_INSTALL: YES
+    postBuildScripts:
+      - name: Shaders, captures and stills
+        basedOnDependencyAnalysis: false
+        script: ditto "$SRCROOT/build/release/Lerping@Home.saver/Contents/Resources" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+  LerpPlayground:
+    type: application
+    platform: macOS
+    sources:
+      - Sources/LerpCore
+      - { path: Sources/Playground, excludes: [Info.plist, Hands] }
+      - { path: Packaging/AppIcon.icon, type: file, buildPhase: resources }
+    dependencies:
+      - package: MIDIDeps
+      - { target: LerpSaver, embed: true, codeSign: true, copy: { destination: plugins } }
+    settings:
+      base:
+        PRODUCT_NAME: LerpPlayground
+        PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping.playground
+        INFOPLIST_FILE: Sources/Playground/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Packaging/LerpPlayground.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+    postBuildScripts:
+      - name: Hand tracking and notices
+        basedOnDependencyAnalysis: false
+        script: ditto "$SRCROOT/build/release/app" "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+schemes:
+  LerpPlayground:
+    build: { targets: { LerpPlayground: all } }
+    archive: { config: Release }

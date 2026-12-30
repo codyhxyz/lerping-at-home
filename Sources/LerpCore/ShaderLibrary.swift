@@ -407,9 +407,19 @@ public extension Collection where Element == LerpShader {
 }
 
 enum LerpBundleResources {
+    static let saverName = "Lerping@Home.saver"
+
+    /// The screensaver inside the app people download. It holds the shaders,
+    /// captures and stills that both of them read, so they are there once.
+    static let carriedSaver: Bundle? = Bundle.main.builtInPlugInsURL
+        .flatMap { Bundle(url: $0.appendingPathComponent(saverName)) }
+
+    /// Where this process may find what was built into it.
+    static let bundles: [Bundle] = [Bundle(for: ShaderLibrary.self), Bundle.main] + [carriedSaver].compactMap { $0 }
+
     static func directories(named folder: String) -> [URL] {
         var directories: [URL] = []
-        for bundle in [Bundle(for: ShaderLibrary.self), Bundle.main] {
+        for bundle in bundles {
             guard let url = bundle.resourceURL?.appendingPathComponent(folder),
                   FileManager.default.fileExists(atPath: url.path),
                   !directories.contains(url) else { continue }

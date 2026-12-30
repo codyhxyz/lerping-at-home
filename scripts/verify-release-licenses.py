@@ -1,26 +1,26 @@
 #!/usr/bin/env python3
-"""Audit the commercial release inventory, or audit real staged bundles/ZIP/DMG.
+"""Audit the commercial release inventory, or audit a real app or DMG.
 
 With no arguments (or --dry-run), check the source inventory and show what
 will be excluded. --filter-staged applies that policy to bundle copies before
 signing, then audits them. Every other mode is read-only on its inputs.
+
+The app people download carries the screensaver, and everything a licence is
+about is inside that.
 """
 
 import argparse
 from contextlib import contextmanager
 import json
-from pathlib import Path, PurePosixPath
+from pathlib import Path
 import re
-import stat
 import subprocess
 import sys
 from tempfile import TemporaryDirectory
-from zipfile import BadZipFile, ZipFile
 
 ROOT = Path(__file__).resolve().parent.parent
 SAVER = "Lerping@Home.saver"
 PLAYGROUND = "LerpPlayground.app"
-BUNDLES = {SAVER, PLAYGROUND}
 CAPTURE_LICENSES = {
     "CC BY 4.0": "https://creativecommons.org/licenses/by/4.0/",
     "CC BY-SA 4.0": "https://creativecommons.org/licenses/by-sa/4.0/",
@@ -135,7 +135,7 @@ class Policy:
                 or name.endswith((".heic", ".png")) and name.startswith(self.blocked_still_prefixes))
 
     def audit_bundle(self, bundle, remove_restricted=False):
-        require(bundle.name in BUNDLES and bundle.is_dir() and not bundle.is_symlink(), f"not a release bundle: {bundle}")
+        require(bundle.name == SAVER and bundle.is_dir() and not bundle.is_symlink(), f"not a release bundle: {bundle}")
         resources = bundle / "Contents/Resources"
         require(resources.is_dir(), f"missing bundle resources: {resources}")
         shaders, captures = set(), set()
@@ -168,43 +168,32 @@ class Policy:
         print(f"release licenses: {bundle.name}: {len(shaders)} shaders, {len(captures)} captures")
 
 
+    def audit_app(self, app):
+        require(app.name == PLAYGROUND and app.is_dir() and not app.is_symlink(), f"not the release app: {app}")
+        saver = app / "Contents/PlugIns" / SAVER
+        self.audit_bundle(saver)
+        for path in sorted(app.rglob("*")):
+            if saver in path.parents or not path.is_file():
+                continue
+            require(not self.restricted_asset(path) and path.suffix.lower() not in {".metal", ".lsplat", ".heic"},
+                    f"unexpected asset outside the screensaver: {path}")
+        require((app / "Contents/Resources/NOTICE.txt").read_bytes() == self.notice, f"{app.name}: NOTICE.txt is stale")
+
+
 @contextmanager
-def staged_root(artifact):
-    if artifact.is_dir():
-        yield artifact, None
+def released_app(artifact):
+    if artifact.suffix.lower() != ".dmg":
+        yield artifact
         return
     with TemporaryDirectory(prefix="lerp-license-") as tmp:
-        work = Path(tmp)
-        if artifact.suffix.lower() == ".zip":
-            with ZipFile(artifact) as archive:
-                entries = set()
-                for info in archive.infolist():
-                    path = PurePosixPath(info.filename)
-                    require(path.parts and not path.is_absolute() and ".." not in path.parts and path not in entries,
-                            f"unsafe or duplicate ZIP entry: {info.filename}")
-                    entries.add(path)
-                    require(not stat.S_ISLNK(info.external_attr >> 16), f"unexpected ZIP symlink: {info.filename}")
-                    # ditto preserves notarization xattrs as AppleDouble files.
-                    if path.parts[0] != "__MACOSX":
-                        require(path.parts[0] == SAVER, f"unexpected file outside saver in release ZIP: {path}")
-                        archive.extract(info, work)
-            yield work, {SAVER}
-        elif artifact.suffix.lower() == ".dmg":
-            mount = work / "mounted"
-            mount.mkdir()
-            subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", str(mount), str(artifact)],
-                           check=True, stdout=subprocess.DEVNULL)
-            try:
-                payload = [p for p in mount.iterdir() if p.name != ".DS_Store"]
-                require(len(payload) == 1 and payload[0].suffix == ".pkg" and payload[0].is_file(),
-                        "expected only the installer package in the release DMG")
-                expanded = work / "expanded"
-                subprocess.run(["pkgutil", "--expand-full", str(payload[0]), str(expanded)], check=True)
-                yield expanded, BUNDLES
-            finally:
-                subprocess.run(["hdiutil", "detach", str(mount)], check=True, stdout=subprocess.DEVNULL)
-        else:
-            raise ValueError(f"expected a staged directory, DMG or ZIP: {artifact}")
+        subprocess.run(["hdiutil", "attach", "-readonly", "-nobrowse", "-mountpoint", tmp, str(artifact)],
+                       check=True, stdout=subprocess.DEVNULL)
+        try:
+            payload = {path.name for path in Path(tmp).iterdir() if not path.name.startswith(".")}
+            require(payload == {PLAYGROUND, "Applications"}, f"unexpected files in the DMG: {payload}")
+            yield Path(tmp) / PLAYGROUND
+        finally:
+            subprocess.run(["hdiutil", "detach", tmp], check=True, stdout=subprocess.DEVNULL)
 
 
 def main():
@@ -213,7 +202,7 @@ def main():
     mode.add_argument("--dry-run", action="store_true", help="show planned release exclusions (the default)")
     mode.add_argument("--filter-staged", metavar="BUNDLE", nargs="+", type=Path,
                       help="filter and audit these unsigned staging copies under build/release")
-    parser.add_argument("artifacts", nargs="*", type=Path, metavar="STAGE/DMG/ZIP")
+    parser.add_argument("artifacts", nargs="*", type=Path, metavar="APP/DMG")
     args = parser.parse_args()
     if args.artifacts and (args.dry_run or args.filter_staged):
         parser.error("pass artifact paths alone, or use --dry-run or --filter-staged")
@@ -226,23 +215,15 @@ def main():
                 policy.audit_bundle(bundle, remove_restricted=True)
         elif args.artifacts:
             for artifact in args.artifacts:
-                with staged_root(artifact.resolve()) as (root, expected):
-                    bundles = [root] if root.name in BUNDLES else [p for p in root.rglob("*") if p.name in BUNDLES]
-                    names = {p.name for p in bundles}
-                    require(names and len(names) == len(bundles) and (expected is None or names == expected),
-                            f"{artifact}: missing or duplicate release bundles")
-                    for path in root.rglob("*"):
-                        if not path.is_dir() and policy.restricted_asset(path):
-                            raise ValueError(f"restricted asset in release: {path}")
-                    for bundle in sorted(bundles):
-                        policy.audit_bundle(bundle)
+                with released_app(artifact.resolve()) as app:
+                    policy.audit_app(app)
         else:
             print(f"release licenses: {len(policy.shaders)} allowed shaders, {len(policy.capture_ids)} allowed captures")
             for capture, license_name in sorted(policy.excluded_captures.items()):
                 shaders = ", ".join(n for n, c in policy.excluded_shaders.items() if c == capture)
                 print(f"  exclude {capture} ({license_name}): capture, camera path, shaders and stills [{shaders}]")
             print("  exclude locally generated Minecraft stills")
-    except (OSError, ValueError, KeyError, TypeError, BadZipFile, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as exc:
         print(f"release licenses: {exc}", file=sys.stderr)
         return 1
     return 0

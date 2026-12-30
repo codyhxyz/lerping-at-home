@@ -62,10 +62,10 @@ public enum AssetSafety {
     /// cannot claim checkout provenance, even if its basename matches.
     static func readSplatFile(_ location: LerpSplatAssets.Location, isPath: Bool = false) throws -> (Data, AssetSafetyLimits) {
         let url = location.url
-        let bundle = Bundle(for: ShaderLibrary.self)
         #if os(macOS)
-        if let resources = bundle.resourceURL,
-           ["app", "saver"].contains(bundle.bundleURL.pathExtension) {
+        for bundle in LerpBundleResources.bundles {
+            guard let resources = bundle.resourceURL,
+                  ["app", "saver"].contains(bundle.bundleURL.pathExtension) else { continue }
             let directory = resources.appendingPathComponent("Splats").standardizedFileURL
             let file = url.standardizedFileURL
             if file.deletingLastPathComponent() == directory, file.resolvingSymlinksInPath() == file,
@@ -87,7 +87,7 @@ public enum AssetSafety {
         #else
         // iOS checks the whole app's seal before it runs and mounts it where
         // nothing can write, so being in the bundle is the proof.
-        if let directory = bundle.resourceURL?.appendingPathComponent("Splats").standardizedFileURL,
+        if let directory = Bundle.main.resourceURL?.appendingPathComponent("Splats").standardizedFileURL,
            url.standardizedFileURL.deletingLastPathComponent() == directory {
             let limits = AssetSafetyLimits.bundledLegacy
             return (try readFile(url, limit: isPath ? limits.maxPathBytes : limits.maxArchiveBytes), limits)

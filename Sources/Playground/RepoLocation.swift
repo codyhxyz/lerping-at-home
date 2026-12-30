@@ -31,8 +31,8 @@ import AppKit
 /// 4. `LerpRepoRoot` in `UserDefaults` — the folder the user chose the last time
 ///    the recorded one had gone missing.
 ///
-/// The release package is the exception: it marks its playground as standalone
-/// and ships the shaders inside the app. Saving one creates a user-owned override
+/// The app people download is the exception: it carries the screensaver, and the
+/// shaders with it. Saving one creates a user-owned override
 /// in Application Support rather than modifying the signed app bundle.
 ///
 /// A record that does not resolve is *reported*, never silently skipped. The
@@ -45,13 +45,10 @@ enum RepoLocation {
     /// thing.
     static let key = "LerpRepoRoot"
     static let environmentKey = "LERP_REPO_ROOT"
-    static let standaloneKey = "LerpStandalone"
 
-    /// True only for the playground shipped by the public installer. Development
-    /// installs keep editing their recorded checkout.
-    static var isStandalone: Bool {
-        Bundle.main.object(forInfoDictionaryKey: standaloneKey) as? Bool == true
-    }
+    /// True only for the app people download, which carries the screensaver.
+    /// Development installs keep editing their recorded checkout.
+    static var isStandalone: Bool { LerpBundleResources.carriedSaver != nil }
 
     /// Which of the four answers we took, in the words the UI uses.
     enum Origin: String {

@@ -4,10 +4,10 @@
 
 - Screensaver, desktop canvas, and shader playground for macOS that renders procedural shaders and 3D Gaussian splats with Metal.
 - Shaders are single `.metal` files compiled at runtime via `MTLDevice.makeLibrary(source:)`.
-- 121 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
+- 119 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
 - Collections of screensavers to browse, install, publish and vote on, in the app and at [lerping.codyh.xyz](https://lerping.codyh.xyz/) (a Cloudflare Worker with D1 and R2, in `platform/`)
 - Custom `.metal` files and portable `.lerplook` / `.lerpplaylist` / `.lerppiece` artifacts are supported without rebuilding the engine.
-- Builds with `swiftc` through a Makefile. Only the iPad and iPhone app has an Xcode project.
+- Builds with `swiftc` through a Makefile. The Xcode projects are for the iPad and iPhone app and for [Mac releases](#release-the-mac-app).
 - An iPad and iPhone app that plays 85 of the shaders, to turn, zoom and tune by hand: [`ios/README.md`](ios/README.md)
 - No build-time Metal toolchain and no precompiled shader archive.
 
@@ -18,20 +18,13 @@
 
 ## Install
 
-There is no release yet. Until there is one, build and install from a checkout, below.
+1. [Download LerpPlayground.dmg](https://github.com/codyhxyz/lerping-at-home/releases/latest/download/LerpPlayground.dmg) and open it.
+2. Drag **LerpPlayground** to **Applications** and open it. It installs the screensaver, and asks which collections you want.
+3. In System Settings, choose **Lerping@Home** as your screensaver.
 
-With a release: download and open its DMG, then double-click **Install Lerping@Home**.
-The standard macOS Installer opens. The screen saver is required. The Shader
-Playground is selected by default, and you can clear its checkbox. Installer
-puts the components in these locations:
+The app carries the screensaver and puts it in `~/Library/Screen Savers`, so it needs no administrator password. A newer app replaces it when you open it. It leaves alone a screensaver built from a checkout.
 
-```text
-/Library/Screen Savers/Lerping@Home.saver
-/Applications/LerpPlayground.app                 # optional
-```
-
-The packaged playground includes the built-in shader sources. It does not need
-a source checkout. When you save a built-in shader, the app writes a personal
+The app needs no source checkout. When you save a built-in shader, it writes a personal
 override to `~/Library/Application Support/Lerping/Shaders`.
 
 To build and install from a checkout, use these commands:
@@ -49,9 +42,9 @@ These commands deploy what this Mac runs. Use `make saver-build` or
 
 `scripts/install.sh` is the fresh-machine path: it checks for macOS 14+ on Apple
 Silicon and the Xcode command-line tools, clones the repo when it is not already
-in one, and runs `make saver` — then the playground and the auto-updater when you
-say yes. Every choice has a flag (`--with-playground`, `--without-auto-update`,
-`--repo-dir DIR`), so it also runs non-interactively.
+in one, and runs `make saver`, then the playground when you say yes. Every choice
+has a flag (`--with-playground`, `--without-playground`, `--repo-dir DIR`), so it
+also runs non-interactively.
 
 ### Menu bar remote
 
@@ -59,38 +52,11 @@ Open the Lerping@Home menu bar icon to see the current look and pause or resume 
 **Next Look** steps through the active rotation. **Shuffle** picks a different enabled look once.
 Neither command changes your rotation. The menu also controls full-screen preview, Frame Mode, and Desktop Mode.
 
-### Automatic updates
+### Updates
 
-In a checkout build, open **LerpPlayground › Screen Saver Updates** to check for updates,
-toggle automatic checks, or open `~/Library/Logs/LerpingAutoUpdate.log`.
-The playground skips release checks for a local `make saver` installation.
-To update that installation, run `make saver` again.
+The downloaded app asks GitHub for the newest release soon after it opens and once a day while it runs, and offers each new version once. **LerpPlayground › Check for Updates…** asks now, and **Check Automatically** turns the rest off. It never replaces itself: that could discard unsaved edits.
 
-For a signed screen saver release, the playground checks for updates without a background daemon.
-On launch and every four hours while it runs, it asks the GitHub
-Releases API for the latest release; when the release tag is newer than the
-installed saver's `LerpBuild` stamp it downloads the prebuilt saver zip,
-verifies the Apple-anchored Developer ID Team ID and signer CN against the
-installed canonical saver (or `LERP_EXPECTED_TEAM_ID`) and that the bundle's
-stamp matches the tag, and replaces the canonical install in place — no checkout
-update, no compiler on the receiving end. Anything that fails verification, or
-finds missing, duplicate, or non-writable system installs, fails closed and is
-logged.
-
-The standalone release app has the remote but gets updates from the DMG. The
-installer asks about automatic checks too (`--with-auto-update` /
-`--without-auto-update`), defaulting to on.
-
-Releases are cut by hand, on the Mac: `scripts/publish-release.sh [tag]`
-runs `scripts/verify-release-licenses.py` against `Packaging/release-allowlist.json`
-as a preflight gate, builds from a clean checkout, stamps the saver with the tag
-(default `vYYYY.MM.DD.HHMM`), signs and notarizes the saver zip and the installer
-DMG (see [Build a release image](#build-a-release-image)), packages a matching
-AGPL Corresponding Source archive (`LerpingAtHome-<tag>-source.tar.gz`), and
-uploads them with the `gh` CLI. It refuses to run without the Developer ID
-identities. Run it whenever there is something worth shipping — until the first
-release exists, the updater reports "no releases published yet". The playground
-itself is never updated unattended: replacing it could discard unsaved editor state.
+A checkout build has neither. Pull and run `make saver` and `make playground` again.
 
 ### Screen saver
 
@@ -187,40 +153,14 @@ make install-playground PLAYGROUND_REPO=/path/to/lerping-at-home
 - `make uninstall-playground` removes the canonical copy. `make clean` removes
   staging only.
 
-### Build a release image
+### Release the Mac app
 
-`make dmg RELEASE_VERSION=0.1.0` creates an unsigned DMG for local inspection.
-It does not install either component. The DMG contains the component installer,
-which keeps the optional Playground checkbox. The output is
-`build/release/LerpingAtHome-0.1.0-arm64.dmg`.
+Xcode Cloud compiles a release from `project.yml`; this Mac signs, notarizes and publishes it. The project builds the app with the screensaver in its `Contents/PlugIns`, so the shaders, captures and stills are in the download once.
 
-`make package RELEASE_VERSION=0.1.0` builds only the inner PKG when you need to
-inspect Installer choices.
-
-A public DMG needs Developer ID Application and Developer ID Installer
-certificates, plus a `notarytool` keychain profile. Build and notarize it with:
-
-```sh
-make release RELEASE_VERSION=0.1.0 \
-  APP_SIGN_IDENTITY="Developer ID Application: YOUR NAME (TEAMID)" \
-  INSTALLER_SIGN_IDENTITY="Developer ID Installer: YOUR NAME (TEAMID)" \
-  NOTARY_PROFILE=lerping
-```
-
-The target signs both bundles and the inner PKG, notarizes and staples the PKG,
-then signs, notarizes, staples, and checks the final DMG. It writes a SHA-256
-file beside the DMG. `scripts/publish-release.sh` runs it for you, finding the
-identities in the keychain, and publishes the result.
-
-One-time setup:
-
-- Only the team's Account Holder can create Developer ID certificates; the App
-  Store Connect API refuses. In Xcode, open Settings → Accounts → Manage
-  Certificates, click +, and add both **Developer ID Application** and
-  **Developer ID Installer**.
-- Store the notary profile from an App Store Connect API key; no Apple ID
-  password is needed:
-  `xcrun notarytool store-credentials lerping --key AuthKey_X.p8 --key-id X --issuer ISSUER`.
+1. Set `MARKETING_VERSION` in `project.yml`, run `make mac-project`, and add a section for it to `CHANGELOG.md`.
+2. If a shader, a capture, a 3D model or a notice changed, run `make mac-pack REMOTE=1`. It stages what Xcode Cloud cannot make, leaves out what `Packaging/release-allowlist.json` does not let a release carry, and pins every file in `Packaging/release-resources.sha256`. The cloud build stops if git has moved on from what was packed.
+3. Commit and push. Then `mac-ship ship` builds in the cloud, signs with Developer ID, notarizes, and publishes `LerpPlayground.dmg`.
+4. `python3 -I scripts/verify-release-licenses.py LerpPlayground.dmg` checks what the published DMG carries, and `scripts/release-source.sh v0.1.0` adds the AGPL Corresponding Source.
 
 ## Live shader development
 
@@ -499,9 +439,7 @@ them; they are not in git.
 
 Other targets:
 
-- `make package RELEASE_VERSION=…` — build the inner Installer package for inspection.
-- `make dmg RELEASE_VERSION=…` — wrap that installer in the unsigned release DMG.
-- `make release RELEASE_VERSION=…` — sign, notarize, staple, and check the public DMG.
+- `make mac-pack` and `make mac-project` — see [Release the Mac app](#release-the-mac-app).
 - `make playground-build` — compile-only staging at
   `build/LerpPlayground.staging.app`; it is not registered or launched.
 - `make saver-build` — compile-only staging at `build/Lerping@Home.saver`.
@@ -742,7 +680,7 @@ its parameters and presets wherever the file goes.
   uncaptioned one is drawn exactly as before.
 - Captures with `"license": "none"` or non-commercial licences (such as
   `milano-apartment`, `CC BY-NC 4.0`) in `captures.json` are fetched for local
-  builds only; `make package` and `scripts/publish-release.sh` exclude them and
+  builds only; `make mac-pack` leaves out them and
   their looks, stills, and paths, verified by `scripts/verify-release-licenses.py`.
 - `AssetSafety.swift` enforces pre-allocation and decompression bounds before
   loading `.lsplat` captures and camera paths: strict `portableIngress` limits
@@ -1013,7 +951,7 @@ The screen saver does **not** set the desktop picture (`NSWorkspace.setDesktopIm
 
 - AGPL-3.0-or-later. See `LICENSE`.
 - Copyleft: derivative works and redistributed modified versions must also be released under AGPL-3.0.
-- `scripts/publish-release.sh` ships a matching Corresponding Source tarball (`LerpingAtHome-<tag>-source.tar.gz`) beside every release DMG and saver ZIP, and verifies third-party asset eligibility with `scripts/verify-release-licenses.py`.
+- `scripts/release-source.sh` puts a matching Corresponding Source archive beside every release DMG, and `scripts/verify-release-licenses.py` checks that the DMG carries only what it may.
 - AGPL-3.0 section 13 applies to network interaction with modified versions (relevant if deploying modified server code from `platform/`).
 - Apache-2.0 is one-way compatible with the GPL-3.0 family, so the combined work is conveyed under AGPL-3.0. Apache-2.0 is not compatible with GPL-2.0.
 - `Sources/Shaders/aurora.metal` is original work, additionally offered under MIT in its file header.
