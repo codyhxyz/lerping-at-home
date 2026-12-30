@@ -17,7 +17,9 @@
 
 ## Install
 
-Download and open the release DMG, then double-click **Install Lerping@Home**.
+There is no release yet. Until there is one, build and install from a checkout, below.
+
+With a release: download and open its DMG, then double-click **Install Lerping@Home**.
 The standard macOS Installer opens. The screen saver is required. The Shader
 Playground is selected by default, and you can clear its checkbox. Installer
 puts the components in these locations:

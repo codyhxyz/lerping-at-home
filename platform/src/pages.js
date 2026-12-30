@@ -8,7 +8,6 @@ import PLAY from "./play.json" with { type: "json" };
 
 const PAGE = /^\/([cs])\/([a-z0-9-]{2,40})\/([a-z0-9-]{2,40})$/;
 const SOURCE = "https://github.com/codyhxyz/lerping-at-home";
-const INSTALLER = "https://raw.githubusercontent.com/codyhxyz/lerping-at-home/main/scripts/install.sh";
 const SHOWCASE = { path: "/images/social.jpg", width: 1200, height: 630, alt: "Six Lerping@Home screensavers side by side" };
 const TIERS = [["recommended", "Recommended"], ["extra", "Extras"]];
 
@@ -109,9 +108,12 @@ const HOME_CSS = `
   .strip .current .poster { outline:3px solid #fff; outline-offset:2px }
   .make { display:grid; grid-template-columns:minmax(0,4fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:center }
   .make img { display:block; width:100%; height:auto; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px }
-  .make div > * + *, .get > * + * { margin-top:1.1rem }
-  pre { margin:0; padding:.9rem 1.1rem; max-width:100%; width:fit-content; overflow-x:auto; border-radius:10px; background:#1c1c1e; font:.9375rem/1.5 ui-monospace,Menlo,monospace; user-select:all }
-  code { font:.94em ui-monospace,Menlo,monospace; white-space:nowrap }
+  .make div > * + * { margin-top:1.1rem }
+  .get > p { margin-top:.7rem }
+  .ways { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,17rem),1fr)); gap:2.4rem clamp(1.5rem,4vw,4rem) }
+  .get .ways { margin-top:2.2rem }
+  .ways h3 { font-size:1.3125rem }
+  .ways p { margin:.4rem 0 1.1rem }
   @media (max-width:860px) { .make { grid-template-columns:1fr } }
   @media (prefers-reduced-motion:reduce) { .stage video.on { transition:none } }`;
 
@@ -279,10 +281,12 @@ ${first ? `<p class="playing"><a href="${e(first.href)}">${e(first.name)}</a><bu
 <p>LerpPlayground comes with the app and shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
 <img src="/images/playground.jpg" width="1600" height="988" loading="lazy" alt="LerpPlayground, with the source of a water screensaver on the left, the picture in the middle and its sliders on the right"></section>
 <section class="get" id="get"><h2>Get the app</h2>
-<p>Lerping@Home is free and open source. It needs macOS 14 or later and Apple silicon.</p>
-<p>Paste this into Terminal. It builds the app on your Mac and installs it.</p>
-<pre>bash -c "$(curl -fsSL ${INSTALLER})"</pre>
-<p class="dim">If your Mac doesn’t have Apple’s command-line tools, run <code>xcode-select --install</code> first.</p></section>`,
+<p>Free and open source, for macOS 14 or later on Apple silicon.</p>
+<ul class="ways">
+<li><h3>Download it</h3><p>The first download isn’t out yet. It will be on GitHub Releases.</p><a class="button" href="${SOURCE}/releases">GitHub Releases</a></li>
+<li><h3>Play some here</h3><p>Many of the screensavers play right in your browser, with nothing to install.</p><a class="button" href="/screensavers?plays=browser">Play in the browser</a></li>
+<li><h3>Build it yourself</h3><p>The code is on GitHub, with the steps to build and install it.</p><a class="button" href="${SOURCE}#install">See the code</a></li>
+</ul></section>`,
   });
 }
 

@@ -767,6 +767,10 @@ test("the homepage plays a clip for each collection, says which are extras, and 
 
   await f.approve(await f.account("ada"), BUILT_IN_ONLY);
   assert.match(await (await f.call("/")).text(), /From the community[\s\S]*href="\/c\/ada\/neon-nights"/);
+  // Three ways to get it, and none of them is a command to paste.
+  const get = html.slice(html.indexOf('id="get"'));
+  for (const href of ["https://github.com/codyhxyz/lerping-at-home/releases", "/screensavers?plays=browser", "https://github.com/codyhxyz/lerping-at-home#install"]) assert.ok(get.includes(`href="${href}"`), href);
+  assert.doesNotMatch(html, /curl|Terminal|<pre>/);
   const moved = await f.call("/index.html");
   assert.deepEqual([moved.status, moved.headers.get("Location")], [301, "/"]);
   assert.equal((await f.call("/lerp-web/app.js")).status, 404);
