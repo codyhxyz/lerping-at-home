@@ -246,6 +246,12 @@ public final class LerpSaverView: ScreenSaverView {
     private func setUpMetalView() {
         if let view = LerpMetalView(frame: bounds) {
             metalView = view
+            // The sandbox keeps the sensors from this process; LerpPulse reads
+            // them for it, and only while a look on screen asks.
+            if !effectiveIsPreview, let folder = LerpFileLocations.lerpingFolder {
+                let feed = LerpMotionFeed(lerping: folder)
+                view.motion = { feed.motion() }
+            }
             view.autoresizingMask = [.width, .height]
             addSubview(view)
         }

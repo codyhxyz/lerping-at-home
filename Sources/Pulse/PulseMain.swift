@@ -19,6 +19,7 @@ import os
 //     LerpPulse --probe        print what one sample would see right now
 //     LerpPulse --world-probe  print one world snapshot without writing it
 //     LerpPulse --world-selftest  check deterministic world signal fixtures
+//     LerpPulse --motion-probe  print lid, tilt and knock as the saver gets them
 //
 // Nothing here needs a privacy permission: idle time comes from the HID
 // system's registry entry, lock state from the window server's session
@@ -39,6 +40,7 @@ enum PulseMain {
         if CommandLine.arguments.contains("--probe") { probe() }
         if CommandLine.arguments.contains("--world-probe") { worldProbe(url) }
         if CommandLine.arguments.contains("--world-selftest") { exit(WorldSelfTest.run() ? 0 : 1) }
+        if CommandLine.arguments.contains("--motion-probe") { motionProbe() }
 
         let app = NSApplication.shared
         app.setActivationPolicy(.prohibited)
@@ -68,6 +70,24 @@ enum PulseMain {
               + "today \(today.activeMinutes) min (\(today.passiveMinutes) watching) / "
               + "\(today.breaks) breaks / \(today.switches) switches")
         exit(0)
+    }
+
+    /// What a look in the saver would get, by the saver's own route: asks the
+    /// running agent for motion and prints it for five seconds.
+    static func motionProbe() -> Never {
+        let feed = LerpMotionFeed(lerping: WorldUpdater.folder)
+        var live = 0
+        for i in 0..<100 {
+            let motion = feed.motion()
+            if motion != .still { live += 1 }
+            if i % 10 == 0 {
+                print(String(format: "lid %5.1f  turn %+5.1f  gravity %+.2f %+.2f %+.2f  knock %.2f", motion.lid,
+                             motion.lidTurn, motion.gravity.x, motion.gravity.y, motion.gravity.z, motion.knock))
+            }
+            usleep(50_000)
+        }
+        print("\(live) of 100 readings were live")
+        exit(live > 0 ? 0 : 1)
     }
 
     static func worldProbe(_ url: URL) -> Never {
@@ -106,6 +126,7 @@ final class Pulse {
     private var switches = CritterSwitchCounter(front: .other, at: Date().timeIntervalSince1970)
     private var timer: Timer?
     private let world = WorldUpdater(folder: WorldUpdater.folder)
+    private let motion = LerpMotionPublisher(lerping: WorldUpdater.folder)
 
     init(url: URL) {
         self.url = url
@@ -145,6 +166,7 @@ final class Pulse {
             self.switches.activate(kind, at: Date().timeIntervalSince1970)
         }
         world.start()
+        motion.start()
         // A restarted agent ticks at once; `fold` ignores it if the last
         // sample was under 45 s ago.
         tick()

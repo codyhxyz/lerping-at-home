@@ -614,6 +614,7 @@ its parameters and presets wherever the file goes.
   drifting, and dragging the slider (or turning a MIDI knob bound to it) takes
   control until the toggle hands it back. Details in `PORTING.md`.
 - `// lerp-react:` binds a parameter to live local signals — clock, Open-Meteo weather (used by `weather-window`), system audio levels/bass/beat (**Shader → React to System Audio**), optional album-art palette (`scripts/spotapi-bridge.py`), and `LerpPulse` day/activity signals (`~/Library/Application Support/Lerping/world.json`). 21 built-in shaders declare reactive bindings; normal stills and gallery previews do not depend on live inputs.
+- **Touch and motion**: a shader can read up to ten fingers (the trackpad laid over the screen in full screen, a touchscreen, or the pointer), the MacBook's lid angle, which way it leans, and a knock on it. Motion works in the screensaver too, through LerpPulse. Any parameter can follow them from **React to…**. See "Touch and motion" in `PORTING.md`.
 - Portable metadata and provenance directives (`Sources/LerpCore/ShaderMetadata.swift`): `// lerp-author:`, `// lerp-remixed-from:` (content-addressed Piece or Look ref), `// lerp-license:` (SPDX), `// lerp-tags:`, `// lerp-mood:`, `// lerp-motion:` (`still|gentle|active`), and `// lerp-brightness:` (`dark|balanced|bright`).
 - A malformed declaration is a compile error naming the line.
 - 119 of the 120 built-in shaders declare parameters (all but `pipes`). The 30
@@ -937,7 +938,9 @@ the Mac is used. `make saver` also installs **LerpPulse** (`Sources/Pulse/`), a
 LaunchAgent (`com.hergenroeder.lerping.pulse`) that once a minute asks how long
 since the last input, whether the screen is locked, what kind of app is in
 front, whether an app is holding the display awake (a film, a video call) and
-whether the microphone is running (a call). It needs no privacy permission. It
+whether the microphone is running (a call). It also reads the lid and
+accelerometer for the saver, only while a look on screen uses them. It needs no
+privacy permission. It
 keeps per-day totals in
 `~/Library/Application Support/Lerping/Critter/ledger.json`: active minutes
 (watching counts as screen time, not as a break), minutes after midnight, the

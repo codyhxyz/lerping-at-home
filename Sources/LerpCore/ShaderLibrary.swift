@@ -288,6 +288,11 @@ public enum LerpFileLocations {
         return URL(fileURLWithPath: String(cString: home))
     }
 
+    /// Where LerpPulse leaves what the saver reads.
+    public static var lerpingFolder: URL? {
+        realHomeDirectory?.appendingPathComponent("Library/Application Support/Lerping", isDirectory: true)
+    }
+
     public static func homeDirectories(appending relativePath: String) -> [URL] {
         var directories = [URL(fileURLWithPath: NSHomeDirectory())
             .appendingPathComponent(relativePath)]

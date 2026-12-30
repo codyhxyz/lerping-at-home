@@ -7,6 +7,9 @@ struct ReactionBinding: Equatable {
         let title: String
         let group: String
         var isColor: Bool { id.hasPrefix("music.palette") }
+        /// Read in degrees, g or places, which mean nothing to a parameter:
+        /// these are bound across its whole range.
+        var fillsRange: Bool { group == "Touch" || group == "This Mac" }
 
         static let all: [Self] = [
             ("Clock", "clock", [("hour", "Hour"), ("hourNorm", "Hour (normalized)"), ("sun", "Sun elevation"),
@@ -19,6 +22,10 @@ struct ReactionBinding: Equatable {
             ("My Day", "pulse", [("focus", "Focus"), ("scatter", "Scatter"), ("fatigue", "Fatigue"),
                                   ("momentum", "Momentum"), ("energy", "Energy")]),
             ("My Day", "idle", [("depth", "Idle depth")]),
+            ("Touch", "touch", [("x", "Left to Right"), ("y", "Bottom to Top"), ("pressure", "Pressure"), ("down", "Touching")]),
+            ("This Mac", "lid", [("angle", "Lid Angle"), ("turn", "Lid Moving")]),
+            ("This Mac", "tilt", [("side", "Lean Sideways"), ("back", "Lean Back")]),
+            ("This Mac", "knock", [("level", "Knock")]),
         ].flatMap { group, prefix, signals in
             signals.map { Self(id: prefix + "." + $0.0, title: $0.1, group: group) }
         }

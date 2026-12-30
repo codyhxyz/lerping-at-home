@@ -109,7 +109,12 @@ final class PointerViewer {
     private static func steers(at point: NSPoint, over view: NSView, desktop: Bool) -> Bool {
         if let window = view.window, window.isVisible,
            window.convertToScreen(view.convert(view.bounds, to: nil)).contains(point) { return true }
-        guard desktop, let primary = NSScreen.screens.first else { return false }
+        return desktop && isBareDesktop(at: point)
+    }
+
+    /// Whether nothing but the desktop is under `point`.
+    static func isBareDesktop(at point: NSPoint) -> Bool {
+        guard let primary = NSScreen.screens.first else { return false }
         let flipped = CGPoint(x: point.x, y: primary.frame.maxY - point.y)
         let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
                                                  kCGNullWindowID) as? [[CFString: Any]] ?? []

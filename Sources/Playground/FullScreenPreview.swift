@@ -35,6 +35,11 @@ final class FullScreenPreview {
     private let note = NSTextField(labelWithString: "Previewing full screen · Esc to return")
     private var described: (name: String, preset: String?)?
     private var previousOptions: NSApplication.PresentationOptions = []
+    /// The trackpad as the screen, for a look that is touched. See
+    /// `TouchCapture`; keys still work, so Esc is always the way out.
+    let touch = TouchCapture()
+    /// Whether the look playing reads touch. Taken up and let go as looks change.
+    var isTouched = false { didSet { if isTouched != oldValue { updateTouch() } } }
 
     var isShown: Bool { window != nil }
     /// After the view has moved either way — for the host to redraw a paused
@@ -77,7 +82,14 @@ final class FullScreenPreview {
         preview.setFrame(screen.frame, display: false)
         preview.backgroundColor = .black
         preview.isReleasedWhenClosed = false
-        preview.onExit = { [weak self] in self?.hide() }
+        preview.onExit = { [weak self] in
+            // Two quick taps are how a look is played with, not a way out.
+            if self?.touch.isOn == false { self?.hide() }
+        }
+        preview.onTouches = { [weak self] event in
+            guard let self else { return }
+            touch.touched(event, in: view)
+        }
         preview.contentView = NSView()
         preview.contentView?.wantsLayer = true
         preview.acceptsMouseMovedEvents = true
@@ -118,10 +130,14 @@ final class FullScreenPreview {
         }
         // Moving the mouse brings the title back, the way it brings back the
         // controls in a video player.
-        mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
-            if self?.isShown == true { self?.flashHUD() }
+        mouseMonitor = NSEvent.addLocalMonitorForEvents(
+            matching: [.mouseMoved, .leftMouseDown, .leftMouseDragged, .leftMouseUp, .pressure]
+        ) { [weak self] event in
+            guard let self, isShown else { return event }
+            if touch.isOn { touch.pointer(event) } else if event.type == .mouseMoved { flashHUD() }
             return event
         }
+        updateTouch()
         flashHUD()
         onChange?()
     }
@@ -129,6 +145,7 @@ final class FullScreenPreview {
     func hide() {
         guard let preview = window else { return }
         window = nil
+        updateTouch()
         observers.forEach(NotificationCenter.default.removeObserver)
         observers = []
         keyMonitor.map(NSEvent.removeMonitor)
@@ -161,6 +178,10 @@ final class FullScreenPreview {
 
     private func flashHUD() { hudReveal.flash() }
 
+    private func updateTouch() {
+        if let screen = window?.screen, isTouched { touch.begin(on: screen) } else { touch.end() }
+    }
+
     private static func pin(_ view: NSView, in host: NSView) {
         view.translatesAutoresizingMaskIntoConstraints = false
         host.addSubview(view)
@@ -179,9 +200,17 @@ final class FullScreenPreview {
 /// change shader and ⌘\ pauses while the preview is up.
 private final class PreviewWindow: NSWindow {
     var onExit: (() -> Void)?
+    var onTouches: ((NSEvent) -> Void)?
 
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
+
+    // The render takes touches (`allowedTouchTypes`) and handles none, so they
+    // come up the responder chain to here.
+    override func touchesBegan(with event: NSEvent) { onTouches?(event) }
+    override func touchesMoved(with event: NSEvent) { onTouches?(event) }
+    override func touchesEnded(with event: NSEvent) { onTouches?(event) }
+    override func touchesCancelled(with event: NSEvent) { onTouches?(event) }
 
     /// Double-click leaves full screen in every video player.
     override func mouseDown(with event: NSEvent) {

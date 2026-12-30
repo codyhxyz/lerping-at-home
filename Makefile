@@ -309,7 +309,7 @@ playground: install-playground
 
 playground-build: $(PLAYGROUND_BIN) images
 
-$(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/Playground/Info.plist LICENSE NOTICE.txt \
+$(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) Templates/inputs.metal $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/Playground/Info.plist LICENSE NOTICE.txt \
                    $(HANDS_SRC) $(MEDIAPIPE_STAMP) $(BUILD)/LerpPreview $(BUNDLED_SHADERS)
 	@$(LSREGISTER) -u $(LEGACY_PLAYGROUND_APP) 2>/dev/null || true
 	rm -rf $(LEGACY_PLAYGROUND_APP)
@@ -328,6 +328,7 @@ $(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/
 	plutil -replace CFBundleVersion -string $(BUNDLE_VERSION) $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace LerpBuild -string $(LERP_BUILD) $(PLAYGROUND_APP)/Contents/Info.plist
 	cp $(PLAYGROUND_ICNS) $(PLAYGROUND_APP)/Contents/Resources/LerpPlayground.icns
+	cp Templates/inputs.metal $(PLAYGROUND_APP)/Contents/Resources/
 	cp LICENSE NOTICE.txt $(PLAYGROUND_APP)/Contents/Resources/
 	cp third_party/growing-ca/LICENSE $(PLAYGROUND_APP)/Contents/Resources/NEURAL-CA-CC-BY-4.0.txt
 	cp third_party/growing-ca/APACHE-2.0.txt $(PLAYGROUND_APP)/Contents/Resources/NEURAL-CA-APACHE-2.0.txt
@@ -532,7 +533,7 @@ saver: install $(filter pulse,$(MODULES))
 
 # LerpPulse is a per-user LaunchAgent. Keep deployment in `make pulse`; a
 # system-wide Installer should not enable it for every account on the Mac.
-PULSE_SRC   := Sources/LerpCore/CritterLedger.swift $(wildcard Sources/Pulse/*.swift)
+PULSE_SRC   := Sources/LerpCore/CritterLedger.swift Sources/LerpCore/LerpMotion.swift $(wildcard Sources/Pulse/*.swift)
 PULSE_LABEL := com.hergenroeder.lerping.pulse
 PULSE_DIR   := $(HOME)/Library/Application Support/Lerping/Pulse
 PULSE_BIN   := $(PULSE_DIR)/LerpPulse

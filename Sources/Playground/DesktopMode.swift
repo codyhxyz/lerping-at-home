@@ -216,6 +216,14 @@ class DesktopMode {
         // audio on or off there reaches the desktop with no wiring of its own.
         view.viewer = { [weak source] in source?.viewer?() ?? .centered }
         view.audioLevels = { [weak source] in source?.audioLevels?() ?? .silent }
+        view.motion = source.motion
+        // Click-through, so it cannot be told about the pointer; it looks.
+        let pointer = PointerTouch()
+        view.touches = { [weak view] in
+            guard let frame = view?.window?.frame else { return .none }
+            let point = NSEvent.mouseLocation
+            return pointer.touches(in: frame, point: point) { PointerViewer.isBareDesktop(at: point) }
+        }
         // In step with the views already up, or with the playground's.
         let clock = windows.values.first?.view ?? source
         view.seed = clock.seed

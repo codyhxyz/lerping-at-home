@@ -426,6 +426,8 @@ enum MainMenu {
             // Off at launch. Feeds u.audioLevel/Bass/Mid/Treble; see PORTING.md.
             item("React to System Audio",
                  #selector(PlaygroundWindowController.toggleSystemAudio(_:)), ""),
+            // Fingers, lid, lean and knock, drawn full screen.
+            item("Test Inputs", #selector(PlaygroundWindowController.testInputs(_:)), ""),
             // On unless turned off (remembered). Feeds u.viewer from the
             // camera — the pointer when no face is seen — for looks that
             // declare a `parallax` parameter; see PORTING.md.

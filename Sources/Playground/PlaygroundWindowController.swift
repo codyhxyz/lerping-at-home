@@ -206,6 +206,9 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private var headTracker: HeadTracker?
     /// Steers `u.viewer` while there is no camera to follow the head.
     private let pointerViewer = PointerViewer()
+    /// The pointer as a finger while the render is in its pane.
+    private let pointerTouch = PointerTouch()
+    private let motionSensors = LerpMotionSensors()
     /// Why the camera cannot follow the head — refused, missing, failed — once
     /// that is known. The pointer steers instead; turning Track Head off and on
     /// tries the camera again.
@@ -468,10 +471,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         photoStatus.lineBreakMode = .byTruncatingTail
         gestures = RenderGestures(view: metalView)
         gestures.accepts = { [weak self] name in
-            guard let self else { return false }
+            // Full screen on a look that is touched, two fingers are two fingers.
+            guard let self, !preview.touch.isOn else { return false }
             return LerpTurn.parameter(name, in: shownParameters) != nil
         }
         gestures.onMove = { [weak self] moves in self?.nudge(moves) }
+        feedInputs(to: metalView, in: preview, pointer: pointerTouch)
         captionReveal = CaptionReveal(view: metalView)
         preview.stage.setContentHuggingPriority(.init(1), for: .vertical)
         preview.onChange = { [weak self] in
@@ -793,6 +798,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             compiled = draft
             syncParameters(draft)
             updateViewer()
+            preview.isTouched = metalView.inputUse.contains(.touch)
             let ms = (CFAbsoluteTimeGetCurrent() - started) * 1000
             compileState = .ok(milliseconds: ms)
             firstErrorLine = nil
@@ -872,7 +878,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // Selecting the checked item hands control back without throwing away
         // any hand-authored range, smoothing, or color mix.
         if signal == nil || currentBinding?.signal != signal {
-            let reaction = signal.map { LerpParamReaction(paramName: name, signal: $0) }
+            let param = shownParameters.first { $0.name == name }
+            let fills = ReactionBinding.Signal.all.first { $0.id == signal }?.fillsRange == true
+            let reaction = signal.map {
+                LerpParamReaction(paramName: name, signal: $0, min: fills ? param?.min : nil,
+                                  max: fills ? param?.max : nil, smooth: fills ? 0.15 : nil)
+            }
             if let source = try? LerpReactionWriter.writing(reaction, for: name, in: before),
                source != before {
                 editor.replaceTextAsEdit(source)
@@ -890,6 +901,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func updateLiveReactions() {
+        preview.isTouched = metalView.inputUse.contains(.touch)
         var rows: [String: ReactionBinding] = [:]
         var active: Set<String> = []
         var held: Set<String> = []
@@ -2338,6 +2350,53 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         headTracker = nil
         metalView.viewer = nil
         liveInputStopped("Head tracking", reason: reason)
+    }
+
+    // MARK: - Touch and motion
+
+    /// Fingers and the Mac's movement for `view`, which `preview` puts full
+    /// screen. Nothing runs until a look on it reads them.
+    private func feedInputs(to view: LerpMetalView, in preview: FullScreenPreview, pointer: PointerTouch) {
+        view.allowedTouchTypes = [.direct, .indirect]
+        view.motion = { [motionSensors] in motionSensors.motion() }
+        view.touches = { [weak view, weak preview] in
+            guard let view, let window = view.window else { return .none }
+            if let touch = preview?.touch, touch.isOn { return touch.touches() }
+            let point = NSEvent.mouseLocation
+            return pointer.touches(in: window.convertToScreen(view.convert(view.bounds, to: nil)), point: point) {
+                window.isVisible
+                    && NSWindow.windowNumber(at: point, belowWindowWithWindowNumber: 0) == window.windowNumber
+            }
+        }
+    }
+
+    /// Shader › Test Inputs: every finger, the lid, the lean and a knock drawn
+    /// full screen until Esc. A view of its own, so the open look is left alone.
+    private var inputTest: FullScreenPreview?
+
+    @objc func testInputs(_ sender: Any?) {
+        guard inputTest == nil, let screen = window?.screen ?? NSScreen.main else { return }
+        guard let url = Bundle.main.url(forResource: "inputs", withExtension: "metal"),
+              let shader = LerpShader(contentsOf: url, origin: .builtIn),
+              let view = LerpMetalView(frame: NSRect(origin: .zero, size: screen.frame.size)) else {
+            return setStatus("Test Inputs could not start", .error)
+        }
+        view.config = LerpMetalView.Config(shaderName: nil, shuffleInterval: .infinity)
+        view.onCompileError = { [weak self] _, message in self?.setStatus("Test Inputs: \(message)", .error) }
+        guard view.setShader(shader) else { return }
+        let test = FullScreenPreview(view: view)
+        feedInputs(to: view, in: test, pointer: PointerTouch())
+        test.describe(name: "Test Inputs", preset: nil, still: nil)
+        test.isTouched = true
+        test.onChange = { [weak self, weak view, weak test] in
+            guard test?.isShown == false else { return }
+            view?.stop()
+            self?.inputTest = nil
+            self?.raise()
+        }
+        inputTest = test
+        test.show(on: screen)
+        view.start()
     }
 
     // MARK: - Desktop mode

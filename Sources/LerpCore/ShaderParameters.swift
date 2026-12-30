@@ -334,18 +334,19 @@ public enum LerpParamLayout {
     /// Members of the fixed header, which a `// lerp-param:` may not reuse.
     public static let builtInFields: Set<String> = [
         "resolution", "time", "seed", "audioLevel", "audioBass", "audioMid", "audioTreble",
-        "audioBeat", "viewer",
+        "audioBeat", "viewer", "touch", "touchMove", "gravityDir", "touchCount", "lidAngle", "lidTurn", "knock",
     ]
 
     public static let headerSize: Int = {
         let stride = MemoryLayout<LerpUniforms>.stride
         // A multiple of 16 is what lets the first `float4` parameter sit
         // flush against the header; growing the head means padding it to one.
-        precondition(stride == 64 && MemoryLayout<LerpUniforms>.size == stride
+        precondition(stride == 416 && MemoryLayout<LerpUniforms>.size == stride
                      && MemoryLayout<LerpUniforms>.offset(of: \.audio) == 16
                      && MemoryLayout<LerpAudioLevels>.offset(of: \.beat) == 16
-                     && MemoryLayout<LerpUniforms>.offset(of: \.viewer) == 48,
-                     "Swift LerpUniforms must match Metal's 64-byte fixed header")
+                     && MemoryLayout<LerpUniforms>.offset(of: \.viewer) == 48
+                     && LerpUniforms.inputOffsetsMatchMetal,
+                     "Swift LerpUniforms must match Metal's 416-byte fixed header")
         return stride
     }()
 

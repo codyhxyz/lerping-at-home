@@ -962,11 +962,13 @@ export function compile(source) {
     let at = 0;
     const placed = fields.map((f) => {
       const n = sizeOf(f.of);
-      if (!isNumber(f.of) || f.dims.length) fail(`${f.name} cannot be in a uniform buffer`, line);
+      // WGSL spaces a uniform array's items 16 bytes apart, as Metal does only for four numbers.
+      const listed = f.dims.length === 1 && n === 4 ? whole(f.dims[0], null) : null;
+      if (!isNumber(f.of) || (f.dims.length && !listed)) fail(`${f.name} cannot be in a uniform buffer`, line);
       const align = [0, 4, 8, 16, 16][n];
       at = Math.ceil(at / align) * align;
-      const field = { name: f.name, type: f.of, offset: at };
-      at += 4 * n;
+      const field = { name: f.name, type: f.of, offset: at, ...(listed && { length: listed }) };
+      at += 4 * n * (listed ?? 1);
       return field;
     });
     return { size: Math.ceil(at / 16) * 16, fields: placed };
