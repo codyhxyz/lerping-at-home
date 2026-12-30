@@ -229,8 +229,9 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         guard let view = LerpMetalView(frame: NSRect(x: 0, y: 0, width: 760, height: 760),
                                        extraSearchURLs: RepoLocation.searchURLs)
         else { return nil }
-        return PlaygroundWindowController(metalView: view, hidden: hidden,
-                                          rotationDefaults: RotationStore.saverDefaults())
+        let defaults = RotationStore.saverDefaults()
+        view.shaderLibrary.installed = RotationStore.installed(from: defaults)
+        return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults)
     }
 
     private init(metalView view: LerpMetalView, hidden: Bool, rotationDefaults: UserDefaults?) {
@@ -571,7 +572,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // `saveShader` rebuilds the open shader as `isBuiltIn: false` whether or
         // not it came from the drop folder — so `current` is not a witness to
         // where the file lives, and the directory it was found in is.
-        customShaderNames = Set(shaders.filter { !$0.isBuiltIn }.map(\.name))
+        customShaderNames = Set(shaders.filter { $0.origin == .personal }.map(\.name))
         updateShaderButton()
         if let picker, picker.isShown { loadPicker(picker, shaders: shaders) }
         return shaders
@@ -1569,6 +1570,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc private func rotationChangedElsewhere(_ note: Notification) {
+        let library = metalView.shaderLibrary
+        let installed = RotationStore.installed(from: rotationDefaults)
+        if installed != library.installed {
+            library.installed = installed
+            refreshList(library.discover())
+        }
         if picker != nil || discover?.window?.isVisible == true {
             let selection = storedSelection()
             picker?.showSelection(selection)
@@ -1895,7 +1902,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// character is — and Revert enables on it, so it has to undo it.
     @objc func revertShader(_ sender: Any?) {
         guard let url = current.url, let text = try? String(contentsOf: url, encoding: .utf8) else { return }
-        current = LerpShader(name: current.name, source: text, isBuiltIn: current.isBuiltIn, url: url)
+        current = LerpShader(name: current.name, source: text, origin: current.origin, url: url)
         editor.setText(text)
         parameterState.removeAll()      // else `syncParameters` pushes the moved values straight back
         animationState.removeAll()

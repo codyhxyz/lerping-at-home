@@ -19,9 +19,13 @@ enum ShaderPaths {
 
     /// Development copies save back into their checkout. The signed standalone
     /// app cannot modify its own bundle, so its first save of a built-in shader
-    /// creates the same user-owned override the screensaver already reads.
+    /// creates the same user-owned override the screensaver already reads. So
+    /// does every copy's first save of a downloaded one, whose folder is
+    /// replaced when its collection is updated and deleted when it is removed.
     static func saveURL(for shader: LerpShader) -> URL {
-        if RepoLocation.isStandalone && shader.isBuiltIn {
+        var isDownload = false
+        if case .downloaded = shader.origin { isDownload = true }
+        if isDownload || (RepoLocation.isStandalone && shader.isBuiltIn) {
             return customDirectory.appendingPathComponent(shader.name + ".metal")
         }
         return shader.url ?? newShaderDirectory.appendingPathComponent(shader.name + ".metal")

@@ -9,11 +9,23 @@ public struct LerpCaptionLine: Sendable, Equatable {
     public let text: String
 }
 
+/// Where a shader came from, which decides whether it is in the workspace. See
+/// `LerpInstalledCollections`.
+public enum LerpShaderOrigin: Hashable, Sendable {
+    /// Ships with the app, or sits in the checkout a development copy reads.
+    case builtIn
+    /// The user's own `Shaders` folder.
+    case personal
+    /// Came with a community collection.
+    case downloaded(from: LerpCollectionID, title: String)
+}
+
 public struct LerpShader: Sendable {
     public let name: String        // file stem, e.g. "neuro-noise"
     public let source: String
-    public let isBuiltIn: Bool
+    public let origin: LerpShaderOrigin
     public let url: URL?
+    public var isBuiltIn: Bool { origin == .builtIn }
 
     /// Tunable parameters the file declares with `// lerp-param:`, in
     /// declaration order. Empty for a shader that declares none — which is
@@ -28,9 +40,13 @@ public struct LerpShader: Sendable {
     public let parameterErrors: [LerpParamError]
 
     public init(name: String, source: String, isBuiltIn: Bool, url: URL?) {
+        self.init(name: name, source: source, origin: isBuiltIn ? .builtIn : .personal, url: url)
+    }
+
+    public init(name: String, source: String, origin: LerpShaderOrigin, url: URL?) {
         self.name = name
         self.source = source
-        self.isBuiltIn = isBuiltIn
+        self.origin = origin
         self.url = url
         let parsed = LerpParamParser.parse(source: source)
         self.parameters = parsed.parameters
@@ -41,18 +57,23 @@ public struct LerpShader: Sendable {
     /// The shader in a `.metal` file — its stem is the name — or nil when the
     /// file cannot be read as UTF-8.
     ///
-    /// The one place a file becomes a shader. `ShaderLibrary.discover` walks the
+    /// The one place a file becomes a shader. `LerpShaderFolders` walks the
     /// search directories with it, and so does `LerpPreview --thumbnails`, which
     /// deliberately reads a `.saver` bundle's *own* `Resources/Shaders` rather
     /// than whatever `discover` would find.
-    public init?(contentsOf url: URL, isBuiltIn: Bool) {
+    public init?(contentsOf url: URL, origin: LerpShaderOrigin) {
         guard let source = try? String(contentsOf: url, encoding: .utf8) else { return nil }
         self.init(name: url.deletingPathExtension().lastPathComponent,
-                  source: source, isBuiltIn: isBuiltIn, url: url)
+                  source: source, origin: origin, url: url)
     }
 
+    /// The name without the `<owner>.<slug>.` a downloaded shader carries. By
+    /// the name rather than the origin: the user's own edited copy of a
+    /// downloaded shader keeps the prefix, because that is what shadows it.
+    public var shortName: String { LerpCollectionID.split(shaderName: name)?.short ?? name }
+
     public var displayName: String {
-        name.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
+        shortName.split(separator: "-").map { $0.prefix(1).uppercased() + $0.dropFirst() }.joined(separator: " ")
     }
 
     /// Fresh parameter values at the shader's declared defaults.
@@ -313,6 +334,13 @@ public enum ShaderLocations {
             appending: "Library/Application Support/Lerping/Shaders")
     }
 
+    /// Where downloaded collections are kept, one `<owner>.<slug>` folder each.
+    /// Two candidates for the same reason as `customShaderDirectories`.
+    public static func collectionDirectories() -> [URL] {
+        LerpFileLocations.homeDirectories(
+            appending: "Library/Application Support/Lerping/Collections")
+    }
+
     /// The repo's `Sources/Shaders` directory, when a development host is running
     /// out of a build tree — nil for an installed screensaver, which reads its
     /// shaders from the bundle instead.
@@ -408,6 +436,15 @@ public final class ShaderLibrary: @unchecked Sendable {
     private var errors: [String: String] = [:]
     public var compileErrors: [String: String] { locked { errors } }
 
+    private var installedCollections: LerpInstalledCollections?
+    /// The `collections` of the rotation record, which `discover()` applies. The
+    /// host sets it, before it discovers; nil, for a host that reads no record
+    /// or a user who has never chosen, is everything on disk.
+    public var installed: LerpInstalledCollections? {
+        get { locked { installedCollections } }
+        set { locked { installedCollections = newValue } }
+    }
+
     /// Handed to every data provider this library makes. See `LerpRenderMode`.
     public let mode: LerpRenderMode
 
@@ -437,32 +474,36 @@ public final class ShaderLibrary: @unchecked Sendable {
         LerpBundleResources.directories(named: "Shaders").first
     }
 
-    /// Every directory scanned, in *ascending* priority: a file found later
-    /// replaces one of the same name found earlier.
-    private func searchDirectories() -> [(url: URL, isBuiltIn: Bool)] {
-        var dirs: [(url: URL, isBuiltIn: Bool)] = []
-        // Lowest: the copy that ships inside the host bundle.
-        if let builtIn = builtInDirectory() { dirs.append((builtIn, true)) }
-        // Above it: a dev host pointing at a source tree. Reversed, so the
-        // caller's first entry is the one that wins.
-        dirs += extraSearchURLs.reversed().map { (url: $0, isBuiltIn: true) }
-        // Highest: the user's drop folder, so a custom file shadows a built-in.
-        dirs += ShaderLocations.customShaderDirectories().map { (url: $0, isBuiltIn: false) }
-        return dirs
+    /// Every directory scanned, each group in *ascending* priority.
+    private var folders: LerpShaderFolders {
+        LerpShaderFolders(
+            collections: ShaderLocations.collectionDirectories(),
+            // The copy that ships inside the host bundle, and above it a dev
+            // host pointing at a source tree. Reversed, so the caller's first
+            // entry is the one that wins.
+            builtIn: (builtInDirectory().map { [$0] } ?? []) + extraSearchURLs.reversed(),
+            // The user's drop folder. `make install` also copies these files
+            // into the saver's own Shaders folder; this one wins, so they are
+            // personal in both hosts.
+            personal: ShaderLocations.customShaderDirectories())
     }
 
-    /// All available shaders. Custom shaders with the same file stem override
-    /// built-ins. A shader this device cannot run (`// lerp-requires:`) is left
-    /// out, judged on whichever file won the shadowing.
-    public func discover() -> [LerpShader] {
-        var byName: [String: LerpShader] = [:]
-        for (dir, isBuiltIn) in searchDirectories() {
-            for url in ShaderLocations.metalFiles(in: dir) {
-                guard let shader = LerpShader(contentsOf: url, isBuiltIn: isBuiltIn) else { continue }
-                byName[shader.name] = shader
-            }
-        }
-        return byName.values.filter { $0.isSupported(on: device) }.sorted { $0.name < $1.name }
+    /// The shaders in the workspace. Custom shaders with the same file stem
+    /// override built-ins. A shader this device cannot run (`// lerp-requires:`)
+    /// is left out, judged on whichever file won the shadowing, and so is one
+    /// whose collection is not `installed`: to every caller it is not there.
+    public func discover() -> [LerpShader] { discoverAll().installed(in: installed) }
+
+    /// Every shader this device can run, installed or not. For the Collections
+    /// UI, which has to show what could be installed; anything about what plays
+    /// or what the user has asks `discover()`.
+    public func discoverAll() -> [LerpShader] {
+        folders.shaders().filter { $0.isSupported(on: device) }
+    }
+
+    /// What could be installed on this Mac, from the disk as it is now.
+    public func catalog() -> LerpCollectionCatalog {
+        LerpCollectionCatalog(shaders: discoverAll(), downloads: folders.downloads())
     }
 
     public func shader(named name: String) -> LerpShader? {

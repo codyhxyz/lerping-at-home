@@ -200,15 +200,15 @@ enum PortableArtifactsSelfTest {
         for ref in [pieceRef, lookRef, reference(.playlist, 3)] {
             try expect(PortableLinks.parse(PortableLinks.deepLink(for: ref).absoluteString) == ref, "valid deep-link rejected")
             let postcard = PortableLinks.postcard(for: ref).absoluteString
-            try expect(postcard == "https://lerping.app/p/v1/\(ref.kind.rawValue)/\(ref.sha256)", "wrong postcard origin or route")
+            try expect(postcard == "https://lerping.codyh.xyz/p/v1/\(ref.kind.rawValue)/\(ref.sha256)", "wrong postcard origin or route")
             try expect(PortableLinks.parsePostcard(postcard) == ref, "postcard not accepted for quarantine")
-            for invalid in [postcard + "?", postcard + "#", postcard + "/", postcard.replacingOccurrences(of: "lerping.app", with: "lerping.app@elsewhere.test"),
+            for invalid in [postcard + "?", postcard + "#", postcard + "/", postcard.replacingOccurrences(of: "lerping.codyh.xyz", with: "lerping.codyh.xyz@elsewhere.test"),
                             postcard.replacingOccurrences(of: "/p/", with: "/%70/")] {
                 try expect(PortableLinks.parsePostcard(invalid) == nil, "accepted malformed postcard: \(invalid)")
             }
-            try expect(PortableLinks.artifact(for: ref).absoluteString == "https://lerping.app/api/v1/artifacts/\(ref.kind.rawValue)/\(ref.sha256)", "wrong artifact origin or route")
+            try expect(PortableLinks.artifact(for: ref).absoluteString == "https://lerping.codyh.xyz/api/v1/artifacts/\(ref.kind.rawValue)/\(ref.sha256)", "wrong artifact origin or route")
         }
-        try expect(PortableLinks.blob(sha256: hash)?.absoluteString == "https://lerping.app/api/v1/blobs/\(hash)"
+        try expect(PortableLinks.blob(sha256: hash)?.absoluteString == "https://lerping.codyh.xyz/api/v1/blobs/\(hash)"
                    && PortableLinks.blob(sha256: "../escape") == nil, "wrong blob URL construction")
         for bad in ["lerp://user@open/v1/look/\(hash)", "lerp://open:443/v1/look/\(hash)",
                     "lerp://open@evil/v1/look/\(hash)", "lerp://open.evil/v1/look/\(hash)",
@@ -237,7 +237,7 @@ enum PortableArtifactsSelfTest {
         let look = try piece.look(for: entry)
         let ref = try look.reference()
         try expect(PortableLinks.postcard(for: ref).absoluteString ==
-                   "https://lerping.app/p/v1/look/7ac3a0581f0b25a95fb723f371283ad505afda3f18f0bf2d3bbed2b92d9bc6d8",
+                   "https://lerping.codyh.xyz/p/v1/look/7ac3a0581f0b25a95fb723f371283ad505afda3f18f0bf2d3bbed2b92d9bc6d8",
                    "saved Look does not match independent canonical postcard fixture")
         let imported = try PortableLook.decode(look.canonicalJSON())
         try expect(try piece.entry(matching: imported) == entry, "exported saved Look did not round trip into quarantine")

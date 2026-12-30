@@ -4,8 +4,10 @@ import Foundation
 /// admits only rostered looks; a picked look still sits out while its shader's
 /// `/*` switch is off. The switch preserves per-look picks underneath it.
 public struct LerpRotationSelection: Equatable, Sendable {
-    /// Every look on disk, in `rotationEntries()` order.
+    /// Every look in the workspace, in `rotationEntries()` order.
     public let discovered: [LerpRotationEntry]
+    /// Includes the keys of shaders that are not `discovered`: one that went
+    /// with its collection comes back as it was. See `LerpRotationState.adopt`.
     public private(set) var disabled: Set<LerpRotationEntry>
     public let admission: RotationProfile.Admission
     public private(set) var roster: [String: [String]]
@@ -27,12 +29,23 @@ public struct LerpRotationSelection: Equatable, Sendable {
             // A temporarily missing shader/preset must not lose its curation.
             self.disabled = disabled
         } else {
+            // Only a look its own shader no longer has is dropped. A shader
+            // that is not here at all has not said anything about its looks.
             let looks = Set(discovered)
             let shaders = Set(discovered.map(\.shader))
             self.disabled = disabled.filter {
-                $0.isWholeShader ? shaders.contains($0.shader) : looks.contains($0)
+                $0.isWholeShader || looks.contains($0) || !shaders.contains($0.shader)
             }
         }
+    }
+
+    /// The same picks, of the same profile, over another list of looks.
+    public func over(_ discovered: [LerpRotationEntry]) -> LerpRotationSelection {
+        LerpRotationSelection(
+            discovered: discovered, disabled: disabled, admission: admission,
+            roster: admission == .closed ? roster
+                : roster.merging(LerpRotation.roster(of: discovered)) { _, now in now },
+            profileID: profileID)
     }
 
     // MARK: What plays

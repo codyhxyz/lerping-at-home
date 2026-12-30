@@ -20,7 +20,7 @@ enum ShelfSelfTest {
               + unshelved.map(\.name).joined(separator: ", "))
 
         let ordered = shaders.inShelfOrder()
-        let ranks = ordered.map { LerpShaderCategory.shelves.firstIndex(of: $0.category) ?? Int.max }
+        let ranks = ordered.map { LerpShaderCategory.shelves.firstIndex(of: $0.shelf.key) ?? Int.max }
         check(ranks == ranks.sorted(), "inShelfOrder is not shelf by shelf")
 
         let view = RotationGalleryView(frame: NSRect(x: 0, y: 0, width: 1200, height: 900),
@@ -36,7 +36,7 @@ enum ShelfSelfTest {
         func card(_ name: String) -> RotationTile? {
             RotationSelfTest.find("card:" + name, in: view)
         }
-        let used = LerpShaderCategory.shelves.filter { shelf in ordered.contains { $0.category == shelf } }
+        let used = LerpShaderCategory.shelves.filter { shelf in ordered.contains { $0.shelf.key == shelf } }
         let tops = used.compactMap { heading($0).flatMap { $0.isHidden ? nil : $0.frame.minY } }
         check(tops.count == used.count, "a visible heading for each of \(used): \(tops.count)")
         check(tops == tops.sorted(), "headings are in shelf order, top to bottom")
@@ -46,7 +46,7 @@ enum ShelfSelfTest {
         for (i, shelf) in used.enumerated() {
             guard let top = heading(shelf)?.frame.maxY else { continue }
             let next = i + 1 < used.count ? heading(used[i + 1])?.frame.minY ?? .infinity : .infinity
-            for shader in ordered where shader.category == shelf {
+            for shader in ordered where shader.shelf.key == shelf {
                 guard let y = card(shader.name)?.frame.minY else { continue }
                 check(y > top && y < next, "\(shader.name) is not under its \(shelf) heading")
             }

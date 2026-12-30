@@ -34,6 +34,23 @@ enum RotationStore {
         selection(discovered: discovered, from: defaults).playable
     }
 
+    /// What `ShaderLibrary.installed` is set to, at launch and after every
+    /// `changedElsewhere`.
+    static func installed(from defaults: UserDefaults? = saverDefaults()) -> LerpInstalledCollections? {
+        LerpRotation.read(defaults).collections
+    }
+
+    /// Whether a collection's button says Remove rather than Install.
+    static func isInstalled(_ id: LerpCollectionID, in catalog: LerpCollectionCatalog,
+                            defaults: UserDefaults? = saverDefaults()) -> Bool {
+        LerpRotation.read(defaults).hasInstalled(id, in: catalog)
+    }
+
+    /// False until something has been saved: a first launch.
+    static func hasRecord(in defaults: UserDefaults? = saverDefaults()) -> Bool {
+        LerpRotation.read(defaults).stored
+    }
+
     // MARK: - Writing
 
     @discardableResult
@@ -114,6 +131,22 @@ enum RotationStore {
         }
     }
 
+    // MARK: - Collections
+
+    /// Puts a collection of `catalog` — `ShaderLibrary.catalog()`, read after a
+    /// download's files are in place — in the workspace and the rotation.
+    static func install(_ id: LerpCollectionID, catalog: LerpCollectionCatalog,
+                        defaults: UserDefaults? = saverDefaults()) throws {
+        try update(defaults) { try $0.installCollection(id, catalog: catalog) }
+    }
+
+    /// Takes one out, or throws and changes nothing when the rotation would be
+    /// left empty. A download's files are the caller's to delete, afterwards.
+    static func remove(_ id: LerpCollectionID, catalog: LerpCollectionCatalog,
+                       defaults: UserDefaults? = saverDefaults()) throws {
+        try update(defaults) { try $0.removeCollection(id, catalog: catalog) }
+    }
+
     // MARK: - One look at a time
 
     @discardableResult
@@ -131,8 +164,7 @@ enum RotationStore {
                 } else {
                     let after = before.applying { $0.setLook(entry, on: false) }
                     guard !after.playable.isEmpty else { throw LookIntentError.lastLook(entry.key) }
-                    state.disabled = after.disabled
-                    state.roster = after.roster
+                    state.adopt(after)
                 }
                 return true
             }

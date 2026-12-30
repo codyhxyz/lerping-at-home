@@ -662,7 +662,7 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
             card.identifier = NSUserInterfaceItemIdentifier("new-look-card")
             canvas.addSubview(card)
             newCard = card
-            addHeading(LerpShaderCategory.other)
+            addHeading(.other)
             canvas.needsLayout = true
         }
     }
@@ -704,8 +704,8 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
     /// playground's ‹ › all agree on what comes next.
     private var order: [String] = []
     /// Each shader's shelf, read once per `show`.
-    private var shelf: [String: String] = [:]
-    /// One heading per shelf that has a card on it.
+    private var shelf: [String: LerpShelf] = [:]
+    /// One heading per shelf that has a card on it, by the shelf's key.
     private var headings: [String: NSTextField] = [:]
     private var filter = ""
     private var isSearching: Bool { !filter.isEmpty }
@@ -854,15 +854,14 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
     /// one card rather than blanking the whole gallery.
     ///
     /// The selection is re-made against these shaders' presets, so a host that
-    /// read it against a slightly older list cannot leave a key in it that
-    /// nothing on screen can show.
+    /// read it against a slightly older list cannot leave a preset in it that
+    /// its shader no longer has.
     public func show(shaders: [LerpShader], selection: LerpRotationSelection) {
         // A card that is about to be taken away must not still be holding the
         // shared live view.
         preview.stop()
         self.shaders = shaders
-        self.selection = LerpRotationSelection(discovered: shaders.rotationEntries(),
-                                               disabled: selection.disabled)
+        self.selection = selection.over(shaders.rotationEntries())
         let names = Set(shaders.map(\.name))
         for (name, card) in cards where !names.contains(name) || cover(of: name) != card.entry {
             card.removeFromSuperview()
@@ -871,12 +870,13 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
 
         let shelved = shaders.inShelfOrder()
         order = shelved.map(\.name)
-        shelf = Dictionary(uniqueKeysWithValues: shelved.map { ($0.name, $0.category) })
+        shelf = Dictionary(uniqueKeysWithValues: shelved.map { ($0.name, $0.shelf) })
         var shelves = Set(shelf.values)
-        if onNew != nil { shelves.insert(LerpShaderCategory.other) }
-        for (name, heading) in headings where !shelves.contains(name) {
+        if onNew != nil { shelves.insert(.other) }
+        let keys = Set(shelves.map(\.key))
+        for (key, heading) in headings where !keys.contains(key) {
             heading.removeFromSuperview()
-            headings[name] = nil
+            headings[key] = nil
         }
         shelves.forEach(addHeading)
         for shader in shaders where cards[shader.name] == nil {
@@ -898,13 +898,16 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         canvas.needsLayout = true
     }
 
-    private func addHeading(_ name: String) {
-        guard headings[name] == nil else { return }
-        let heading = Chrome.label(name, size: 13, color: EditorTheme.text)
+    private func addHeading(_ shelf: LerpShelf) {
+        if let heading = headings[shelf.key] {
+            heading.stringValue = shelf.title
+            return
+        }
+        let heading = Chrome.label(shelf.title, size: 13, color: EditorTheme.text)
         heading.font = .systemFont(ofSize: 13, weight: .semibold)
-        heading.identifier = NSUserInterfaceItemIdentifier("shelf:" + name)
+        heading.identifier = NSUserInterfaceItemIdentifier("shelf:" + shelf.key)
         canvas.addSubview(heading)
-        headings[name] = heading
+        headings[shelf.key] = heading
     }
 
     /// The preset a shader's card shows and opens: its first, in display order.
@@ -1206,10 +1209,10 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         // one was the answer. It does go when the whole gallery goes — a greyed
         // out grid with one live control left in it reads as broken.
         newCard?.isHidden = !isActive
-        let occupied = Set(visibleShaders().compactMap { shelf[$0] })
-        for (name, heading) in headings {
-            heading.isHidden = !(occupied.contains(name)
-                || (name == LerpShaderCategory.other && newCard?.isHidden == false))
+        let occupied = Set(visibleShaders().compactMap { shelf[$0]?.key })
+        for (key, heading) in headings {
+            heading.isHidden = !(occupied.contains(key)
+                || (key == LerpShelf.other.key && newCard?.isHidden == false))
         }
         // None goes with them: a button that would clear the rotation is off,
         // not silently ignored.
@@ -1254,22 +1257,22 @@ public final class RotationGalleryView: NSView, NSSearchFieldDelegate {
         let tile = tileSize
         let usable = max(tile.width, width - 2 * Self.pad)
         let perRow = max(1, Int((usable + Self.gap) / (tile.width + Self.gap)))
-        var groups: [(name: String, items: [NSView])] = []
+        var groups: [(key: String, items: [NSView])] = []
         for name in order {
             guard let card = cards[name], !card.isHidden else { continue }
-            let home = shelf[name] ?? LerpShaderCategory.other
-            if groups.last?.name == home { groups[groups.count - 1].items.append(card) }
+            let home = shelf[name]?.key ?? LerpShelf.other.key
+            if groups.last?.key == home { groups[groups.count - 1].items.append(card) }
             else { groups.append((home, [card])) }
         }
         if let newCard, !newCard.isHidden {
-            if groups.last?.name == LerpShaderCategory.other { groups[groups.count - 1].items.append(newCard) }
-            else { groups.append((LerpShaderCategory.other, [newCard])) }
+            if groups.last?.key == LerpShelf.other.key { groups[groups.count - 1].items.append(newCard) }
+            else { groups.append((LerpShelf.other.key, [newCard])) }
         }
 
         var y = Self.pad
         for (index, group) in groups.enumerated() {
             if index > 0 { y += Self.shelfGap }
-            if let heading = headings[group.name] {
+            if let heading = headings[group.key] {
                 heading.frame = NSRect(x: Self.pad, y: y, width: usable, height: Self.headingHeight)
             }
             y += Self.headingHeight + 6

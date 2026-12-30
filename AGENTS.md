@@ -84,6 +84,14 @@ this area came from having more than one of any of them.
   `shader/*`. `*` is a reserved preset name. `LerpPreview --rotation-selftest`
   (with `LERP_DEFAULTS_MODULE` set to a scratch domain) checks the model, the
   schedule's per-shader airtime and the Library of shader cards.
+  The record's `collections` field says which collections are installed. Absent
+  means nobody has chosen, so everything on disk is; that is not the same as
+  empty. `ShaderLibrary.discover()` applies it, so a shader that is not
+  installed is simply not there: every host sets `ShaderLibrary.installed` from
+  the record before it discovers. A removed shader's off keys and roster stay in
+  the record for when it returns, so put a selection into the state with
+  `LerpRotationState.adopt`, never by assigning its sets. The rules are in
+  `docs/collections.md`; `LerpPreview --collections-selftest` checks them.
 - **One writer.** LerpPlayground. The saver's Options… sheet shows the gallery
   read-only, because it runs sandboxed inside `legacyScreenSaver` and can only
   write Apple's container — not the file the saver reads.

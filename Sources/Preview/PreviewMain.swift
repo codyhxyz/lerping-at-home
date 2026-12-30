@@ -10,6 +10,11 @@ import Metal
 ///   LerpPreview --animate-selftest  check the `// lerp-animate:` contract
 ///   LerpPreview --signals-selftest  check world signals and `// lerp-react:`
 ///   LerpPreview --critter-selftest  check the critter ledger and vitals (CPU only)
+///   LerpPreview --collections-selftest
+///                                   check what installing and removing a
+///                                   collection does to the rotation (CPU only)
+///   LerpPreview --collections-json  the built-in collections and screensavers,
+///                                   for the platform (no Metal device needed)
 ///   LerpPreview --snapshot DIR      render every shader to PNG in DIR
 ///       [--size WxH] [--time T] [--seed S] [--shader NAME]
 ///       [--preset NAME] [--param name=value ...] [--viewer x,y,z] [--signal key=value ...]
@@ -63,6 +68,19 @@ enum PreviewMain {
             }
             ShelfSelfTest.run(extraSearch)
             RotationSelfTest.run(extraSearch)
+            return
+        }
+
+        if args.contains("--collections-selftest") {
+            guard !LerpDefaults.isProduction else {
+                fail("--collections-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
+            }
+            CollectionsSelfTest.run()
+            return
+        }
+
+        if args.contains("--collections-json") {
+            printCollections()
             return
         }
 
@@ -267,6 +285,36 @@ enum PreviewMain {
             out.append(args[index + 1])
         }
         return out
+    }
+
+    // MARK: - Collections
+
+    /// The built-in collections and screensavers, from the checkout's shader
+    /// files alone: the same answer on every machine, so shaders this one
+    /// cannot run are in it. Ids are listing ids, the ones votes are counted by.
+    static func printCollections() {
+        guard let directory = ShaderLocations.repoShaderDirectory() else { fail("no Sources/Shaders here") }
+        let shaders = LerpShaderFolders(builtIn: [directory]).shaders()
+        guard !shaders.isEmpty else { fail("no .metal files in \(directory.path)") }
+        let owner = LerpCollectionID.builtInOwner
+        let json: [String: Any] = [
+            "collections": LerpCollection.builtIn(from: shaders).map { collection -> [String: Any] in
+                ["id": "collection/\(collection.id)", "title": collection.title, "summary": collection.summary,
+                 "tier": collection.tier?.rawValue ?? NSNull(),
+                 "cover": ["shader": collection.cover.shader, "preset": collection.cover.preset ?? NSNull()] as [String: Any],
+                 "shaders": collection.shaderNames]
+            },
+            "screensavers": shaders.map { shader -> [String: Any] in
+                ["id": "screensaver/\(owner)/\(shader.name)", "title": shader.cardTitle, "shader": shader.name,
+                 "collection": LerpCollection.builtInID(of: shader).map { "collection/\($0)" } ?? NSNull(),
+                 "presets": shader.presets.map(\.name)]
+            },
+        ]
+        do {
+            let data = try JSONSerialization.data(withJSONObject: json,
+                                                  options: [.prettyPrinted, .sortedKeys, .withoutEscapingSlashes])
+            print(String(decoding: data, as: UTF8.self))
+        } catch { fail("collections JSON: \(error)") }
     }
 
     // MARK: - Parameter listing
@@ -550,6 +598,8 @@ enum PreviewMain {
     /// installed copy first, then runs this over the result, so a custom shader
     /// gets a tile like every other look.
     ///
+    /// The built-in collections' covers are baked too, at poster size.
+    ///
     /// Incremental for free: a still whose file is already there is a hit, so a
     /// rebuild that changed one `.metal` redraws one shader's looks and nothing
     /// else, and a rebuild that changed none redraws nothing.
@@ -560,7 +610,7 @@ enum PreviewMain {
         // run gets no still here, and is not offered by the gallery either.
         let device = MTLCreateSystemDefaultDevice()
         let shaders = ShaderLocations.metalFiles(in: shaderDir)
-            .compactMap { LerpShader(contentsOf: $0, isBuiltIn: true) }
+            .compactMap { LerpShader(contentsOf: $0, origin: .builtIn) }
             .filter { shader in device.map { shader.isSupported(on: $0) } ?? true }
         guard !shaders.isEmpty else {
             fail("no .metal files in \(shaderDir.path) — is that a Lerping@Home.saver bundle?")
@@ -568,16 +618,26 @@ enum PreviewMain {
         let cache = RotationThumbnails(
             searchURLs: [shaderDir],
             directory: resources.appendingPathComponent(RotationThumbnails.bundledFolder))
+        // The built-in collections' posters go in beside the stills, so each run
+        // is told what the other keeps.
+        let posters = RotationThumbnails(searchURLs: [shaderDir], recipe: .poster, directory: cache.cacheDirectory)
+        let catalog = LerpCollectionCatalog(shaders: shaders)
         let jobs = RotationThumbnails.jobs(for: shaders)
-        let started = CFAbsoluteTimeGetCurrent()
-        let result = cache.renderMissing(jobs)
-        let seconds = CFAbsoluteTimeGetCurrent() - started
-        for failure in result.failed { print("FAIL  \(failure)") }
-        print(String(format: "OK    %d gallery stills for %d shaders in %.2f s "
-                     + "(%d rendered, %d already there) -> %@",
-                     jobs.count, shaders.count, seconds, result.rendered, result.cached,
-                     cache.cacheDirectory.path))
-        exit(result.failed.isEmpty ? 0 : 1)
+        let covers = catalog.collections.compactMap(catalog.cover(of:))
+        var failed = false
+        for (what, stills, work, other) in [("gallery stills", cache, jobs, posters.fileNames(for: covers)),
+                                            ("posters", posters, covers, cache.fileNames(for: jobs))] {
+            let started = CFAbsoluteTimeGetCurrent()
+            let result = stills.renderMissing(work, keeping: other)
+            let seconds = CFAbsoluteTimeGetCurrent() - started
+            for failure in result.failed { print("FAIL  \(failure)") }
+            print(String(format: "OK    %d %@ for %d shaders in %.2f s "
+                         + "(%d rendered, %d already there) -> %@",
+                         work.count, what, Set(work.map(\.entry.shader)).count, seconds, result.rendered,
+                         result.cached, stills.cacheDirectory.path))
+            failed = failed || !result.failed.isEmpty
+        }
+        exit(failed ? 1 : 0)
     }
 
     // MARK: - Live preview app

@@ -63,7 +63,24 @@ public final class RotationThumbnails {
 
         public init() {}
 
+        /// A collection's poster: the same still, big enough to fill a card
+        /// most of a window high.
+        public static let poster: Recipe = {
+            var recipe = Recipe()
+            recipe.width = 640
+            recipe.height = 960
+            return recipe
+        }()
+
         public var token: String { "\(width)x\(height)-t\(time)-s\(seed)-v\(version)" }
+
+        /// Told apart in the file name as well as in the hash, so that clearing
+        /// out one size's old stills cannot take another's. The gallery's own
+        /// size is the plain name.
+        var suffix: String {
+            let gallery = Recipe()
+            return width == gallery.width && height == gallery.height ? "" : "-\(width)x\(height)"
+        }
     }
 
     /// One thing to draw: the rotation entry and the shader it belongs to.
@@ -200,8 +217,12 @@ public final class RotationThumbnails {
     /// `voronoi-Molten-4f0c….heic` — the hash is what makes it unique; the
     /// readable part is so the cache directory can be looked at by a human.
     public func fileName(entry: LerpRotationEntry, source: String) -> String {
-        Self.slug(entry.shader) + "-" + Self.slug(entry.preset ?? "defaults")
-            + "-" + key(entry: entry, source: source) + "." + Self.fileExtension
+        stem(entry) + "-" + key(entry: entry, source: source) + "." + Self.fileExtension
+    }
+
+    /// The readable part: which look, at which size, whatever its source says.
+    private func stem(_ entry: LerpRotationEntry) -> String {
+        Self.slug(entry.shader) + "-" + Self.slug(entry.preset ?? "defaults") + recipe.suffix
     }
 
     /// HEIC at `LerpSnapshot.heicQuality`: 7.9 MB for the 123 bundled stills
@@ -233,9 +254,11 @@ public final class RotationThumbnails {
         return nil
     }
 
+    /// A long name is cut and given a few digits of its hash, because every
+    /// shader of a downloaded collection starts with the same words.
     private static func slug(_ text: String) -> String {
-        let out = text.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" }
-        return String(String(out).prefix(28))
+        let out = String(text.lowercased().map { $0.isLetter || $0.isNumber ? $0 : "-" })
+        return out.count <= 28 ? out : out.prefix(28) + "-" + hash(text).prefix(6)
     }
 
     /// A still, decoded *now*, on whatever queue asked — which is always this
@@ -348,9 +371,7 @@ public final class RotationThumbnails {
             // Phase 2 — the GPU, in parallel, a shader at a time.
             self.render(misses, run: run, deliver: deliver)
 
-            self.prune(expected: Set(jobs.map {
-                self.fileName(entry: $0.entry, source: $0.shader.source)
-            }))
+            self.pruneSuperseded(jobs)
             DispatchQueue.main.async {
                 self.finish(run: run, onFinished: onFinished)
             }
@@ -361,8 +382,12 @@ public final class RotationThumbnails {
     /// `LerpPreview --thumbnails` uses to bake the stills into the `.saver`
     /// bundle at build time. Same key, same files, same pictures as the runtime
     /// path, because it is the runtime path.
+    ///
+    /// The directory ends up holding these and `others` — the names another
+    /// recipe baked beside them — and nothing else.
     @discardableResult
-    public func renderMissing(_ jobs: [Job]) -> (rendered: Int, cached: Int, failed: [String]) {
+    public func renderMissing(_ jobs: [Job],
+                              keeping others: Set<String> = []) -> (rendered: Int, cached: Int, failed: [String]) {
         lock.lock()
         generation += 1
         let run = generation
@@ -378,8 +403,14 @@ public final class RotationThumbnails {
             }
         }
         render(misses, run: run, deliver: { _, _ in })
-        prune(expected: Set(jobs.map { fileName(entry: $0.entry, source: $0.shader.source) }))
+        let expected = fileNames(for: jobs).union(others)
+        prune { !expected.contains($0) }
         return (rendered, diskHits, failed)
+    }
+
+    /// The files these jobs' stills are kept in.
+    public func fileNames(for jobs: [Job]) -> Set<String> {
+        Set(jobs.map { fileName(entry: $0.entry, source: $0.shader.source) })
     }
 
     /// Drops any run in flight. Deliveries already queued are discarded.
@@ -492,14 +523,27 @@ public final class RotationThumbnails {
         }
     }
 
-    /// Drops cache files no current look claims — which is how a shader that was
-    /// edited stops paying rent for the still of the version before the edit.
+    /// Drops the older stills of exactly the looks just drawn — which is how a
+    /// shader that was edited stops paying rent for the version before the edit.
+    ///
+    /// Nothing else in the directory is judged. The Library, Discover and the
+    /// posters each ask for a few of the looks and share one cache, so "nobody
+    /// here asked for it" is not a reason to delete a still.
+    private func pruneSuperseded(_ jobs: [Job]) {
+        let current = fileNames(for: jobs)
+        let stems = Set(jobs.map { stem($0.entry) })
+        prune { name in
+            // `<stem>-<16 hex digits>.<extension>`
+            let base = (name as NSString).deletingPathExtension
+            return !current.contains(name) && stems.contains(String(base.dropLast(17)))
+        }
+    }
+
     /// Only ever in the writable directory; the bundle is not ours.
-    private func prune(expected: Set<String>) {
+    private func prune(_ isStale: (String) -> Bool) {
         let files = (try? FileManager.default.contentsOfDirectory(at: directory,
                                                                   includingPropertiesForKeys: nil)) ?? []
-        for url in files where Self.ownedExtensions.contains(url.pathExtension)
-                                && !expected.contains(url.lastPathComponent) {
+        for url in files where Self.ownedExtensions.contains(url.pathExtension) && isStale(url.lastPathComponent) {
             try? FileManager.default.removeItem(at: url)
         }
     }

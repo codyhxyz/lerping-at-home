@@ -235,7 +235,7 @@ public struct PortableReference: Hashable, Codable, Sendable, CustomStringConver
 }
 
 public enum PortableLinks {
-    public static let origin = URL(string: "https://lerping.app")!
+    public static let origin = URL(string: "https://lerping.codyh.xyz")!
 
     /// Match the input bytes, not a URLComponents-normalized representation.
     public static func parse(_ text: String) -> PortableReference? {
@@ -243,7 +243,7 @@ public enum PortableLinks {
     }
 
     public static func parsePostcard(_ text: String) -> PortableReference? {
-        parse(text, prefix: "https://lerping.app/p/v1/")
+        parse(text, prefix: origin.absoluteString + "/p/v1/")
     }
 
     private static func parse(_ text: String, prefix: String) -> PortableReference? {

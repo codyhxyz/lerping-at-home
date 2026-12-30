@@ -12,8 +12,8 @@ question went unasked for three rounds of "the rotation is fixed now".
 
 This asks the real one, and it asks the operating system rather than a harness:
 
-  * the rotation comes from the user's ByHost plist, the file the playground
-    writes and the saver reads;
+  * the rotation, and which collections are installed, come from the user's
+    ByHost plist, the file the playground writes and the saver reads;
   * the looks that actually appeared come from `log show`, which is written by
     the saver itself while a real screensaver session is on a real screen.
 
@@ -22,7 +22,8 @@ cannot agree with itself: if the saver puts a switched-off look on screen, this
 reports it, and if the saver never runs, this says that instead of passing.
 
 Usage:  scripts/verify-rotation.py [--days N]
-Exit:   0 clean · 1 a disabled look played · 2 no evidence to judge
+Exit:   0 clean · 1 a look that is switched off or not installed played
+        2 no evidence to judge
 """
 
 import argparse
@@ -43,6 +44,9 @@ LOG = "/usr/bin/log"
 PLAYING = re.compile(r"playing (.+?) \((\d+) in rotation of (\d+) discovered\)")
 PROFILE_TAG = re.compile(r"^\s*(?:crossfade\s+)?profile=(\S+)")
 LIBRARY_PROFILE_ID = "00000000-0000-4000-8000-000000000001"
+PERSONAL_SHADERS = Path.home() / "Library/Application Support/Lerping/Shaders"
+INSTALLED_SHADERS = Path.home() / "Library/Screen Savers/Lerping@Home.saver/Contents/Resources/Shaders"
+CATEGORY_SOURCE = Path(__file__).resolve().parent.parent / "Sources/LerpCore/ShaderCategory.swift"
 
 
 @dataclass
@@ -57,6 +61,54 @@ class Profile:
         # Closed rosters list Defaults explicitly as the empty preset name.
         not_admitted = self.admission == "closed" and preset not in self.roster.get(shader, [])
         return not_admitted or look in self.disabled or f"{shader}/*" in self.disabled
+
+
+def known_shelves(source=CATEGORY_SOURCE):
+    """`LerpShaderCategory.shelves`, from the one place it is written."""
+    m = re.search(r"static let shelves = \[([^\]]*)\]", source.read_text())
+    names = re.findall(r'"([^"]+)"', m[1]) if m else []
+    if not names:
+        raise ValueError(f"no shelves in {source}")
+    return names
+
+
+@dataclass
+class Collections:
+    """The record's `collections` field, and the rule in docs/collections.md for
+    what it installs. Written out again here, from the same files on disk the
+    saver reads, so that it can disagree with the saver."""
+    brings: dict
+    shelves: list
+    personal: Path = PERSONAL_SHADERS
+    built_in: Path = INSTALLED_SHADERS
+
+    def excludes(self, look):
+        """Whether this look's shader is not installed; None when it has no file
+        any more, and so nothing to say what it belonged to."""
+        shader = look.partition("/")[0]
+        if (self.personal / f"{shader}.metal").is_file():
+            return False
+        if any(shader in names for names in self.brings.values()):
+            return False
+        try:
+            source = (self.built_in / f"{shader}.metal").read_text()
+        except FileNotFoundError:
+            # `<owner>.<slug>.<name>` is a download's, and no list names it.
+            return True if shader.count(".") >= 2 else None
+        m = re.search(r"^[ \t]*//[ \t]*lerp-category:(.*)$", source, re.M | re.I)
+        category = m[1].strip().lower() if m else ""
+        return (category in (name.lower() for name in self.shelves)
+                and f"lerping/{category}" not in self.brings)
+
+
+def parse_collections(state):
+    """None when the record does not say, which is everything on disk."""
+    if state["version"] < 3 or "collections" not in state:
+        return None
+    brings = state["collections"]
+    if not (isinstance(brings, dict) and all(isinstance(names, list) for names in brings.values())):
+        raise ValueError(f"collections is not lists by id: {brings!r}")
+    return Collections(brings, known_shelves())
 
 
 def parse_state(state):
@@ -107,7 +159,7 @@ def rotation():
 
     stale = [k for k in ("enabledEntries", "knownEntries",
                          "enabledShaders", "knownShaders") if k in plist]
-    return parse_state(state), hits[0], stale
+    return parse_state(state), parse_collections(state), hits[0], stale
 
 
 # The saver's host process. The predicate has to name it: LerpPlayground logs
@@ -146,7 +198,7 @@ def main():
     args = ap.parse_args()
 
     try:
-        (version, active_id, profiles), source, stale = rotation()
+        (version, active_id, profiles), collections, source, stale = rotation()
         looks = played(args.days)
     except (OSError, ValueError, KeyError, TypeError, subprocess.CalledProcessError) as error:
         print(f"Cannot judge rotation: {error}", file=sys.stderr)
@@ -155,6 +207,8 @@ def main():
     active = profiles[active_id]
     print(f"rotation: {source} (v{version})")
     print(f"          active: {active.name} ({active_id}, {active.admission})")
+    if collections is not None:
+        print(f"          collections: {', '.join(sorted(collections.brings)) or 'none'}")
     if stale:
         print(f"  WARNING: legacy keys still present: {', '.join(stale)}")
         print("           they are no longer written; the next save deletes them.")
@@ -163,7 +217,7 @@ def main():
     # active today. A deleted profile or a pre-v3 untagged session cannot be
     # attributed; report missing evidence rather than guessing. As before, the
     # plist describes today's choices, not a history of edits to a profile.
-    seen, bad, skipped = {}, set(), 0
+    seen, bad, skipped, homeless = {}, {}, 0, 0
     for look, profile_id in looks:
         if profile_id is None and version == 2:
             profile_id = LIBRARY_PROFILE_ID
@@ -171,12 +225,20 @@ def main():
             skipped += 1
             continue
         pick = (profile_id, look)
-        seen[pick] = seen.get(pick, 0) + 1
+        uninstalled = collections.excludes(look) if collections is not None else False
         if profiles[profile_id].excludes(look):
-            bad.add(pick)
+            bad[pick] = "PLAYED WHILE SWITCHED OFF OR OUTSIDE ROSTER"
+        elif uninstalled is None:
+            homeless += 1
+            continue
+        elif uninstalled:
+            bad[pick] = "PLAYED FROM A COLLECTION THAT IS NOT INSTALLED"
+        seen[pick] = seen.get(pick, 0) + 1
 
     if skipped:
         print(f"  Skipped {skipped} play(s) without a matching saved playlist ID.")
+    if homeless:
+        print(f"  Skipped {homeless} play(s) of a shader with no file to say its collection.")
     if not seen:
         print(f"\nNo attributable screensaver plays in the last {args.days} days. Nothing to judge.")
         return 2
@@ -184,8 +246,7 @@ def main():
     print(f"\n{sum(seen.values())} plays over {args.days}d, {len(seen)} distinct playlist/look pairs:")
     for profile_id, look in sorted(seen):
         pick = (profile_id, look)
-        mark = "PLAYED WHILE SWITCHED OFF OR OUTSIDE ROSTER" if pick in bad else ""
-        print(f"  {seen[pick]:3d}x  {look}  [{profiles[profile_id].name}, {profile_id}]  {mark}")
+        print(f"  {seen[pick]:3d}x  {look}  [{profiles[profile_id].name}, {profile_id}]  {bad.get(pick, '')}")
 
     if bad:
         print(f"\nFAIL: {len(bad)} out-of-rotation playlist/look pair(s) reached the screen.")

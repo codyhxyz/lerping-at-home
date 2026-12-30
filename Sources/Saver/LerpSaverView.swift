@@ -182,8 +182,8 @@ public final class LerpSaverView: ScreenSaverView {
     ///
     /// App Sandbox blocks CFPreferences from seeing that domain, but the host
     /// explicitly permits read-only file access, which is why this works at all.
-    static func savedRotation(discovered: [LerpRotationEntry]) -> LerpRotationState {
-        LerpRotation.read(plist: rotationPlist(), discovered: discovered)
+    static func savedRotation() -> LerpRotationState {
+        LerpRotation.read(plist: rotationPlist(), discovered: [])
     }
 
     private static func rotationPlist() -> [String: Any]? {
@@ -199,15 +199,20 @@ public final class LerpSaverView: ScreenSaverView {
         return plist as? [String: Any]
     }
 
-    private func discoveredShaders() -> [LerpShader] {
-        metalView?.shaderLibrary.discover() ?? []
+    /// The shaders of the collections `state` has installed. The library keeps
+    /// that answer, so whatever the view discovers for itself later — the
+    /// schedule, a pin — is drawn from the same ones.
+    private func discoveredShaders(in state: LerpRotationState) -> [LerpShader] {
+        guard let library = metalView?.shaderLibrary else { return [] }
+        library.installed = state.collections
+        return library.discover()
     }
 
     private func applyConfig() {
-        let shaders = discoveredShaders()
+        let state = Self.savedRotation()
+        let shaders = discoveredShaders(in: state)
         let all = shaders.rotationEntries()
         var config = Settings.load(from: Self.defaults()).config
-        let state = Self.savedRotation(discovered: all)
         let profile = state.activeProfile
         profileLogMetadata = "profile=\(profile.id.uuidString) profileName=\(String(reflecting: profile.name))"
         let chosen = LerpRotation.enabled(discovered: all, in: state)
@@ -577,7 +582,8 @@ public final class LerpSaverView: ScreenSaverView {
                             styleMask: [.titled, .resizable], backing: .buffered, defer: true)
         panel.title = "Lerping@Home"
 
-        let shaders = discoveredShaders()
+        let state = Self.savedRotation()
+        let shaders = discoveredShaders(in: state)
         let shaderNames = shaders.map(\.name)
         let entries = shaders.rotationEntries()
         let settings = Settings.load(from: Self.defaults())
@@ -598,7 +604,6 @@ public final class LerpSaverView: ScreenSaverView {
         // fresh install) starts with every entry checked.
         rotationShaders = shaders
         rotationEntries = entries
-        let state = Self.savedRotation(discovered: entries)
         rotationSelection = LerpRotation.selection(discovered: entries, in: state)
 
         // The gallery, showing what is in the rotation and not editing it.

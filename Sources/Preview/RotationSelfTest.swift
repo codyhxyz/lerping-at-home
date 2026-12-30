@@ -29,11 +29,7 @@ enum RotationSelfTest {
             if !ok { failures.append(what()) }
         }
 
-        selection(check)
-        storage(check)
-        namedRotations(check)
-        schedule(check)
-        reserved(check)
+        model(check)
         gallery(extraSearch, check)
         stillMode(extraSearch, check)
         hoverSize(extraSearch, check)
@@ -50,6 +46,16 @@ enum RotationSelfTest {
               + "shader switch keeps picks, shader/* round trip, per-shader airtime, "
               + "no back-to-back repeats, * reserved, Library cards/search/floor, "
               + "stills ignore host inputs, hover draws at the still's size")
+    }
+
+    /// The part that needs no GPU, which `--collections-selftest` runs too: what
+    /// it adds has to leave all of this as it was.
+    static func model(_ check: (Bool, @autoclosure () -> String) -> Void) {
+        selection(check)
+        storage(check)
+        namedRotations(check)
+        schedule(check)
+        reserved(check)
     }
 
     // MARK: - Fixtures
@@ -104,11 +110,13 @@ enum RotationSelfTest {
         check(!later.plays(look("pair", "Newer")), "a new preset of a switched-off shader stays off")
         check(later.plays(look("solo", "Newer")), "a new preset of an on shader joins")
 
-        // Keys that mean nothing today are dropped; `/*` of a live shader is kept.
+        // A look its shader no longer has is dropped; `/*` is kept, and so is
+        // everything about a shader that is not here, which may come back.
         let stale = LerpRotationSelection(discovered: fixture,
                                           disabled: [look("gone"), .wholeShader("gone"),
                                                      .wholeShader("solo"), look("many", "Vanished")])
-        check(stale.disabled == [.wholeShader("solo")], "only keys for what is on disk survive")
+        check(stale.disabled == [look("gone"), .wholeShader("gone"), .wholeShader("solo")],
+              "only a vanished look of a shader still here is dropped")
         check(LerpRotationEntry(key: "solo/*") == .wholeShader("solo") && LerpRotationEntry.wholeShader("solo").key == "solo/*",
               "shader/* round-trips through its key")
     }

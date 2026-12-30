@@ -74,15 +74,17 @@ enum LookCatalog {
     }
 
     /// The same discovery the editor window does: the checkout `RepoLocation`
-    /// settled on, plus the user's custom-shader folder.
-    static func discovered() -> [LerpRotationEntry] {
+    /// settled on, plus the user's custom-shader folder and downloads, less
+    /// whatever collections are not installed.
+    static func discovered(defaults: UserDefaults? = RotationStore.saverDefaults()) -> [LerpRotationEntry] {
         guard let device = MTLCreateSystemDefaultDevice() else { return [] }
-        return ShaderLibrary(device: device, extraSearchURLs: RepoLocation.searchURLs)
-            .discover().rotationEntries()
+        let library = ShaderLibrary(device: device, extraSearchURLs: RepoLocation.searchURLs)
+        library.installed = RotationStore.installed(from: defaults)
+        return library.discover().rotationEntries()
     }
 
     static func snapshot(defaults: UserDefaults? = RotationStore.saverDefaults()) -> Snapshot {
-        let discovered = discovered()
+        let discovered = discovered(defaults: defaults)
         return Snapshot(discovered: discovered,
                         enabled: Set(RotationStore.rotation(discovered: discovered, from: defaults)))
     }
