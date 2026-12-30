@@ -134,7 +134,9 @@ export async function page(env, { entry, status = 200, privateLink = false } = {
   else {
     html = (await template.text()).replace('<html lang="en">', '<html lang="en" data-platform="true">')
       .replace(/<title>[^<]*<\/title>/, () => `<title>${e(title)}</title>${robots}<base href="/">`);
-    if (main) html = html.replace(/<!-- main:start -->[\s\S]*?<!-- main:end -->/, () => main);
+    // What the front page says about itself is not true of a postcard.
+    if (main) html = html.replace(/<!-- main:start -->[\s\S]*?<!-- main:end -->/, () => main)
+      .replace(/<!-- home:start -->[\s\S]*?<!-- home:end -->/g, "");
   }
   return new Response(html, { headers: h, status });
 }

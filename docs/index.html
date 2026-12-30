@@ -4,7 +4,19 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Lerping@Home — Works for idle screens</title>
-<meta name="description" content="An editorial collection of works for idle screens. Look first, play when you’re ready.">
+<!-- home:start --><meta name="description" content="Screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more. Play some here first.">
+<link rel="canonical" href="https://lerping.codyh.xyz/">
+<meta property="og:type" content="website">
+<meta property="og:site_name" content="Lerping@Home">
+<meta property="og:title" content="Lerping@Home">
+<meta property="og:description" content="Screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more. Play some here first.">
+<meta property="og:url" content="https://lerping.codyh.xyz/">
+<meta property="og:image" content="https://lerping.codyh.xyz/images/social.jpg">
+<meta property="og:image:type" content="image/jpeg">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Six Lerping@Home screensavers side by side">
+<meta name="twitter:card" content="summary_large_image"><!-- home:end -->
 <style>
   :root { color-scheme: light; --paper:#f7f5ef; --ink:#222522; --muted:#575d55; --line:#cfcec2; --white:#fffdfa; --serif:Iowan Old Style, Palatino Linotype, Book Antiqua, Georgia, serif; --sans:system-ui,sans-serif }
   * { box-sizing:border-box }
@@ -73,11 +85,17 @@
   footer { border-block:1px solid var(--line) 0; color:var(--muted); font-size:.82rem }
   [hidden] { display:none !important }
   @media (max-width:720px) { .feature, .postcard { grid-template-columns:1fr } }
+  .about { max-width:42rem; margin-block:clamp(3rem,7vw,6rem) }
 </style>
 </head>
 <body>
 <header class="masthead"><div class="wrap"><a class="wordmark" href="./" id="home">Lerping@Home</a><span class="label">The Postcard Collection</span></div></header>
 <main class="wrap" id="main" tabindex="-1"><!-- main:start --><p role="status">Opening the collection…</p><noscript>Turn on JavaScript to browse and play postcards.</noscript><!-- main:end --></main>
+<!-- home:start --><section class="wrap about"><h2>Screensavers for Mac, drawn live</h2>
+<p>Lerping@Home is an open-source screensaver for macOS 14 and later on Apple Silicon. Every screensaver in it is a small program that your Mac’s graphics chip draws while you watch, so nothing is a looping video.</p>
+<p>There are more than a hundred: fractals, fluid and growth simulations, slow gradients, print patterns, and real places and objects captured in 3D. They come in <a href="https://lerping.codyh.xyz/collections">collections</a>. Install the ones you want, and your Mac rotates through them when it is idle.</p>
+<p>The app that comes with it, LerpPlayground, shows the source of each screensaver beside the running picture. Change a line and the picture changes. You can save your own version, put several together as a collection, and publish it for other people to install, like and favorite. A person checks every submission before it appears.</p>
+<p>This page is the postcard collection: a selection you can play in the browser before you install anything. Each postcard has an address of its own to share.</p></section><!-- home:end -->
 <footer><div class="wrap"><span>Works for idle screens.</span><a href="https://lerping.codyh.xyz/collections">Collections</a><a href="https://github.com/codyhxyz/lerping-at-home/releases">Lerping for Mac</a><a href="https://github.com/codyhxyz/lerping-at-home">Source &amp; credits</a></div></footer>
 <dialog id="artist-panel" aria-labelledby="artist-title"></dialog>
 <dialog id="report-panel" aria-labelledby="report-title"></dialog>

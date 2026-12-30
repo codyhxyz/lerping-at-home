@@ -6,7 +6,11 @@ import { ORIGIN, escapeHTML as e, headers, site } from "./postcards.js";
 
 const PAGE = /^\/([cs])\/([a-z0-9-]{2,40})\/([a-z0-9-]{2,40})$/;
 const DOWNLOAD = "https://github.com/codyhxyz/lerping-at-home/releases/latest";
-const SHOWCASE = { path: "/images/shader-showcase.jpg", width: 1600, height: 640, alt: "Three Lerping@Home screensavers" };
+const SHOWCASE = { path: "/images/social.jpg", width: 1200, height: 630, alt: "Six Lerping@Home screensavers side by side" };
+const ABOUT = `<section class="about"><h2>What a collection is</h2>
+<p>A collection is a set of screensavers that belong together. Install one, and everything in it joins the rotation your Mac plays when it is idle. Remove it, and the rest stay as they were. Install it again, and the choices you made in it come back.</p>
+<p>The built-in collections come with Lerping@Home. Community collections are made by people who use the app. Anyone can publish one from LerpPlayground, with a poster and a short description, under a handle they choose. It takes no email address. A person checks each submission before it is listed, because a screensaver is code that runs on your Mac.</p>
+<p>Open a collection here to see what is in it. The button on its page opens it in the app, where you can look through it before you install it. People who have the app can like a collection or keep it as a favorite, and the best liked come first.</p></section>`;
 
 const CSS = `
   .masthead nav { display:flex; gap:1.2rem }
@@ -148,7 +152,7 @@ async function collectionsPage(ctx, cursor) {
   return render(ctx.env, {
     title: "Screensaver collections", description: "Sets of screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more.",
     path: "/collections", listed: !cursor,
-    main: `<h1>Collections</h1><p>Sets of screensavers for Mac, drawn live on the GPU.</p>${shelf("Built in", ours)}${shelf("Community", rows)}${
+    main: `<h1>Collections</h1><p>Sets of screensavers for Mac, drawn live on the GPU.</p>${shelf("Built in", ours)}${shelf("Community", rows)}${cursor ? "" : ABOUT}${
       next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}`,
   });
 }

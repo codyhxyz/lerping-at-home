@@ -727,8 +727,8 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
   const at = ["/c/lerping/scenes", "/c/lerping/fractals", "/c/ada/neon-nights"].map((path) => list.indexOf(`href="${path}"`));
   assert.ok(at.every((i) => i > 0) && at[0] < at[1] && at[1] < at[2], "recommended, extras, then community");
   assert.doesNotMatch(list, /Waiting|<script/);
-  assert.ok(list.includes(`property="og:image" content="${ORIGIN}/images/shader-showcase.jpg"`));
-  assert.ok(existsSync(new URL("../../docs/images/shader-showcase.jpg", import.meta.url)));
+  assert.ok(list.includes(`property="og:image" content="${ORIGIN}/images/social.jpg"`));
+  assert.ok(existsSync(new URL("../../docs/images/social.jpg", import.meta.url)));
   const screensaver = await (await f.call("/s/lerping/water")).text();
   assert.ok(screensaver.includes("lerp://screensaver/lerping/water") && screensaver.includes("<li>It&#39;s Late</li>"));
   assert.ok(screensaver.includes(`<a href="/c/lerping/scenes">← Scenes</a>`) && !screensaver.includes("Report"));
