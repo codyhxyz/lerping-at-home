@@ -30,3 +30,7 @@ out/
 /launch-video/recorder/snap/
 /launch-video/hdr-compare/edr-src/
 /launch-video/hdr-compare/chrome/
+
+# Xcode and SwiftPM, per person
+xcuserdata/
+.swiftpm/
