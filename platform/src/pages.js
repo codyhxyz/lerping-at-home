@@ -281,7 +281,7 @@ ${first ? `<p class="playing"><a href="${e(first.href)}">${e(first.name)}</a><bu
 <p>LerpPlayground comes with the app and shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
 <img src="/images/playground.jpg" width="1600" height="988" loading="lazy" alt="LerpPlayground, with the source of a water screensaver on the left, the picture in the middle and its sliders on the right"></section>
 <section class="get" id="get"><h2>Get the app</h2>
-<p>More than a hundred screensavers in eight collections. You choose which ones play, and how often they change. Free and open source, for macOS 14 or later on Apple silicon.</p>
+<p>More than a hundred screensavers in eight collections. You choose which ones play, down to each variation of each one. Free and open source, for macOS 14 or later on Apple silicon.</p>
 <ul class="ways">
 <li><h3>Download it</h3><p>The first download isn’t out yet. It will be on GitHub Releases.</p><a class="button" href="${SOURCE}/releases">GitHub Releases</a></li>
 <li><h3>Play some here</h3><p>Many of the screensavers play right in your browser, with nothing to install.</p><a class="button" href="/screensavers?plays=browser">Play in the browser</a></li>
@@ -299,8 +299,9 @@ async function collectionsPage(ctx, cursor) {
     path: "/collections", listed: !cursor, css: SHELF_CSS,
     main: `<h1>Collections</h1>${TIERS.map(([tier, title]) => shelf(title, ours.filter((row) => row.tier === tier), catalogue)).join("")}${shelf("Community", rows, catalogue)}${
       next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}${cursor ? "" : `<section class="about"><h2>What a collection is</h2>
-<p>A set of screensavers that belong together. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were.</p>
-<p>Anyone with the app can publish one, under any free name and without an email address. A person checks each one before it is listed here, because a screensaver is code that runs on your Mac.</p></section>`}`,
+<p>A set of screensavers that belong together. Install one and everything in it joins what your Mac plays when it is idle. Remove it and the rest stay as they were. Install it again and your picks inside it come back.</p>
+<p>The first time you open the app it offers the four recommended collections, and the extras are there when you want them. The Minecraft one appears only if you have the game, because it is drawn with your own copy.</p>
+<p>Anyone with the app can publish one, under any free name and without an email address. A person checks each one before it is listed here, because a screensaver is code that runs on your Mac. Once it is up, people can like it, dislike it or keep it as a favorite.</p></section>`}`,
   });
 }
 
