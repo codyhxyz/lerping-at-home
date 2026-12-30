@@ -1459,6 +1459,46 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    // MARK: - Publishing
+
+    /// The platform, given by whoever makes the app's service. The Publish items
+    /// are off without one.
+    var community: CommunityService?
+
+    private func publishHost() -> PublishHost? {
+        community.map { service in
+            PublishHost(service: service, library: metalView.shaderLibrary) { [metalView, rotationDefaults] in
+                RotationStore.rotation(discovered: metalView.shaderLibrary.discover().rotationEntries(),
+                                       from: rotationDefaults)
+            }
+        }
+    }
+
+    /// For Discover too: a new collection starting with these looks, in a sheet
+    /// on whichever window asked.
+    func publishCollection(of looks: [LerpRotationEntry], on window: NSWindow) {
+        guard let host = publishHost(), window.attachedSheet == nil else { return NSSound.beep() }
+        PublishSheet.collection(of: looks, on: window, host: host)
+    }
+
+    @objc func publishCollection(_ sender: Any?) {
+        guard let window else { return }
+        publishCollection(of: current.name.isEmpty ? [] : [currentEntry], on: window)
+    }
+
+    @objc func publishScreensaver(_ sender: Any?) {
+        guard let window, let host = publishHost() else { return NSSound.beep() }
+        guard !hasUnsavedChanges else {
+            return presentError("Save the shader before publishing", "")
+        }
+        PublishSheet.screensaver(current.name, on: window, host: host)
+    }
+
+    @objc func showSubmissions(_ sender: Any?) {
+        guard let window, let host = publishHost() else { return NSSound.beep() }
+        PublishSubmissions.show(on: window, host: host)
+    }
+
     @objc func copyShareLink(_ sender: Any?) {
         guard let look = savedPortableLook() else { return }
         let url: URL
@@ -2602,6 +2642,10 @@ extension PlaygroundWindowController: NSMenuItemValidation {
             return true
         case #selector(savePreset(_:)): return saveLookButton.isEnabled
         case #selector(copyShareLink(_:)): return !current.name.isEmpty
+        case #selector(publishCollection(_:)), #selector(showSubmissions(_:)):
+            return community != nil && window?.attachedSheet == nil
+        case #selector(publishScreensaver(_:)):
+            return community != nil && window?.attachedSheet == nil && customShaderNames.contains(current.name)
         case #selector(exportLookFile(_:)): return !current.name.isEmpty && window?.attachedSheet == nil
         case #selector(exportLoop(_:)):
             return metalView.currentShader != nil && window?.attachedSheet == nil && !loopExporter.isPresenting

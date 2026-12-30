@@ -238,6 +238,7 @@ make preview && ./build/LerpPreview
   rotation defaults are never touched):
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --rotation-selftest` — checks v3 named playlists, v2 migration, `automatic`/`closed` admission, schedule airtime, and Library shelves.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --collections-selftest` — checks that installing and removing collections keeps your picks, and that downloads cannot replace built-in shaders.
+  - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --publish-selftest` — checks the submission a listing makes, every limit it is held to, and that posters carry no metadata.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --artifacts-selftest` — checks metadata directives, RFC 8785 canonical JSON / SHA-256 refs, strict Look validation, lineage bounds, `lerp://` URL parsing, and asset safety limits.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --export-selftest` — renders and decodes a 300-frame, 10.0s H.264 Rec.709 MP4 loop.
   - `./build/LerpPreview --critter-selftest` — checks `CritterLedger` and vitals against a synthetic clock.

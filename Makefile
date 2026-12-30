@@ -7,7 +7,11 @@ TARGET     := arm64-apple-macos14.0
 SDK        := $(shell xcrun --show-sdk-path --sdk macosx)
 CORE       := $(wildcard Sources/LerpCore/*.swift)
 SAVER_SRC  := Sources/Saver/LerpSaverView.swift
-PREVIEW    := $(wildcard Sources/Preview/*.swift)
+# What LerpPreview's self-tests check of the playground: the files with no views
+# in them. `sort` drops a name listed twice, which swiftc would refuse.
+PREVIEW    := $(sort $(wildcard Sources/Preview/*.swift) \
+	Sources/Playground/CommunityModels.swift \
+	Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift)
 PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
 

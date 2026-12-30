@@ -29,7 +29,8 @@ check() { # name, then swiftc arguments
 }
 check LerpPlayground -I "$midi" Sources/LerpCore/*.swift Sources/Playground/*.swift &
 check LerpSaver Sources/LerpCore/*.swift Sources/Saver/LerpSaverView.swift &
-check LerpPreview Sources/LerpCore/*.swift Sources/Preview/*.swift &
+check LerpPreview Sources/LerpCore/*.swift Sources/Preview/*.swift Sources/Playground/CommunityModels.swift \
+    Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift &
 wait
 
 failed=0
