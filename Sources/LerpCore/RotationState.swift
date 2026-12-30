@@ -190,7 +190,12 @@ public struct LerpRotationState: Equatable, Sendable {
 
     /// Puts a collection in the workspace and its looks in the rotation. The
     /// rules are docs/collections.md, "What installed means".
-    mutating func installCollection(_ id: LerpCollectionID, catalog: LerpCollectionCatalog) throws {
+    ///
+    /// `previous` is the catalog from before a newer version of an installed
+    /// download took its place. By then its looks are the user's picks, so only
+    /// what the author changed between the two is applied.
+    mutating func installCollection(_ id: LerpCollectionID, catalog: LerpCollectionCatalog,
+                                    replacing previous: LerpCollectionCatalog? = nil) throws {
         guard let collection = catalog.collection(id) else { throw RotationProfileError.unknownCollection(id.slug) }
         let listed = catalog.looks(of: collection)
 
@@ -207,19 +212,46 @@ public struct LerpRotationState: Equatable, Sendable {
         collections = after
 
         if !id.isBuiltIn {
-            // A download plays only what it lists. That holds in every playlist
-            // a new shader would walk into, not just the one playing now.
             let shaders = Set(arriving.map(\.shader)), wanted = Set(listed)
-            let unlisted = entries.filter { shaders.contains($0.shader) && !wanted.contains($0) }
+            let before: (listed: Set<LerpRotationEntry>, all: Set<LerpRotationEntry>)? = start.contains(id)
+                ? previous.flatMap { previous in
+                    previous.collection(id).map {
+                        (Set(previous.looks(of: $0)), Set(previous.shaders.rotationEntries()))
+                    }
+                } : nil
+
+            // A download plays only what it lists. That holds in every playlist
+            // a new shader would walk into, not just the one playing now. Of a
+            // shader it already had, that is what the author has since added to
+            // the file or taken off the list.
+            let unlisted = entries.filter { look in
+                if wanted.contains(look) { return false }
+                if shaders.contains(look.shader) { return true }
+                guard let before, !shadersElsewhere.contains(look.shader) else { return false }
+                return before.listed.contains(look) || !before.all.contains(look)
+            }
             if !unlisted.isEmpty {
                 for index in profiles.indices where index == activeIndex || profiles[index].admission == .automatic {
                     adopt(LerpRotation.selection(discovered: entries, in: profiles[index])
                         .applying { $0.setLooks(unlisted, on: false) }, at: index)
                 }
             }
-            for look in listed where shadersElsewhere.contains(look.shader) {
-                try addExactLook(look, toProfile: activeID, catalog: entries)
+
+            let turningOn: [LerpRotationEntry]
+            if let before {
+                let selection = LerpRotation.selection(discovered: entries, in: activeProfile)
+                let knownShaders = Set(before.listed.map(\.shader))
+                turningOn = listed.filter { look in
+                    if before.listed.contains(look) || shaders.contains(look.shader) { return false }
+                    if knownShaders.contains(look.shader), selection.isSwitchedOff(look.shader) { return false }
+                    // One the file did not have joins an automatic playlist by
+                    // itself, unless it is a switched-off look renamed.
+                    return before.all.contains(look) || activeProfile.admission == .closed
+                }
+            } else {
+                turningOn = listed.filter { shadersElsewhere.contains($0.shader) }
             }
+            for look in turningOn { try addExactLook(look, toProfile: activeID, catalog: entries) }
         }
 
         // Earlier picks came back by themselves, off keys and roster having

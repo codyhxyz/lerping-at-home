@@ -84,6 +84,8 @@ Rules for changing it (`RotationStore`, one locked read-modify-write each):
 2. **A downloaded collection plays only the looks it lists.** Other looks of a
    built-in shader it makes visible are switched off. Looks of a shader that was
    already installed are not touched, except that the listed ones turn on.
+   Updating one leaves the user's picks in it alone: only what the author put on
+   the list or took off it changes.
 3. **Removing never forgets.** The off keys and roster of a shader that is no
    longer installed stay in the record through any number of later writes, and
    apply again when it returns.
@@ -102,7 +104,7 @@ installed as a violation, like any other switched-off look.
 `~/Library/Application Support/Lerping/Collections/<owner>.<slug>/`
 
 ```
-collection.json                 the listing, as fetched
+collection.json                 the listing, less what this app does not have
 poster                          image bytes, when it has one
 Shaders/<owner>.<slug>.<name>.metal
 ```
