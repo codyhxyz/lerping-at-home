@@ -10,8 +10,8 @@ import UIKit
 /// up being held becomes straight on without a calibration step.
 @MainActor
 final class TiltViewer {
-    private static let settle = 2.5
-    private static let reach: Float = 0.45
+    nonisolated private static let settle = 2.5
+    nonisolated private static let reach: Float = 0.45
 
     private let motion = CMMotionManager()
     private let state = OSAllocatedUnfairLock(initialState: LerpViewer.centered)

@@ -44,4 +44,10 @@ Commit the hash and push. Then build `main` and send it to TestFlight:
 asc xcode-cloud run --app com.hergenroeder.lerping.ios --workflow "Internal TestFlight Build" --branch main --wait
 ```
 
-Everyone in the app's Internal group gets each build. Nothing builds on a push: the project's other workflow, Default, is turned off.
+TestFlight does not hand a build from Xcode Cloud to the Internal group by itself, whatever the group's settings say. Once it has processed:
+
+```sh
+asc builds add-groups --app com.hergenroeder.lerping.ios --latest --group Internal
+```
+
+Nothing builds on a push: the project's other workflow, Default, is turned off.
