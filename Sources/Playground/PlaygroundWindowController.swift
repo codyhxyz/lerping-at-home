@@ -102,7 +102,16 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private var codeItem: NSSplitViewItem { editorItem }
     private lazy var saveLookButton = Chrome.button("Save as Look…", target: self, action: #selector(savePreset(_:)))
     private let studioDraftLabel = Chrome.label("Studio draft", size: 11, color: .secondaryLabelColor)
+    private let community: any CommunityService
+    private lazy var discoverModel = DiscoverModel(library: metalView.shaderLibrary, defaults: rotationDefaults,
+                                                   community: community)
     private var discover: DiscoverController?
+    private var firstLaunch: FirstLaunchCollections?
+    /// Starts publishing over the window it is given. Community has a Publish
+    /// button only when this is set.
+    var onPublish: ((NSWindow) -> Void)? { didSet { discover?.onPublish = onPublish } }
+    /// Likes for the open screensaver.
+    private let opinion: OpinionControl
     private var importQueue: [URL] = []
     private var isReviewingImport = false
     /// Opens the shader picker. Where a plain `NSPopUpButton` listing every look
@@ -225,19 +234,24 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private let hidden: Bool
 
     /// Returns nil when there is no Metal device to render with.
-    static func make(hidden: Bool = false) -> PlaygroundWindowController? {
+    static func make(hidden: Bool = false,
+                     community: (ShaderLibrary) -> any CommunityService) -> PlaygroundWindowController? {
         guard let view = LerpMetalView(frame: NSRect(x: 0, y: 0, width: 760, height: 760),
                                        extraSearchURLs: RepoLocation.searchURLs)
         else { return nil }
         let defaults = RotationStore.saverDefaults()
         view.shaderLibrary.installed = RotationStore.installed(from: defaults)
-        return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults)
+        return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults,
+                                          community: community(view.shaderLibrary))
     }
 
-    private init(metalView view: LerpMetalView, hidden: Bool, rotationDefaults: UserDefaults?) {
+    private init(metalView view: LerpMetalView, hidden: Bool, rotationDefaults: UserDefaults?,
+                 community: any CommunityService) {
         metalView = view
         self.hidden = hidden
         self.rotationDefaults = rotationDefaults
+        self.community = community
+        opinion = OpinionControl(community)
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: 1500, height: 900),
                               styleMask: [.titled, .closable, .miniaturizable, .resizable],
                               backing: .buffered, defer: false)
@@ -477,9 +491,11 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         playerStatus.alignment = .centerY
         playerStatus.setHuggingPriority(.init(1), for: .horizontal)
         playerStatus.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        let pane = Chrome.pane([preview.stage, photoBanner,
-                                playerBar([playButton, gap(4), fpsLabel, gap(4), inputChips, playerStatus,
-                                           resolutionControl, gap(2), edrToggle, fullScreen])])
+        let player = playerBar([playButton, gap(4), fpsLabel, gap(4), inputChips, playerStatus,
+                                opinion, resolutionControl, gap(2), edrToggle, fullScreen])
+        // The first to go when the pane is dragged too thin for all of them.
+        (player as? NSStackView)?.setVisibilityPriority(.detachOnlyIfNecessary, for: opinion)
+        let pane = Chrome.pane([preview.stage, photoBanner, player])
         pane.detachesHiddenViews = true
         return pane
     }
@@ -573,6 +589,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // not it came from the drop folder — so `current` is not a witness to
         // where the file lives, and the directory it was found in is.
         customShaderNames = Set(shaders.filter { $0.origin == .personal }.map(\.name))
+        switcherStamp = ""      // a name can stay while what is behind it changes
         updateShaderButton()
         if let picker, picker.isShown { loadPicker(picker, shaders: shaders) }
         return shaders
@@ -591,6 +608,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             + knownShaderNames.joined(separator: ",")
         guard stamp != switcherStamp else { return }
         switcherStamp = stamp
+        // From the list and not `current`, for the reason `customShaderNames` is.
+        opinion.listing = knownShaders.named(current.name).flatMap(Community.ListingID.init(of:))
 
         let names = knownShaderNames
         let index = names.firstIndex(of: current.name)
@@ -1370,23 +1389,31 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// over the action's change.
     @objc func showDiscover(_ sender: Any?) {
         picker?.close()
-        let gallery = discover ?? DiscoverController()
-        discover = gallery
-        gallery.onOpen = { [weak self] entry in self?.openEditorialLook(entry) }
-        gallery.onAdd = { [weak self] entry in
+        discoverWindow().present()
+    }
+
+    private func discoverWindow() -> DiscoverController {
+        if let discover { return discover }
+        let made = DiscoverController(model: discoverModel)
+        made.onOpen = { [weak self] entry in self?.openDiscovered(entry) }
+        made.onPublish = onPublish
+        made.picks.onAdd = { [weak self] entry in
             guard let self else { throw ImportReviewRequest.ReviewError.rotationNotSaved }
             return try addToRotation([entry])
         }
-        let shaders = metalView.shaderLibrary.discover()
-        gallery.present(shaders: shaders,
-                        selection: RotationStore.selection(discovered: shaders.rotationEntries(), from: rotationDefaults))
+        made.picks.source = { [weak self] in
+            let shaders = self?.metalView.shaderLibrary.discover() ?? []
+            return (shaders, RotationStore.selection(discovered: shaders.rotationEntries(), from: self?.rotationDefaults))
+        }
+        discover = made
+        return made
     }
 
-    private func openEditorialLook(_ entry: LerpRotationEntry) {
+    private func openDiscovered(_ entry: LerpRotationEntry) {
         raise()
-        guard let shader = metalView.shaderLibrary.shader(named: entry.shader), shader.isBuiltIn,
+        guard let shader = metalView.shaderLibrary.shader(named: entry.shader),
               [shader].rotationEntries().contains(entry) else {
-            return presentError("Look no longer available", "Reopen Discover to refresh the installed collection.")
+            return presentError("Look no longer available", "Reopen Discover to refresh the installed collections.")
         }
         if entry != currentEntry {
             guard confirmDiscardIfDirty() else { return }
@@ -1497,6 +1524,18 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
+    /// Links and files the system hands over. A link to a listing opens its page
+    /// in Discover; everything else is an import, and is refused there if it is
+    /// not one.
+    func openURLs(_ urls: [URL]) {
+        let listings = urls.compactMap { Community.ListingID(link: $0.absoluteString) }
+        if let listing = listings.last {
+            picker?.close()
+            discoverWindow().present(listing)
+        }
+        queueImports(urls.filter { Community.ListingID(link: $0.absoluteString) == nil })
+    }
+
     func queueImports(_ urls: [URL]) {
         importQueue.append(contentsOf: urls.filter(ImportReviewRequest.accepts))
         DispatchQueue.main.async { [weak self] in self?.reviewNextImport() }
@@ -1574,12 +1613,24 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         let installed = RotationStore.installed(from: rotationDefaults)
         if installed != library.installed {
             library.installed = installed
-            refreshList(library.discover())
+            if refreshList(library.discover()).named(current.name) == nil { leaveRemovedShader() }
         }
         if picker != nil || discover?.window?.isVisible == true {
             let selection = storedSelection()
             picker?.showSelection(selection)
-            discover?.showSelection(selection)
+            discover?.picks.showSelection(selection)
+        }
+    }
+
+    /// The open shader is no longer installed. The window goes to one that is,
+    /// unless there is work in it that is not saved.
+    private func leaveRemovedShader() {
+        // After whatever is being installed or removed with it.
+        DispatchQueue.main.async { [weak self] in
+            guard let self, !hasUnsavedChanges, knownShaders.named(current.name) == nil,
+                  let entry = openingEntry(among: knownShaders), let shader = knownShaders.named(entry.shader)
+            else { return }
+            open(shader, preset: entry.preset)
         }
     }
 
@@ -1589,7 +1640,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private func refreshRotation(_ shaders: [LerpShader]) {
         if let picker, picker.isShown { loadPicker(picker, shaders: shaders) }
         if let discover, discover.window?.isVisible == true {
-            discover.showSelection(RotationStore.selection(discovered: shaders.rotationEntries(), from: rotationDefaults))
+            discover.picks.showSelection(RotationStore.selection(discovered: shaders.rotationEntries(), from: rotationDefaults))
         }
     }
 
@@ -2541,7 +2592,10 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     func windowShouldClose(_ sender: NSWindow) -> Bool {
         preview.hide()
         terminationApproved = !asksBeforeClosing || confirmDiscardIfDirty(includingLook: true)
-        if terminationApproved { discover?.close() }
+        if terminationApproved {
+            discover?.close()
+            firstLaunch?.close()
+        }
         return terminationApproved
     }
 
@@ -2572,6 +2626,9 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         DispatchQueue.main.async { [weak self] in
             guard let self else { return }
             editorItem.isCollapsed = workspace != .studio
+        }
+        if !hidden, let window, FirstLaunchCollections.isDue(rotationDefaults) {
+            firstLaunch = FirstLaunchCollections(model: discoverModel, over: window)
         }
         // Editor / render / inspector, but never fight a divider the user has
         // already dragged (NSSplitView autosaves that).

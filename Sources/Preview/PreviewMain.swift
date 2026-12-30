@@ -15,6 +15,11 @@ import Metal
 ///                                   collection does to the rotation (CPU only)
 ///   LerpPreview --collections-json  the built-in collections and screensavers,
 ///                                   for the platform (no Metal device needed)
+///   LerpPreview --collections-snapshot PATH
+///                                   Discover's strip of collections to a PNG:
+///                                   no window, and nothing rendered
+///       [--size WxH] [--posters DIR] [--installed SLUG,...] [--card SLUG]
+///                                   DIR holds SLUG.png, or stills as baked
 ///   LerpPreview --snapshot DIR      render every shader to PNG in DIR
 ///       [--size WxH] [--time T] [--seed S] [--shader NAME]
 ///       [--preset NAME] [--param name=value ...] [--viewer x,y,z] [--signal key=value ...]
@@ -76,6 +81,11 @@ enum PreviewMain {
                 fail("--collections-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
             }
             CollectionsSelfTest.run()
+            return
+        }
+
+        if args.contains("--collections-snapshot") {
+            CollectionsSnapshot.run(args)
             return
         }
 

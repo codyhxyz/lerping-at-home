@@ -137,6 +137,10 @@ enum PlaygroundMain {
             ?? ProcessInfo.processInfo.processName
     }
 
+    /// Everything that talks to other people goes through what this makes.
+    @MainActor
+    static func community(_ library: ShaderLibrary) -> any CommunityService { CommunityAbsent() }
+
     /// Single instance, enforced here rather than only relied on from
     /// LaunchServices.
     ///
@@ -182,12 +186,12 @@ enum PlaygroundMain {
 
 final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
     private var controller: PlaygroundWindowController?
-    private var pendingImports: [URL] = []
+    private var pendingURLs: [URL] = []
     private var menus: PlaygroundMenus?
 
     func application(_ application: NSApplication, open urls: [URL]) {
-        if let controller { controller.queueImports(urls) }
-        else { pendingImports.append(contentsOf: urls) }
+        if let controller { controller.openURLs(urls) }
+        else { pendingURLs.append(contentsOf: urls) }
     }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
@@ -197,7 +201,7 @@ final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
         // so and offers the picker. A packaged copy uses its bundled shaders.
         guard ShaderFolderPrompt.settle() else { exit(0) }
 
-        guard let controller = PlaygroundWindowController.make() else {
+        guard let controller = PlaygroundWindowController.make(community: PlaygroundMain.community) else {
             let alert = NSAlert()
             alert.messageText = "No Metal device"
             alert.informativeText = "\(PlaygroundMain.name) needs a Metal-capable GPU."
@@ -206,8 +210,8 @@ final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
         }
         self.controller = controller
         controller.showAndStart()
-        controller.queueImports(pendingImports)
-        pendingImports.removeAll()
+        controller.openURLs(pendingURLs)
+        pendingURLs.removeAll()
         menus = PlaygroundMenus.make(for: controller)
         NSApp.activate(ignoringOtherApps: true)
     }
@@ -272,7 +276,7 @@ final class OpeningCaptureDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         previousMemory = OpeningShader.remembered()
 
-        guard let controller = PlaygroundWindowController.make(hidden: true) else {
+        guard let controller = PlaygroundWindowController.make(hidden: true, community: PlaygroundMain.community) else {
             FileHandle.standardError.write(Data("no Metal device\n".utf8))
             finish(1)
         }

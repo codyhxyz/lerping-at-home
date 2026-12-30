@@ -231,6 +231,8 @@ make preview && ./build/LerpPreview
 - `q` — quit.
 - `./build/LerpPreview --list` — print discovered shaders.
 - `./build/LerpPreview --collections-json` — print the built-in collections and screensavers as JSON.
+- `./build/LerpPreview --collections-snapshot strip.png` — draw Discover's strip of collections to a PNG, without a window.
+  - Flags: `--size WxH`, `--posters DIR`, `--installed scenes,splats`, `--card abstract`.
 - `./build/LerpPreview --snapshot out/` — render every shader to PNG.
   - Flags: `--size WxH`, `--time T`, `--seed S`, `--shader name`.
   - Exits non-zero if a shader does not compile.
@@ -298,7 +300,10 @@ make playground
 - Two workspace modes over one shared document (switching preserves unsaved text, parameter values, undo, clock, and seed):
   - **Tune** (default, **View → Tune**): canvas-first with tactile parameter sliders, the Look switcher, **Save as Look…** (`⇧⌘S`), **Copy Share Link**, **Export Look File…**, and **Export 10-Second Loop…**.
   - **Studio** (**View → Studio**, `⇧⌘E`, or **View → Show Code**, `⌥⌘C`): reveals the live `.metal` editor on the left, compile diagnostics, MIDI banks, and authoring menus.
-- **Editorial Discover** (**View → Discover…**): curated shelves with mood, motion, and brightness filters, a single debounced hover live preview, and one-click **Open in Tune** or **Add to Rotation**.
+- **Discover** (**View → Discover…**) has three tabs. The first launch shows the first of them by itself, in a small window called **Install Collections**.
+  - **Collections**: install or remove the built-in collections and the ones you downloaded. Click a poster for the screensavers inside.
+  - **Community**: collections and screensavers from other people. A `lerp://collection/<owner>/<slug>` or `lerp://screensaver/<owner>/<slug>` link opens its page, and installs nothing.
+  - **Picks**: curated shelves with mood, motion, and brightness filters, a single debounced hover live preview, and one-click **Open in Tune** or **Add to Rotation**.
 - **Named Rotation Playlists** (**Rotation** menu): switch active screensaver rotation, create new closed playlists, rename, or delete inactive playlists — every mutation goes through `RotationStore`'s single-writer ByHost store.
 - **Portable sharing & quarantine import**: **File → Copy Share Link** / **Export Look File…** creates content-addressed v1 `.lerplook` artifacts (`https://lerping.codyh.xyz/p/v1/look/<64-hex>`). Opening a `lerp://open/v1/{piece|look|playlist}/{64-hex}` link or a `.lerplook` / `.lerpplaylist` / `.lerppiece` file (**File → Import…** or double-click) opens a read-only quarantine review sheet showing title, artist, remix lineage, license, and eligible vs. missing looks — never auto-compiling untrusted Metal or silently modifying your rotation.
 - **10-Second Loop Export** (**File → Export 10-Second Loop…**): offscreen Metal → `AVAssetWriter` H.264 Rec.709 MP4 (300 frames at 30 fps, 16:9 / 1:1 / 9:16), freezing compiled source, parameters, drift state, and deterministic inputs at job start, with periodic or honestly labeled linear-light crossfade looping and an optional corner museum placard.
