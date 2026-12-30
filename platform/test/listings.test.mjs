@@ -115,11 +115,12 @@ test("every account route wants a token, and an account token opens no admin rou
   const ada = await f.account("ada");
   for (const [path, options] of [["/api/v1/me"], ["/api/v1/me", { method: "PUT", body: { handle: "bob" } }], ["/api/v1/me/listings"],
     ["/api/v1/listings", { body: NIGHTS }], ["/api/v1/opinions/collection/lerping/scenes", { method: "PUT", body: { vote: 1, favorite: false } }],
-    ["/api/v1/installs/lerping/scenes", { method: "POST" }]]) {
+    ["/api/v1/installs/collection/lerping/scenes", { method: "POST" }]]) {
     await refused(await f.call(path, options), 401);
     await refused(await f.call(path, { ...options, headers: { Authorization: `Bearer ${"x".repeat(43)}` } }), 401);
   }
   for (const [path, options] of [["/api/v1/admin/queue"], ["/api/v1/admin/reports"], [`/api/v1/admin/blobs/${digest(WATER)}`],
+    [`/api/v1/admin/queue?target=${ID}@1`], ["/api/v1/admin/blocks", { body: { handle: "ada", blocked: true } }],
     ["/api/v1/admin/reviews", { body: { target: `${ID}@1`, decision: "approve" } }]]) {
     await refused(await f.call(path, options), 401);
     await refused(await ada(path, options), 401);
@@ -156,7 +157,7 @@ test("opinions and installs count once however often and concurrently they are s
   assert.deepEqual(await body(await f.opine(bob, id, 1, true)), { likes: 2, favorites: 1, installs: 0 });
   assert.deepEqual(await body(await f.opine(ada, id, -1, true)), { likes: 1, favorites: 2, installs: 0 });
   assert.equal(f.sqlite.prepare("SELECT dislikes FROM listings WHERE id = ?").get(id).dislikes, 1);
-  const installs = await Promise.all(Array.from({ length: 6 }, () => ada("/api/v1/installs/lerping/scenes", { method: "POST" })));
+  const installs = await Promise.all(Array.from({ length: 6 }, () => ada(`/api/v1/installs/${id}`, { method: "POST" })));
   assert.deepEqual(await body(installs.at(-1)), { likes: 1, favorites: 2, installs: 1 });
   assert.deepEqual(await body(await f.opine(ada, id, 0, false)), { likes: 1, favorites: 1, installs: 1 });
   const row = f.sqlite.prepare("SELECT likes, dislikes, favorites, installs FROM listings WHERE id = ?").get(id);
@@ -167,7 +168,8 @@ test("opinions and installs count once however often and concurrently they are s
     await refused(await ada(`/api/v1/opinions/${id}`, { method: "PUT", body: bad }), 400);
   }
   await refused(await f.opine(ada, "collection/lerping/nothing", 1), 404);
-  await refused(await ada("/api/v1/installs/lerping/nothing", { method: "POST" }), 404);
+  await refused(await ada("/api/v1/installs/collection/lerping/nothing", { method: "POST" }), 404);
+  await refused(await ada("/api/v1/installs/lerping/scenes", { method: "POST" }), 404);
 
   const counts = await f.read("/api/v1/listings/counts", { body: { ids: [id, "screensaver/lerping/water", "collection/nobody/here"] } });
   assert.deepEqual(counts, { counts: { [id]: { likes: 1, favorites: 1, installs: 1 }, "screensaver/lerping/water": COUNTS } });
@@ -196,17 +198,19 @@ test("a submission is invisible to everyone else until it is approved", async (t
     assert.deepEqual((await (await bob("/api/v1/me/listings")).json()).listings, []);
   }
   await hidden("while pending");
-  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings, [{ id: ID, title: "Neon Nights", state: "pending", reason: null }]);
+  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings, [{ id: ID, title: "Neon Nights", state: "pending", reason: null, live: false }]);
 
-  const [entry] = await f.queue();
-  assert.equal(entry.target, `${ID}@1`);
+  const [{ target }] = await f.queue();
+  assert.equal(target, `${ID}@1`);
+  const entry = await (await f.admin(`/api/v1/admin/queue?target=${target}`)).json();
+  assert.deepEqual(entry.items, NIGHTS.items);
   assert.deepEqual([entry.sources, entry.poster, entry.license, entry.live], [[digest(SIGN)], digest(POSTER), "MIT", null]);
   const source = await f.admin(`/api/v1/admin/blobs/${digest(SIGN)}`);
   assert.equal(await source.text(), SIGN);
   await refused(await f.review(entry.target, "reject"), 400, /reason/);
   assert.equal((await f.review(entry.target, "reject", { reason: "Not yours" })).status, 200);
   await hidden("after rejection");
-  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings, [{ id: ID, title: "Neon Nights", state: "rejected", reason: "Not yours" }]);
+  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings, [{ id: ID, title: "Neon Nights", state: "rejected", reason: "Not yours", live: false }]);
   await refused(await f.review(entry.target, "approve"), 409, /already rejected/);
   assert.deepEqual(await f.queue(), []);
 });
@@ -270,7 +274,9 @@ test("an update waits beside the approved version and leaks nothing until it is 
   const [current] = await f.queue();
   assert.equal((await f.review(current.target, "reject", { reason: "Too dark" })).status, 200);
   await leaks();
-  assert.equal((await (await ada("/api/v1/me/listings")).json()).listings[0].state, "rejected");
+  // Whatever became of the update, there is a page to link to.
+  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings,
+    [{ id: ID, title: "Quieter Nights", state: "rejected", reason: "Too dark", live: true }]);
 
   await f.approve(ada, { ...update, title: "Quiet Nights" });
   const after = await f.read(`/api/v1/listings/${ID}`);
@@ -455,8 +461,8 @@ test("revoking a listing or a file removes it from lists, pages and blobs, for g
   assert.doesNotMatch(await (await f.call("/collections")).text(), /Neon/);
   assert.doesNotMatch(await (await f.call("/sitemap.xml")).text(), /ada/);
   await refused(await f.opine(bob, ID, 1), 410);
-  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings.map((entry) => [entry.state, entry.reason]),
-    [["rejected", "Withdrawn"], ["rejected", "Withdrawn"]]);
+  assert.deepEqual((await (await ada("/api/v1/me/listings")).json()).listings.map((entry) => [entry.state, entry.reason, entry.live]),
+    [["rejected", "Withdrawn", false], ["rejected", "Withdrawn", false]]);
   await refused(await f.submit(ada, NIGHTS), 410);
   await refused(await f.submit(bob, { ...single, slug: "copy" }), 410);
   await refused(await f.admin("/api/v1/admin/revocations", { body: { target: "collection/ada/nothing", reason: "x" } }), 404);
@@ -466,7 +472,9 @@ test("revoking a listing or a file removes it from lists, pages and blobs, for g
   assert.equal((await f.submit(bob, { ...single, slug: "late", uploads: upload(late), items: [{ ...single.items[0], source: digest(late) }] })).status, 202);
   assert.equal((await f.revoke(`blob:sha256:${digest(late)}`)).status, 200);
   assert.equal((await f.call(blobPath(digest(late)))).status, 410);
-  await refused(await f.review("screensaver/bob/late@1", "approve"), 410);
+  const held = kept(f);
+  await refused(await f.review("screensaver/bob/late@1", "approve", { card: CARD.toString("base64") }), 410);
+  assert.deepEqual(kept(f), held, "nor does the card made for it stay");
   assert.equal((await f.review("screensaver/bob/late@1", "reject", { reason: "Withdrawn" })).status, 200);
 });
 
@@ -480,6 +488,142 @@ test("one account can only keep so many submissions waiting", async (t) => {
   f.env.PUBLISH_LIMIT = { limit: () => ({ success: calls++ < 1 }) };
   assert.equal((await f.submit(ada, { ...BUILT_IN_ONLY, slug: "set-4" })).status, 202);
   await refused(await f.submit(ada, { ...BUILT_IN_ONLY, slug: "set-4" }), 429);
+});
+
+// Every version's own poster, so that every version has bytes of its own.
+const poster = (salt) => { const bytes = jpeg(640, 960, salt); return { poster: digest(bytes), uploads: upload(SIGN, bytes) }; };
+const kept = (f) => [...f.contents.keys()].sort();
+const listed = (f) => f.sqlite.prepare("SELECT sha256 FROM blobs ORDER BY sha256").all().map((row) => row.sha256);
+
+test("a submission that is replaced or rejected leaves no bytes behind", async (t) => {
+  const f = platform(t);
+  const ada = await f.account("ada"), bob = await f.account("bob");
+  const before = kept(f);
+  for (let i = 0; i < 40; i++) assert.equal((await f.submit(ada, { ...NIGHTS, ...poster(100 + i) })).status, 202);
+  const waiting = [...before, digest(SIGN), poster(139).poster].sort();
+  assert.deepEqual(kept(f), waiting, "only the version that waits");
+  assert.deepEqual(listed(f), waiting);
+  assert.equal((await f.queue()).length, 1);
+
+  // Bob's names the same shader, so it outlasts hers; and then nobody's does.
+  const his = { ...NIGHTS, ...poster(200) };
+  assert.equal((await f.submit(bob, his)).status, 202);
+  assert.equal((await f.review(`${ID}@40`, "reject", { reason: "No" })).status, 200);
+  assert.deepEqual(kept(f), [...before, digest(SIGN), his.poster].sort());
+  assert.equal(await (await f.admin(`/api/v1/admin/blobs/${digest(SIGN)}`)).text(), SIGN);
+  assert.equal((await f.review("collection/bob/neon-nights@1", "reject", { reason: "No" })).status, 200);
+  assert.deepEqual(kept(f), before);
+  assert.deepEqual(listed(f), before);
+  assert.equal((await f.review("collection/bob/neon-nights@1", "reject", { reason: "No" })).status, 409);
+
+  // What is on show stays, and so does a file an update has in common with it.
+  await f.approve(ada, NIGHTS);
+  assert.equal((await f.submit(ada, { ...NIGHTS, ...poster(300) })).status, 202);
+  assert.equal((await f.submit(ada, { ...NIGHTS, title: "Again", uploads: {} })).status, 202);
+  assert.deepEqual(kept(f), [...before, digest(SIGN), digest(POSTER)].sort());
+  assert.equal((await f.call(blobPath(digest(SIGN)))).status, 200);
+  // As does one a postcard is made of.
+  const lamp = `${SIGN}// lamp\n`;
+  assert.equal((await f.submit(bob, { ...BUILT_IN_ONLY, slug: "lamp", items: [{ ...look(), shader: "lamp", preset: null, source: digest(lamp) }], uploads: upload(lamp) })).status, 202);
+  f.sqlite.exec(`INSERT INTO artists (id, verified_email, name) VALUES ('b', 'b@example.com', 'B');
+    INSERT INTO artifacts (id, kind, artist_id, approval, listing, title) VALUES ('${"a".repeat(64)}', 'piece', 'b', 'pending', 'private', 'Lamp');
+    INSERT INTO revisions (id, canonical_json) VALUES ('${"a".repeat(64)}', '{}');
+    INSERT INTO revision_blobs (artifact_id, sha256, role, content_type) VALUES ('${"a".repeat(64)}', '${digest(lamp)}', 'source', 'text/plain')`);
+  assert.equal((await f.review("collection/bob/lamp@1", "reject", { reason: "No" })).status, 200);
+  assert.ok(f.contents.has(digest(lamp)));
+});
+
+test("a file sent again while it is being deleted is there afterwards", async (t) => {
+  const f = platform(t);
+  const ada = await f.account("ada"), bob = await f.account("bob");
+  const { head, delete: remove } = f.env.MEDIA;
+  // Bob's arrives when her rows are gone and her bytes are not.
+  assert.equal((await f.submit(ada, NIGHTS)).status, 202);
+  f.env.MEDIA.delete = async (ids) => {
+    f.env.MEDIA.delete = remove;
+    assert.equal((await f.submit(bob, NIGHTS)).status, 202);
+    remove(ids);
+  };
+  assert.equal((await f.review(`${ID}@1`, "reject", { reason: "No" })).status, 200);
+  assert.ok(f.contents.has(digest(SIGN)) && f.contents.has(digest(POSTER)));
+
+  // Hers finds his bytes there, and then they go.
+  f.env.MEDIA.head = async (id) => {
+    f.env.MEDIA.head = head;
+    const found = head(id);
+    assert.equal((await f.review("collection/bob/neon-nights@1", "reject", { reason: "No" })).status, 200);
+    assert.ok(!f.contents.has(id));
+    return found;
+  };
+  assert.equal((await f.submit(ada, NIGHTS)).status, 202);
+  assert.ok(f.contents.has(digest(SIGN)) && f.contents.has(digest(POSTER)));
+  assert.deepEqual(kept(f), listed(f));
+});
+
+test("an account can only send so much in a day, the same listing again included", async (t) => {
+  const f = platform(t);
+  const ada = await f.account("ada"), bob = await f.account("bob");
+  for (let i = 0; i < 50; i++) assert.equal((await f.submit(ada, BUILT_IN_ONLY)).status, 202);
+  await refused(await f.submit(ada, BUILT_IN_ONLY), 429, /today/);
+  assert.equal((await f.submit(bob, BUILT_IN_ONLY)).status, 202);
+  f.sqlite.exec("UPDATE listing_versions SET created_at = '2026-01-01T00:00:00.000Z'");
+  assert.equal((await f.submit(ada, BUILT_IN_ONLY)).status, 202);
+});
+
+test("the queue comes in pages, oldest first, and one handle can be shut out of it", async (t) => {
+  const f = platform(t);
+  const users = await Promise.all(Array.from({ length: 6 }, (_, i) => f.account(`user-${i}`)));
+  for (const user of users) for (let i = 0; i < 10; i++) assert.equal((await f.submit(user, { ...BUILT_IN_ONLY, slug: `set-${i}` })).status, 202);
+  const page = async (query = "") => (await f.admin(`/api/v1/admin/queue${query}`)).json();
+  const first = await page(), rest = await page(`?cursor=${first.next}`);
+  assert.deepEqual([first.queue.length, first.waiting, rest.queue.length, rest.next], [50, 60, 10, null]);
+  assert.deepEqual(Object.keys(first.queue[0]), ["target", "id", "live", "title", "items", "sources", "submittedAt"]);
+  assert.deepEqual([first.queue[0].items, first.queue[0].sources], [1, 0]);
+  const all = [...first.queue, ...rest.queue];
+  assert.equal(new Set(all.map((entry) => entry.target)).size, 60);
+  assert.deepEqual(all, [...all].sort((a, b) => a.submittedAt < b.submittedAt ? -1 : a.submittedAt > b.submittedAt ? 1 : a.id < b.id ? -1 : 1));
+  assert.deepEqual((await page("?owner=user-3")).queue.map((entry) => entry.id).sort(), Array.from({ length: 10 }, (_, i) => `collection/user-3/set-${i}`));
+  await refused(await f.admin("/api/v1/admin/queue?cursor=nonsense"), 400);
+  await refused(await f.call("/api/v1/listings?sort=queue"), 400);
+  await refused(await f.admin("/api/v1/admin/queue?target=collection/user-3/set-1@9"), 404, /not waiting/);
+
+  const { origin, server } = await listen(f);
+  t.after(() => server.close());
+  const run = async (...args) => (await promisify(execFile)(process.execPath, [fileURLToPath(new URL("../scripts/review.mjs", import.meta.url)), ...args],
+    { env: { ...process.env, LERP_ORIGIN: origin, LERP_ADMIN_TOKEN: SECRET } })).stdout;
+  assert.match(await run(), /\n60 waiting\n$/);
+  assert.match(await run("list", "user-3"), /\n10 waiting\n$/);
+  assert.match(await run("block", "user-3", "Not", "again"), /10 rejected/);
+  assert.equal((await page()).waiting, 50);
+  assert.equal((await (await users[3]("/api/v1/me/listings")).json()).listings[0].reason, "Not again");
+  await refused(await f.submit(users[3], BUILT_IN_ONLY), 403);
+  assert.equal((await f.opine(users[3], "collection/lerping/scenes", 1)).status, 200);
+  await run("unblock", "user-3");
+  assert.equal((await f.submit(users[3], BUILT_IN_ONLY)).status, 202);
+  await assert.rejects(run("block", "nobody", "x"), /Nobody has that handle/);
+
+  // Full, for everyone; but what is already in it can still be corrected.
+  f.sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 449)
+    INSERT INTO listings (id, kind, owner, slug, account_id) SELECT 'collection/flood/s-' || i, 'collection', 'flood', 's-' || i, (SELECT id FROM accounts LIMIT 1) FROM n;
+    INSERT INTO listing_versions (listing_id, version, state, title, summary, items, created_at) SELECT id, 1, 'pending', 'x', '', '[]', '2026-01-01' FROM listings WHERE owner = 'flood'`);
+  await refused(await f.submit(users[3], { ...BUILT_IN_ONLY, slug: "one-more" }), 429, /full/);
+  assert.equal((await f.submit(users[3], BUILT_IN_ONLY)).status, 202);
+});
+
+test("a community screensaver installs like a collection, and shares its name with none of its author's", async (t) => {
+  const f = platform(t);
+  const ada = await f.account("ada"), bob = await f.account("bob");
+  const single = { ...NIGHTS, kind: "screensaver", items: [NIGHTS.items[1]] };
+  await f.approve(ada, { ...single, slug: "sign" });
+  const counted = await bob("/api/v1/installs/screensaver/ada/sign", { method: "POST" });
+  assert.deepEqual([counted.status, await counted.json()], [200, { ...COUNTS, installs: 1 }]);
+  assert.equal((await f.read("/api/v1/listings/screensaver/ada/sign")).counts.installs, 1);
+
+  await refused(await f.submit(ada, { ...NIGHTS, slug: "sign" }), 409, /already have a screensaver called sign/);
+  assert.equal((await f.submit(ada, NIGHTS)).status, 202);
+  await refused(await f.submit(ada, single), 409, /already have a collection called neon-nights/);
+  assert.equal((await f.submit(bob, single)).status, 202, "somebody else's is another name");
+  assert.throws(() => f.sqlite.exec("INSERT INTO listings (id, kind, owner, slug, account_id) SELECT 'screensaver/ada/neon-nights', 'screensaver', 'ada', 'neon-nights', id FROM accounts LIMIT 1"), /constraint/);
 });
 
 test("seeding twice changes nothing; seeding a change keeps votes and retires what is gone", async (t) => {
@@ -615,7 +759,8 @@ test("review.mjs works the queue from a terminal", async (t) => {
   assert.deepEqual(readFileSync(`${folder}/poster.jpg`), POSTER);
   assert.match(await run("reject", `${ID}@1`, "Poster", "is", "not", "yours"), /Rejected/);
   assert.equal((await (await ada("/api/v1/me/listings")).json()).listings[0].reason, "Poster is not yours");
-  await assert.rejects(run("approve", ID), /not waiting/);
+  await assert.rejects(run("approve", `${ID}@1`), /not waiting/);
+  await assert.rejects(run("approve", ID), /Name the version too/);
   await assert.rejects(run("nonsense"), /usage/);
   await f.approve(ada, BUILT_IN_ONLY);
   await f.call("/api/v1/reports", { body: { target: ID, reason: "Copied" } });

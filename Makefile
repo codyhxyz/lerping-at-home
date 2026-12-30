@@ -11,7 +11,8 @@ SAVER_SRC  := Sources/Saver/LerpSaverView.swift
 # and no app in them. CommunityLive.swift is the one that ties the client to it.
 COMMUNITY  := $(filter-out %/CommunityLive.swift,$(wildcard Sources/Playground/Community*.swift))
 PREVIEW    := $(wildcard Sources/Preview/*.swift) $(COMMUNITY) \
-	Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift
+	Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift \
+	Sources/Playground/ImportReview.swift
 PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
 

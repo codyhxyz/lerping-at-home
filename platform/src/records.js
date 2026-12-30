@@ -20,6 +20,16 @@ export class HTTPError extends Error {
 export function check(condition, message, status = 400) {
   if (!condition) throw new HTTPError(status, message);
 }
+// R2 has no transaction with D1, so bytes land first, and nobody can reach them
+// until a row that may be shown names them. Call this again once the rows are
+// in: a submission that lost the same file may have been deleting it meanwhile
+// (`drop` in listings.js).
+export async function store(env, files) {
+  await Promise.all(files.map(async ({ digest, bytes }) => {
+    if (!await env.MEDIA.head(digest)) await env.MEDIA.put(digest, bytes, { onlyIf: { etagDoesNotMatch: "*" } });
+  }));
+}
+
 export async function rate(binding, key) {
   if (binding) check((await binding.limit({ key })).success, "Please wait and try again", 429);
 }

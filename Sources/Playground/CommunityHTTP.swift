@@ -12,7 +12,7 @@ enum CommunityError: LocalizedError, Equatable {
     case shader(String, String)
     case poster
     case nothingToInstall(String)
-    case notACollection
+    case builtIn
     case busy(String)
     case handle
     /// A file of ours that is there and cannot be read.
@@ -26,7 +26,7 @@ enum CommunityError: LocalizedError, Equatable {
         case let .shader(name, problem): return "\(name) \(problem)."
         case .poster: return "The poster is not a JPEG of 1 MiB or less."
         case let .nothingToInstall(title): return "Nothing in \(title) runs in this version."
-        case .notACollection: return "Only a community collection can be installed."
+        case .builtIn: return "It comes with the app."
         case let .busy(name): return "\(name) is still being installed."
         case .handle: return "A handle is 2 to 40 lowercase letters, digits and hyphens."
         case let .file(name): return "\(name) cannot be read."
@@ -156,7 +156,7 @@ final class CommunityHTTP: Sendable {
         return try Self.decode(Community.Counts.self, from: data)
     }
 
-    func countInstall(of id: LerpCollectionID, token: String) async throws -> Community.Counts {
+    func countInstall(of id: Community.ListingID, token: String) async throws -> Community.Counts {
         try Self.decode(Community.Counts.self, from: try await send("POST", "/api/v1/installs/\(id)", token: token))
     }
 
@@ -173,7 +173,7 @@ final class CommunityHTTP: Sendable {
         let data = try await send("GET", "/api/v1/me/listings", token: token)
         let listings = try Self.decode(Answer.self, from: data).listings.map {
             Community.Submitted(id: $0.id, title: Community.plainText($0.title), state: $0.state,
-                                reason: $0.reason.map(Community.plainText))
+                                reason: $0.reason.map(Community.plainText), live: $0.live)
         }
         guard Set(listings.map(\.id)).count == listings.count else { throw CommunityError.unreadable }
         return listings

@@ -27,8 +27,9 @@ final class DiscoverCommunity: NSView, DiscoverPage {
     }
 
     var onOpen: ((DiscoverItem) -> Void)?
-    /// Publish a collection. Without this there is no button for it.
-    var onPublish: (() -> Void)?
+    /// Publish a collection, or the screensaver named.
+    var onPublish: ((_ screensaver: String?) -> Void)?
+    var onSubmissions: (() -> Void)?
 
     private let model: DiscoverModel
     private let kind = NSSegmentedControl(labels: ["Collections", "Screensavers"], trackingMode: .selectOne,
@@ -36,6 +37,8 @@ final class DiscoverCommunity: NSView, DiscoverPage {
     private let order = NSSegmentedControl(labels: Order.allCases.map(\.title), trackingMode: .selectOne,
                                            target: nil, action: nil)
     private let search = NSSearchField()
+    private lazy var publish = Chrome.button("Publish…", target: self, action: #selector(pressedPublish))
+    private lazy var submissions = Chrome.button("My Submissions…", target: self, action: #selector(pressedSubmissions))
     private let strip = CollectionStripView()
     private let notice = CollectionNoticeView()
 
@@ -78,13 +81,13 @@ final class DiscoverCommunity: NSView, DiscoverPage {
         strip.onTail = { [weak self] in self?.loadMore(retrying: true) }
         notice.onPress = { [weak self] in
             guard let self else { return }
-            if case .failed = phase { reload() } else { onPublish?() }
+            if case .failed = phase { reload() } else { onPublish?(nil) }
         }
 
         let results = NSView()
         results.fill(with: strip)
         results.fill(with: notice)
-        let stack = NSStackView(views: [FlowBar([kind, order], filling: search), results])
+        let stack = NSStackView(views: [FlowBar([kind, order, publish, submissions], filling: search), results])
         stack.orientation = .vertical
         stack.alignment = .width
         stack.spacing = 0
@@ -106,7 +109,7 @@ final class DiscoverCommunity: NSView, DiscoverPage {
         // Asked for once the user is here, and remembered for the built-in
         // pages. They are blank without it, which is all there is to say.
         let community = model.community
-        let builtIn = model.catalog.shaders.compactMap(Community.ListingID.init(builtIn:))
+        let builtIn = model.catalog.shipped.compactMap(Community.ListingID.init(builtIn:))
             + model.collections.map(\.id).filter(\.path.isBuiltIn)
         Task { _ = try? await community.counts(for: builtIn) }
     }
@@ -212,6 +215,7 @@ final class DiscoverCommunity: NSView, DiscoverPage {
     }
 
     private func show() {
+        publish.isEnabled = shownKind == .collection || !own.isEmpty
         var tail: CollectionNotice?
         notice.notice = nil
         switch phase {
@@ -237,8 +241,28 @@ final class DiscoverCommunity: NSView, DiscoverPage {
         if !query.isEmpty { return .message("No results", button: nil) }
         if shownOrder == .favorites { return .message("No favorites", button: nil) }
         guard shownKind == .collection else { return .message("No screensavers yet", button: nil) }
-        return .message("No collections yet", button: onPublish == nil ? nil : "Publish…")
+        return .message("No collections yet", button: "Publish…")
     }
+
+    // MARK: Publishing
+
+    /// The screensavers the user could publish.
+    private var own: [LerpShader] { model.catalog.shaders.filter { $0.origin == .personal } }
+
+    @objc private func pressedPublish() {
+        guard shownKind == .screensaver else { onPublish?(nil); return }
+        let menu = NSMenu()
+        for shader in own {
+            let item = menu.addItem(withTitle: shader.cardTitle, action: #selector(choseScreensaver), keyEquivalent: "")
+            item.target = self
+            item.representedObject = shader.name
+        }
+        menu.popUp(positioning: nil, at: NSPoint(x: 0, y: publish.isFlipped ? publish.bounds.maxY + 4 : -4), in: publish)
+    }
+
+    @objc private func choseScreensaver(_ sender: NSMenuItem) { onPublish?(sender.representedObject as? String) }
+
+    @objc private func pressedSubmissions() { onSubmissions?() }
 
     // MARK: Cards
 

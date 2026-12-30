@@ -9,7 +9,7 @@ enum CollectionsSnapshot {
             PreviewMain.fail("--collections-snapshot needs a path")
         }
         guard let directory = ShaderLocations.repoShaderDirectory() else { PreviewMain.fail("no Sources/Shaders here") }
-        let catalog = LerpCollectionCatalog(shaders: LerpShaderFolders(builtIn: [directory]).shaders(), downloads: [])
+        let catalog = LerpShaderFolders(builtIn: [directory]).catalog()
         let (width, height) = PreviewMain.size(args, default: (960, 780))
         let folder = PreviewMain.flagValue(args, "--posters").map { URL(fileURLWithPath: $0, isDirectory: true) }
         let installed = Set((PreviewMain.flagValue(args, "--installed") ?? "").split(separator: ",").map(String.init))

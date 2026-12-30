@@ -57,12 +57,13 @@ export function fixture(t) {
   };
   const contents = new Map();
   const env = {
-    DB, ACCESS_ISSUER: ISSUER, ACCESS_AUDIENCE: AUDIENCE, ADMIN_TOKEN: SECRET,
+    DB, ACCESS_ISSUER: ISSUER, ACCESS_AUDIENCE: AUDIENCE, ADMIN_TOKEN: SECRET, SUBMISSIONS_A_DAY: "50",
     MEDIA: {
       put(id, bytes, options) {
         assert.equal(options.onlyIf.etagDoesNotMatch, "*");
         if (!contents.has(id)) contents.set(id, Buffer.from(bytes));
       },
+      delete(ids) { for (const id of ids) contents.delete(id); },
       head(id) { return contents.has(id) ? { size: contents.get(id).length } : null; },
       get(id, options) {
         const bytes = contents.get(id);

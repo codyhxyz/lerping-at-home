@@ -147,6 +147,8 @@ public final class RotationTile: NSView {
     /// popover answers "where am I?" as well as "what is there?".
     public var isCurrent = false { didSet { if isCurrent != oldValue { redraw() } } }
     private var isHot = false { didSet { if isHot != oldValue { redraw() } } }
+    /// The keys go here, and it was the keys that brought them.
+    private var isFocused = false { didSet { if isFocused != oldValue { redraw() } } }
 
     /// True while the shared live view is parented in this tile.
     public private(set) var isPlaying = false {
@@ -235,6 +237,31 @@ public final class RotationTile: NSView {
         }
     }
 
+    // MARK: Keys
+
+    /// One outside the Library, that a click would open. The Library's grid
+    /// moves between its own.
+    public override var acceptsFirstResponder: Bool { !showsRotationBadge && isLive && onOpen != nil }
+
+    public override func becomeFirstResponder() -> Bool {
+        isFocused = NSApp.currentEvent?.type == .keyDown
+        scrollToVisible(bounds.insetBy(dx: 0, dy: -12))
+        return true
+    }
+
+    public override func resignFirstResponder() -> Bool {
+        isFocused = false
+        return true
+    }
+
+    public override func keyDown(with event: NSEvent) {
+        let opens = event.specialKey == .carriageReturn || event.specialKey == .enter || event.charactersIgnoringModifiers == " "
+        guard opens, isFocused, let onOpen, event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else {
+            return super.keyDown(with: event)
+        }
+        onOpen(entry)
+    }
+
     // MARK: The live preview
 
     /// Where the shared live view goes, and where the still is drawn — the same
@@ -308,19 +335,19 @@ public final class RotationTile: NSView {
 
     // MARK: Accessibility
 
-    /// A card is a button that happens to be a picture. Pressing it opens; the
-    /// badge's toggle is its show-menu action, so both are reachable without a
-    /// mouse.
+    /// A card is a button that happens to be a picture, and with nothing to open
+    /// only the picture. Pressing it opens; the badge's toggle is its show-menu
+    /// action, so both are reachable without a mouse.
     public override func isAccessibilityElement() -> Bool { true }
-    public override func accessibilityRole() -> NSAccessibility.Role? { .button }
+    public override func accessibilityRole() -> NSAccessibility.Role? { onOpen == nil ? .image : .button }
     public override func accessibilityLabel() -> String? {
         lookLabel + (showsRotationBadge && !isOn ? " (not in the \(place))" : "")
     }
     public override func accessibilityValue() -> Any? { showsRotationBadge ? (isOn ? 1 : 0) : nil }
     public override func isAccessibilityEnabled() -> Bool { isLive }
     public override func accessibilityPerformPress() -> Bool {
-        guard isLive else { return false }
-        onOpen?(entry)
+        guard isLive, let onOpen else { return false }
+        onOpen(entry)
         return true
     }
     public override func accessibilityPerformShowMenu() -> Bool {
@@ -371,6 +398,13 @@ public final class RotationTile: NSView {
             (isHot ? NSColor.secondaryLabelColor : .separatorColor).setStroke()
             path.lineWidth = 1
             path.stroke()
+            if isFocused {
+                NSColor.keyboardFocusIndicatorColor.setStroke()
+                let ring = NSBezierPath(roundedRect: frame.insetBy(dx: -2.5, dy: -2.5),
+                                        xRadius: Self.cornerRadius + 2.5, yRadius: Self.cornerRadius + 2.5)
+                ring.lineWidth = 3
+                ring.stroke()
+            }
             return
         }
 

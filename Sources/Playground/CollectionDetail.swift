@@ -7,17 +7,23 @@ import AppKit
 /// compiled because somebody looked at a page.
 final class CollectionDetail: NSView, DiscoverPage {
     var onOpen: ((LerpRotationEntry) -> Void)?
+    /// The page of a screensaver that is not installed, and so cannot be opened.
+    var onOpenPage: ((DiscoverItem) -> Void)?
 
     let minimumSize = DiscoverController.oneCard
-    var firstView: NSView? { scroll }
+    /// Until the page is here, the tiles are those of the last one.
+    var firstView: NSView? { item == nil ? scroll : cells.first { $0.tile.acceptsFirstResponder }?.tile ?? scroll }
 
     private struct Cell {
         let tile: RotationTile
         let opinion: OpinionControl?
     }
 
+    /// Has the tiles in it, and hears the keys they have no use for.
     private final class Page: NSView {
+        var onKey: ((NSEvent) -> Bool)?
         override var isFlipped: Bool { true }
+        override func keyDown(with event: NSEvent) { if onKey?(event) != true { super.keyDown(with: event) } }
     }
 
     private let model: DiscoverModel
@@ -34,6 +40,7 @@ final class CollectionDetail: NSView, DiscoverPage {
     private let problem = CollectionDetail.words(size: 12, EditorTheme.error)
     private let control = CollectionControlView()
     private let opinion: OpinionControl
+    private lazy var link = Chrome.button("Copy Link", target: self, action: #selector(copyLink))
 
     private var id: Community.ListingID?
     private var item: DiscoverItem?
@@ -52,7 +59,9 @@ final class CollectionDetail: NSView, DiscoverPage {
         scroll.autohidesScrollers = NSScroller.preferredScrollerStyle == .overlay
         scroll.documentView = page
         scroll.contentView.postsBoundsChangedNotifications = true
-        [poster, title, byline, summary, problem, control, opinion].forEach(page.addSubview)
+        [poster, title, byline, summary, problem, control, opinion, link].forEach(page.addSubview)
+        link.controlSize = .regular
+        page.onKey = { [weak self] in self?.move(with: $0) ?? false }
         fill(with: scroll)
         fill(with: notice)
         control.onPress = { [weak self] in
@@ -107,6 +116,7 @@ final class CollectionDetail: NSView, DiscoverPage {
                 guard !Task.isCancelled else { return }
                 item = found
                 showItem()
+                if let now = window?.firstResponder, now === window || now === scroll { window?.makeFirstResponder(firstView) }
             } catch {
                 guard !Task.isCancelled else { return }
                 notice.notice = .message(error.localizedDescription, button: "Retry")
@@ -119,6 +129,7 @@ final class CollectionDetail: NSView, DiscoverPage {
         notice.notice = nil
         scroll.isHidden = false
         opinion.listing = id
+        link.title = "Copy Link"
         refresh()
         model.posters.find(for: item, in: model.catalog) { [weak self] in
             if self?.id == id { self?.poster.poster = $0 }
@@ -161,6 +172,7 @@ final class CollectionDetail: NSView, DiscoverPage {
 
     private func makeCells(_ pieces: [(LerpCollectionItem, LerpShader?)]) {
         preview.stop()
+        let focused = cells.firstIndex { $0.tile === window?.firstResponder }
         cells.forEach {
             $0.tile.removeFromSuperview()
             $0.opinion?.removeFromSuperview()
@@ -186,22 +198,69 @@ final class CollectionDetail: NSView, DiscoverPage {
                 else { preview.leave(tile) }
             }
             if model.isInWorkspace(shader) { tile.onOpen = { [weak self] in self?.onOpen?($0) } }
+            else if let page = model.page(of: shader.name), page.id != id {
+                tile.onOpen = { [weak self] _ in self?.onOpenPage?(page) }
+            }
             // One that came inside a collection has no page of its own to be
             // voted on, and the presets of one screensaver share its page.
-            guard id?.kind == .collection, let listing = Community.ListingID(builtIn: shader) else {
+            guard id?.kind == .collection, let listing = model.page(of: shader.name)?.id else {
                 return Cell(tile: tile, opinion: nil)
             }
             let opinion = OpinionControl(model.community, listing: listing)
             page.addSubview(opinion)
             return Cell(tile: tile, opinion: opinion)
         }
+        if let focused, cells.indices.contains(focused) { window?.makeFirstResponder(cells[focused].tile) }
         thumbnails.start(jobs, onImage: { entry, image in waiting[entry]?.forEach { $0.image = image } },
                          onProgress: { _, _ in }, onFinished: {})
     }
 
     @objc private func scrolled() { preview.stop() }
 
+    @objc private func copyLink() {
+        guard let id else { return }
+        NSPasteboard.general.clearContents()
+        guard NSPasteboard.general.setString(PublishDraft.link(to: id).absoluteString, forType: .string) else {
+            return NSSound.beep()
+        }
+        link.title = "Copied"
+        needsLayout = true
+    }
+
+    // MARK: Keys
+
+    /// From tile to tile. False for a key that is not about that.
+    private func move(with event: NSEvent) -> Bool {
+        let tiles = cells.map(\.tile)
+        guard let here = tiles.firstIndex(where: { $0 === window?.firstResponder }),
+              event.modifierFlags.isDisjoint(with: [.command, .control, .option]) else { return false }
+        let step: Int
+        switch event.specialKey {
+        case .leftArrow?: step = -1
+        case .rightArrow?: step = 1
+        case .upArrow?: step = -columns
+        case .downArrow?: step = columns
+        case .home?: step = -here
+        case .end?: step = tiles.count - 1 - here
+        default: return false
+        }
+        // Past those there is nothing to open. At the end it stays, and the
+        // ring shows where that is.
+        var next = here + step
+        while tiles.indices.contains(next), !tiles[next].acceptsFirstResponder { next += step.signum() }
+        let tile = tiles.indices.contains(next) ? tiles[next] : tiles[here]
+        if tile === tiles[here] { window?.makeFirstResponder(nil) }
+        window?.makeFirstResponder(tile)
+        return true
+    }
+
     // MARK: Layout
+
+    private static let tileGap: CGFloat = 18
+    private var columns: Int {
+        let gap = Self.tileGap
+        return max(1, Int((scroll.contentSize.width - 48 + gap) / (RotationTile.size(width: 150).width + gap)))
+    }
 
     override func layout() {
         super.layout()
@@ -223,16 +282,19 @@ final class CollectionDetail: NSView, DiscoverPage {
             y = field.frame.maxY + below
         }
         y += 8
-        let button = control.intrinsicContentSize, pill = opinion.fittingSize
-        control.frame = NSRect(x: x, y: y, width: button.width, height: button.height)
-        let isBeside = button.width + 12 + pill.width <= column
-        opinion.frame = NSRect(x: isBeside && button.width > 0 ? x + button.width + 12 : x,
-                               y: isBeside ? y + ((button.height - pill.height) / 2).rounded() : y + button.height + 10,
-                               width: pill.width, height: pill.height)
-        y = max(poster.frame.maxY, control.frame.maxY, opinion.frame.maxY) + 28
+        // In a row, and on another when the column is too thin for it.
+        let buttons = [(control, control.intrinsicContentSize), (opinion, opinion.fittingSize), (link, link.fittingSize)]
+            as [(NSView, NSSize)]
+        let line = buttons.map(\.1.height).max()!
+        var left = x
+        for (view, size) in buttons where size.width > 0 {
+            if left > x, left + size.width > x + column { (left, y) = (x, y + line + 10) }
+            view.frame = NSRect(x: left, y: y + ((line - size.height) / 2).rounded(), width: size.width, height: size.height)
+            left += size.width + 12
+        }
+        y = max(poster.frame.maxY, y + line) + 28
 
-        let gap: CGFloat = 18, tile = RotationTile.size(width: 150)
-        let columns = max(1, Int((room + gap) / (tile.width + gap)))
+        let gap = Self.tileGap, tile = RotationTile.size(width: 150), columns = columns
         let hasOpinions = cells.contains { $0.opinion != nil }
         let row = tile.height + (hasOpinions ? PlayerStyle.height + 6 : 0) + gap
         for (index, cell) in cells.enumerated() {

@@ -10,11 +10,21 @@ public struct RotationProfile: Equatable, Identifiable, Sendable {
         case automatic, closed
     }
 
+    /// All a profile says about one shader.
+    public struct Picks: Equatable, Sendable {
+        var disabled: Set<LerpRotationEntry>
+        var roster: [String]?
+    }
+
     public let id: UUID
     public internal(set) var name: String
     public let admission: Admission
     public internal(set) var disabled: Set<LerpRotationEntry>
     public internal(set) var roster: [String: [String]]
+    /// The user's own picks in each built-in shader that is here only because a
+    /// download lists looks of it. Until it leaves, or its own collection comes,
+    /// `disabled` and `roster` say what plays of it and these wait their turn.
+    public internal(set) var kept: [String: Picks] = [:]
 
     public init(id: UUID = UUID(), name: String, admission: Admission,
                 disabled: Set<LerpRotationEntry> = [], roster: [String: [String]] = [:]) {
@@ -105,7 +115,11 @@ public struct LerpRotationState: Equatable, Sendable {
     /// A selection has no say in a shader it did not discover, so what the
     /// profile recorded about one — removed with its collection, or simply not
     /// on disk today — stays, whoever is writing and however often.
-    mutating func adopt(_ selection: LerpRotationSelection) { adopt(selection, at: activeIndex) }
+    mutating func adopt(_ selection: LerpRotationSelection) {
+        let before = activeProfile
+        adopt(selection, at: activeIndex)
+        carry(selection, since: before, at: activeIndex)
+    }
 
     private mutating func adopt(_ selection: LerpRotationSelection, at index: Int) {
         let seen = Set(selection.discovered.map(\.shader))
@@ -114,6 +128,26 @@ public struct LerpRotationState: Equatable, Sendable {
             .union(before.disabled.filter { !seen.contains($0.shader) })
         profiles[index].roster = selection.roster.filter { seen.contains($0.key) }
             .merging(before.roster.filter { !seen.contains($0.key) }) { now, _ in now }
+    }
+
+    /// Makes what the user just changed of a borrowed shader's looks in the picks
+    /// kept for them too, so that it outlasts the download it was changed under.
+    private mutating func carry(_ selection: LerpRotationSelection, since before: RotationProfile, at index: Int) {
+        guard !before.kept.isEmpty else { return }
+        let old = LerpRotation.selection(discovered: selection.discovered, in: before)
+        for (shader, picks) in before.kept {
+            let looks = selection.looks(of: shader), whole = LerpRotationEntry.wholeShader(shader)
+            let was = old.disabled.filter { $0.shader == shader }, now = selection.disabled.filter { $0.shader == shader }
+            let started = looks.filter { selection.plays($0) && !old.plays($0) }
+            guard !looks.isEmpty, was != now || !started.isEmpty else { continue }
+            var mine = before
+            mine.disabled = was.contains(whole) && !now.contains(whole) ? picks.disabled.subtracting([whole]) : picks.disabled
+            mine.roster = picks.roster.map { [shader: $0] } ?? [:]
+            var own = LerpRotation.selection(discovered: looks, in: mine)
+            for look in started { own.addExactLook(look) }
+            own.setLooks(now.subtracting(was), on: false)
+            profiles[index].kept[shader] = .init(disabled: own.disabled, roster: own.roster[shader])
+        }
     }
 
     // The store executes these mutations as one read/modify/write. Keeping the
@@ -158,6 +192,12 @@ public struct LerpRotationState: Equatable, Sendable {
                                catalog: [LerpRotationEntry]) throws {
         let index = try profileIndex(id)
         guard !look.isWholeShader, catalog.contains(look) else { throw RotationProfileError.unknownLook(look.key) }
+        let before = profiles[index]
+        turnOn(look, at: index, catalog: catalog)
+        carry(LerpRotation.selection(discovered: catalog, in: profiles[index]), since: before, at: index)
+    }
+
+    private mutating func turnOn(_ look: LerpRotationEntry, at index: Int, catalog: [LerpRotationEntry]) {
         let previous = profiles[index]
         var selection = LerpRotation.selection(discovered: catalog, in: previous)
         guard !selection.plays(look) else { return }
@@ -183,9 +223,18 @@ public struct LerpRotationState: Equatable, Sendable {
     // MARK: Collections
 
     /// Whether a collection is in the workspace. With a record from before
-    /// collections all of them are; with no record at all nothing was chosen.
+    /// collections all of them are; with no record at all, which lasts until the
+    /// first-launch window is answered, nothing was chosen.
     public func hasInstalled(_ id: LerpCollectionID, in catalog: LerpCollectionCatalog) -> Bool {
         collections?.contains(id) ?? (stored && catalog.collection(id) != nil)
+    }
+
+    /// Settles for all there is, which is what plays when nothing was chosen.
+    /// From here on everything counts as installed.
+    mutating func keepEverything(catalog: [LerpRotationEntry]) {
+        guard !stored else { return }
+        adopt(LerpRotation.selection(discovered: catalog, in: activeProfile))
+        stored = true
     }
 
     /// Puts a collection in the workspace and its looks in the rotation. The
@@ -205,37 +254,34 @@ public struct LerpRotationState: Equatable, Sendable {
         let start = collections ?? (stored ? LerpInstalledCollections.everything(in: catalog).removing(id)
                                            : LerpInstalledCollections())
         let after = start.adding(collection)
-        let shadersBefore = Set(catalog.shaders.installed(in: start).map(\.name))
-        let shadersElsewhere = Set(catalog.shaders.installed(in: after.removing(id)).map(\.name))
+        // A shader that was borrowed is as new to its own collection as one
+        // that was not here at all.
+        let shadersBefore = Set(catalog.shaders.installed(in: start)
+            .filter { !(id.isBuiltIn && start.borrows($0)) }.map(\.name))
         let entries = catalog.shaders.installed(in: after).rotationEntries()
         let arriving = listed.filter { !shadersBefore.contains($0.shader) }
-        collections = after
+        let before: (listed: Set<LerpRotationEntry>, all: Set<LerpRotationEntry>)? = start.contains(id)
+            ? previous.flatMap { previous in
+                previous.collection(id).map {
+                    (Set(previous.looks(of: $0)), Set(previous.shaders.rotationEntries()))
+                }
+            } : nil
+        let staying = settle(from: start, to: after, catalog: catalog)
 
         if !id.isBuiltIn {
+            let shadersElsewhere = Set(catalog.shaders.installed(in: after.removing(id)).map(\.name))
             let shaders = Set(arriving.map(\.shader)), wanted = Set(listed)
-            let before: (listed: Set<LerpRotationEntry>, all: Set<LerpRotationEntry>)? = start.contains(id)
-                ? previous.flatMap { previous in
-                    previous.collection(id).map {
-                        (Set(previous.looks(of: $0)), Set(previous.shaders.rotationEntries()))
-                    }
-                } : nil
 
             // A download plays only what it lists. That holds in every playlist
             // a new shader would walk into, not just the one playing now. Of a
             // shader it already had, that is what the author has since added to
             // the file or taken off the list.
-            let unlisted = entries.filter { look in
+            switchOff(entries.filter { look in
                 if wanted.contains(look) { return false }
                 if shaders.contains(look.shader) { return true }
                 guard let before, !shadersElsewhere.contains(look.shader) else { return false }
                 return before.listed.contains(look) || !before.all.contains(look)
-            }
-            if !unlisted.isEmpty {
-                for index in profiles.indices where index == activeIndex || profiles[index].admission == .automatic {
-                    adopt(LerpRotation.selection(discovered: entries, in: profiles[index])
-                        .applying { $0.setLooks(unlisted, on: false) }, at: index)
-                }
-            }
+            }, among: entries)
 
             let turningOn: [LerpRotationEntry]
             if let before {
@@ -251,37 +297,93 @@ public struct LerpRotationState: Equatable, Sendable {
             } else {
                 turningOn = listed.filter { shadersElsewhere.contains($0.shader) }
             }
-            for look in turningOn { try addExactLook(look, toProfile: activeID, catalog: entries) }
+            for look in turningOn { turnOn(look, at: activeIndex, catalog: entries) }
         }
 
         // Earlier picks came back by themselves, off keys and roster having
         // stayed in the record. If none of what just arrived plays — all of it
         // was off, or a closed playlist has never heard of it — every shader of
         // it comes on, the way its own switch would turn it on: with the looks
-        // that were picked under the switch, or all of them if none were.
-        let expected = arriving.isEmpty ? listed : arriving
+        // that were picked under the switch, or all of them if none were. An
+        // update that brings no shader has nothing to turn on: if all of it is
+        // off, that is how the user wants it.
+        let expected = arriving.isEmpty && before == nil ? listed : arriving
         let selection = LerpRotation.selection(discovered: entries, in: activeProfile)
-        adopt(selection)
-        guard !expected.contains(where: selection.plays) else { return }
-        for looks in Dictionary(grouping: expected, by: \.shader).values {
-            let picked = looks.filter(selection.isPicked)
-            for look in picked.isEmpty ? looks : picked {
-                try addExactLook(look, toProfile: activeID, catalog: entries)
+        adopt(selection, at: activeIndex)
+        if !expected.isEmpty, !expected.contains(where: selection.plays) {
+            for looks in Dictionary(grouping: expected, by: \.shader).values {
+                let picked = looks.filter(selection.isPicked)
+                for look in picked.isEmpty ? looks : picked { turnOn(look, at: activeIndex, catalog: entries) }
             }
         }
+        for (index, look) in staying { turnOn(look, at: index, catalog: entries) }
     }
 
-    /// Takes a collection out of the workspace. No profile is touched: what was
-    /// picked inside it stays in the record for when it returns.
+    /// Takes a collection out of the workspace. What was picked inside it stays
+    /// in the record for when it returns.
     mutating func removeCollection(_ id: LerpCollectionID, catalog: LerpCollectionCatalog) throws {
         let start = collections ?? .everything(in: catalog)
         guard start.contains(id) else { return }
         let after = start.removing(id)
         let left = catalog.shaders.installed(in: after).rotationEntries()
-        guard !LerpRotation.selection(discovered: left, in: activeProfile).playable.isEmpty else {
+        var next = self
+        for (index, look) in next.settle(from: start, to: after, catalog: catalog) {
+            next.turnOn(look, at: index, catalog: left)
+        }
+        guard !LerpRotation.selection(discovered: left, in: next.activeProfile).playable.isEmpty else {
             throw RotationProfileError.lastCollection(catalog.collection(id)?.title ?? id.slug)
         }
+        self = next
+    }
+
+    /// Changes what is installed, and puts away or gives back the user's picks in
+    /// every built-in shader that is, or no longer is, here for a download alone.
+    ///
+    /// Returns what a download still here had playing in a shader whose picks were
+    /// given back, by profile: it goes on playing, once they have had their say.
+    private mutating func settle(from start: LerpInstalledCollections, to after: LerpInstalledCollections,
+                                 catalog: LerpCollectionCatalog) -> [(index: Int, look: LerpRotationEntry)] {
         collections = after
+        let listed = Set(catalog.downloads.filter { after.contains($0.id) }.flatMap(catalog.looks(of:)))
+        let entriesBefore = catalog.shaders.installed(in: start).rotationEntries()
+        let entries = catalog.shaders.installed(in: after).rotationEntries()
+
+        var staying: [(Int, LerpRotationEntry)] = []
+        for index in profiles.indices {
+            let profile = profiles[index]
+            let selection = LerpRotation.selection(discovered: entriesBefore, in: profile)
+            for (shader, picks) in profile.kept {
+                // One this Mac cannot run today goes by its name alone.
+                guard catalog.shaders.named(shader).map({ !after.borrows($0) }) ?? !after.names(shader) else { continue }
+                staying += entries.filter { $0.shader == shader && listed.contains($0) && selection.plays($0) }.map { (index, $0) }
+                profiles[index].disabled = profiles[index].disabled.filter { $0.shader != shader }.union(picks.disabled)
+                profiles[index].roster[shader] = picks.roster
+                profiles[index].kept[shader] = nil
+            }
+        }
+
+        let borrowed = catalog.shaders.filter(after.borrows)
+        for index in profiles.indices where admitsNew(index) {
+            for shader in borrowed where profiles[index].kept[shader.name] == nil {
+                profiles[index].kept[shader.name] = .init(
+                    disabled: profiles[index].disabled.filter { $0.shader == shader.name },
+                    roster: profiles[index].roster[shader.name])
+            }
+        }
+        let new = Set(borrowed.filter { !start.borrows($0) }.map(\.name))
+        switchOff(entries.filter { new.contains($0.shader) && !listed.contains($0) }, among: entries)
+        return staying
+    }
+
+    /// The playlist that is playing, and any that a new shader would walk into.
+    private func admitsNew(_ index: Int) -> Bool { index == activeIndex || profiles[index].admission == .automatic }
+
+    private mutating func switchOff(_ looks: [LerpRotationEntry], among entries: [LerpRotationEntry]) {
+        guard !looks.isEmpty else { return }
+        for index in profiles.indices where admitsNew(index) {
+            adopt(LerpRotation.selection(discovered: entries, in: profiles[index])
+                .applying { $0.setLooks(looks, on: false) }, at: index)
+        }
     }
 
     private func profileIndex(_ id: UUID) throws -> Int {
@@ -437,9 +539,12 @@ public enum LerpRotation {
                           let name = profile["name"] as? String,
                           let admission = (profile["admission"] as? String).flatMap(RotationProfile.Admission.init(rawValue:)),
                           let disabled = profile["disabled"] as? [String],
-                          let roster = profile["roster"] as? [String: [String]] else { return nil }
-                    return RotationProfile(id: id, name: name, admission: admission,
-                                           disabled: Set(disabled.map(LerpRotationEntry.init(key:))), roster: roster)
+                          let roster = profile["roster"] as? [String: [String]],
+                          let kept = picks(profile["kept"]) else { return nil }
+                    var read = RotationProfile(id: id, name: name, admission: admission,
+                                               disabled: Set(disabled.map(LerpRotationEntry.init(key:))), roster: roster)
+                    read.kept = kept
+                    return read
                 }
                 let ids = Set(profiles.map(\.id))
                 guard ids.count == records.count, ids.contains(id) else { return .unreadable }
@@ -465,6 +570,18 @@ public enum LerpRotation {
                                      disabled: Set(known).subtracting(enabled), roster: roster(of: known))
         }
         return .empty
+    }
+
+    /// A profile's `kept` field, or nil when it is there and is not one.
+    private static func picks(_ field: Any?) -> [String: RotationProfile.Picks]? {
+        guard let field else { return [:] }
+        guard let records = field as? [String: [String: [String]]] else { return nil }
+        var kept: [String: RotationProfile.Picks] = [:]
+        for (shader, record) in records {
+            guard let disabled = record["disabled"] else { return nil }
+            kept[shader] = .init(disabled: Set(disabled.map(LerpRotationEntry.init(key:))), roster: record["roster"])
+        }
+        return kept
     }
 
     /// An automatic profile re-expressed in today's keys: renames carried across,
@@ -603,8 +720,18 @@ public enum LerpRotation {
             "writer": state.writer,
             "activeID": state.activeID.uuidString,
             "profiles": state.profiles.map { profile in
-                ["id": profile.id.uuidString, "name": profile.name, "admission": profile.admission.rawValue,
-                 "disabled": profile.disabled.map(\.key).sorted(), "roster": profile.roster] as [String: Any]
+                var record: [String: Any] = [
+                    "id": profile.id.uuidString, "name": profile.name, "admission": profile.admission.rawValue,
+                    "disabled": profile.disabled.map(\.key).sorted(), "roster": profile.roster,
+                ]
+                if !profile.kept.isEmpty {
+                    record["kept"] = profile.kept.mapValues { picks in
+                        var kept = ["disabled": picks.disabled.map(\.key).sorted()]
+                        kept["roster"] = picks.roster
+                        return kept
+                    }
+                }
+                return record
             },
         ]
         // Written only once chosen. No version bump: a record without it means

@@ -1,8 +1,8 @@
 # Collections
 
 A collection is a named, ordered set of screensavers with a poster. It is what
-people install, share and vote on. A single screensaver can be published and
-voted on too, but collections are the front door.
+people install, share and vote on. A single screensaver can be published,
+installed and voted on too, but collections are the front door.
 
 This file is the contract between the app, the saver and the platform Worker.
 Change it first, then the code.
@@ -22,13 +22,17 @@ Change it first, then the code.
 `owner/slug`. Both match `^[a-z0-9][a-z0-9-]{0,38}[a-z0-9]$`. No dots, no
 slashes, no uppercase. `lerping` is the reserved owner of everything built in.
 A listing id adds the kind: `collection/lerping/scenes`,
-`screensaver/lerping/water`, `collection/ada/neon-nights`.
+`screensaver/lerping/water`, `collection/ada/neon-nights`. No collection and
+screensaver of one author share a slug: `owner/slug` alone names a download's
+folder, its shaders and its key in the record.
 
 ## Built-in collections
 
 One per shelf in `LerpShaderCategory.shelves`. A built-in shader belongs to the
 collection its own `// lerp-category:` line names, so a new shader joins without
-a table elsewhere. The table holds only what the files cannot say:
+a table elsewhere. That goes by the file the app ships. A copy the user saved
+over it is what opens and plays, and membership, votes and posters stay with the
+original. The table holds only what the files cannot say:
 
 | Collection | Tier | Summary | Cover |
 | --- | --- | --- | --- |
@@ -50,7 +54,8 @@ run is the one shown.
 Portrait, 2:3. A collection or a screensaver may supply an image; without one,
 the poster is the existing still of its cover look, rendered at 640×960 instead
 of 240×360. Same `RotationThumbnails` path and cache, larger recipe. The
-built-in covers are baked by `--thumbnails` next to the gallery stills. No
+built-in covers, the second of Scenes' included, are baked by `--thumbnails`
+next to the gallery stills. No
 poster binary goes in git, and nothing drawn with Minecraft's textures is ever
 uploaded: on the platform Scenes shows its second cover, and Minecraft none.
 
@@ -67,7 +72,8 @@ single assignment:
 - The value lists the shaders a downloaded collection brings, by name. It is
   empty for a built-in collection, whose shaders say so themselves.
 - **Absent means never chosen**: everything on disk is installed. That is every
-  user from before this feature, and a saver installed without the playground.
+  user from before this feature, everyone who closed the first-launch window
+  without installing anything, and a saver installed without the playground.
 - Once present, a shader is installed when any of these holds: it is in the
   user's personal `Shaders` folder; it is built in and its category's collection
   is a key; it is built in and has no known category; some key's list names it.
@@ -77,23 +83,41 @@ single assignment:
   the unfiltered list, for the Collections UI only.
 - The saver sets it from the record it already reads, before it discovers.
 
+A built-in shader that a download names while its own collection is not installed
+is **borrowed**. Each playlist it is in gains one optional field, which the saver
+has no use for:
+
+```
+"kept": { "water": { "disabled": ["water/Calm"], "roster": ["", "Deep"] } }
+```
+
+That is the user's own picks in it, put away. `disabled` and `roster` of the
+playlist go on being all there is to know about what plays.
+
 Rules for changing it (`RotationStore`, one locked read-modify-write each):
 
 1. **Installing adds to the rotation.** Earlier picks inside that collection
    come back as they were; if that leaves nothing of it playing, all of it does.
    In a `closed` playlist its looks are added explicitly.
 2. **A downloaded collection plays only the looks it lists.** Other looks of a
-   built-in shader it makes visible are switched off. Looks of a shader that was
-   already installed are not touched, except that the listed ones turn on.
-   Updating one leaves the user's picks in it alone: only what the author put on
-   the list or took off it changes.
+   built-in shader it borrows are switched off for as long as it does. When the
+   shader's own collection is installed, or the last download that names it
+   leaves, the picks put away come back, with what the user changed meanwhile.
+   Looks of a shader that was already installed are not touched, except that the
+   listed ones turn on. Updating one leaves the user's picks in it alone, all of
+   it switched off among them: only what the author put on the list or took off
+   it changes.
 3. **Removing never forgets.** The off keys and roster of a shader that is no
    longer installed stay in the record through any number of later writes, and
    apply again when it returns.
 4. **Removing may not empty the rotation.** It throws; nothing changes.
-5. **First choice.** With no record stored, installing X leaves only X. With a
-   record stored but no `collections`, everything on disk is already installed,
-   so the first change starts from all of it.
+5. **First choice.** Until the first-launch window is answered there is no
+   record, nothing is installed, and installing X leaves only X. Closing the
+   window without installing anything is an answer: the record is stored as it
+   stands, without `collections`. So is a launch with no record on a Mac where
+   the window was shown, or the app used, before. With a record but no
+   `collections`, everything on disk is already installed, so the first change
+   starts from all of it.
 6. A new built-in collection in an app update is not installed for someone who
    has chosen. A new shader in an installed collection is.
 
@@ -101,6 +125,8 @@ Rules for changing it (`RotationStore`, one locked read-modify-write each):
 installed as a violation, like any other switched-off look.
 
 ## Downloads
+
+A community screensaver installs as a collection of one, by the same steps.
 
 `~/Library/Application Support/Lerping/Collections/<owner>.<slug>/`
 
@@ -146,9 +172,10 @@ Nothing a stranger uploads is served to anyone but its author until it is
 approved: no text, no image, no source. Approval makes it listed. An update to a
 listing is reviewed too, and the approved version stays up meanwhile.
 `platform/scripts/review.mjs` is the queue. Reports and revocations work as they
-do for postcards. The app keeps its own copy of what it sent, in
-`~/Library/Application Support/Lerping/Submissions`, so a rejected listing can be
-corrected.
+do for postcards. The files of a version that is rejected, or replaced before it
+was reviewed, are deleted unless something else names them. The app keeps its own
+copy of what it sent, in `~/Library/Application Support/Lerping/Submissions`, so
+a rejected listing can be corrected. A blocked handle can vote and not publish.
 
 ## HTTP
 
@@ -164,11 +191,13 @@ Origin `https://lerping.codyh.xyz`. JSON, `no-store`. `Authorization: Bearer
 | `GET /api/v1/listings/<kind>/<owner>/<slug>` | | `Listing` |
 | `POST /api/v1/listings/counts` | | `{"ids": [≤200]}` to `{"counts": {id: Counts}}`. How built-ins get theirs. |
 | `PUT /api/v1/opinions/<kind>/<owner>/<slug>` | yes | `{"vote": -1\|0\|1, "favorite": bool}` to `Counts`. Idempotent. |
-| `POST /api/v1/installs/<owner>/<slug>` | yes | `Counts`. Counted once per account. |
+| `POST /api/v1/installs/<kind>/<owner>/<slug>` | yes | `Counts`. Counted once per account. |
 | `POST /api/v1/listings` | yes | `Submission` to `202 {"id", "state": "pending"}` |
-| `GET /api/v1/me/listings` | yes | `{"listings": [{"id","title","state","reason"}]}`, state `pending`, `approved` or `rejected` |
-| `GET /api/v1/admin/queue` | admin | Everything pending, with sources and poster digests |
+| `GET /api/v1/me/listings` | yes | `{"listings": [{"id","title","state","reason","live"}]}`, state `pending`, `approved` or `rejected`: the newest version's. `live` is whether any version is on show. |
+| `GET /api/v1/admin/queue?owner=&cursor=` | admin | `{"queue": [{"target","id","live","title","items": int,"sources": int,"submittedAt"}], "next": cursor or null, "waiting": int}`. Oldest first, 50 at a time. |
+| `GET /api/v1/admin/queue?target=` | admin | One submission, with its items, sources and poster digests |
 | `POST /api/v1/admin/reviews` | admin | `{"target", "decision": "approve"\|"reject", "reason"?}` |
+| `POST /api/v1/admin/blocks` | admin | `{"handle", "blocked": bool}` |
 | `GET /api/v1/admin/blobs/<hex>` | admin | Pending bytes, for the reviewer |
 | `GET /api/v1/admin/reports` | admin | Open reports. `POST {"id"}` resolves one. |
 | `GET /c/<owner>/<slug>`, `/s/<owner>/<slug>` | | Page with `og:` tags and the poster. The link people share. |
@@ -190,23 +219,26 @@ Submission {"kind","slug","title","summary","license": SPDX or null,"items": [It
 - For a community shader, `shader` is its short name; the app adds the
   `<owner>.<slug>.` prefix.
 - 1 to 100 items. Title ≤ 80 bytes, summary and item title ≤ 160, preset name
-  ≤ 120, poster JPEG ≤ 1 MiB. A submission is at most 9 MiB of JSON, and an
-  account has at most 10 waiting.
+  ≤ 120, poster JPEG ≤ 1 MiB. A submission is at most 9 MiB of JSON. An account
+  has at most 10 waiting and sends at most 50 a day, sending one again included,
+  and at most 500 wait in all.
 - Text has something in it to see, and no control, line break or mark that
   reorders what is around it. A preset name also has no quote, no other invisible
   character, and is not a path, `*` or `Defaults`.
 - `license` is SPDX. It may be null when no item has a `source`: a list of what
   the app ships has nothing in it to license.
 - A listing that never was, or is not approved, answers `404`; a withdrawn one
-  `410`. Only a community collection can be installed; a community screensaver is
-  a page to vote on.
+  `410`.
+- A slug the author already uses for the other kind is refused with `409`.
 - `lerp://collection/<owner>/<slug>` and `lerp://screensaver/<owner>/<slug>`
   open Discover on that listing. They never install anything by themselves.
 
 ## The interface
 
 Discover is one window with three tabs: **Collections**, **Community**,
-**Picks**. Picks is the editorial view that was there before, unchanged.
+**Picks**. Picks is the editorial view that was there before. A pick whose
+collection is not installed has that collection's Install button in place of
+Open in Tune and Add to Rotation.
 
 - Collections and Community show a strip of portrait cards that scrolls
   sideways and never vertically. The poster takes nearly the full height. Under
@@ -215,8 +247,15 @@ Discover is one window with three tabs: **Collections**, **Community**,
 - Recommended and Extras are separate, labelled runs of the strip.
 - The button says **Install** or **Remove**, and shows progress in between.
 - Clicking a poster opens the collection: its screensavers as tiles that play on
-  hover, each with its own like, dislike and favorite.
+  hover, each with its own like, dislike and favorite, and **Copy Link**. A tile
+  opens its screensaver in the editor, or that screensaver's page when it is not
+  installed. Tiles take the arrow keys, Return and Space.
+- Community's bar has **Publish…** and **My Submissions…**. Each of those that is
+  live has **Copy Link**, whatever became of its newest version.
+- An import of a look whose collection is not installed says which collection it
+  is in, and opens it.
 - First launch, with no rotation stored, shows the same strip in a small window
   titled **Install Collections**, which can be as narrow as one card. Its one
   button is **Install Recommended** until something is installed, then **Done**.
+  Closing it without installing anything keeps everything.
 - Labels state the fact and stop. No explanatory clauses.

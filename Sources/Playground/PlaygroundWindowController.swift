@@ -241,6 +241,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         // Before the first look at the disk. A capture changes nothing.
         if !hidden {
             CommunityInstaller.settle(in: CommunityWorkspace.liveFolder, installed: view.shaderLibrary.installed)
+            // And before a look is opened, which is remembered.
+            FirstLaunchCollections.settle(defaults, library: view.shaderLibrary)
         }
         return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults,
                                           community: CommunityClient.live(library: view.shaderLibrary))
@@ -610,7 +612,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         guard stamp != switcherStamp else { return }
         switcherStamp = stamp
         // From the list and not `current`, for the reason `customShaderNames` is.
-        opinion.listing = knownShaders.named(current.name).flatMap(Community.ListingID.init(of:))
+        opinion.listing = knownShaders.named(current.name).flatMap { Community.ListingID(of: $0, in: metalView.shaderLibrary) }
 
         let names = knownShaderNames
         let index = names.firstIndex(of: current.name)
@@ -1394,15 +1396,18 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         if let discover { return discover }
         let made = DiscoverController(model: discoverModel)
         made.onOpen = { [weak self] entry in self?.openDiscovered(entry) }
-        made.onPublish = { [weak self] window in self?.publishCollection(of: [], on: window) }
+        made.onPublish = { [weak self] name, window in
+            if let name { self?.publishScreensaver(name, on: window) } else { self?.publishCollection(of: [], on: window) }
+        }
+        made.onSubmissions = { [weak self] window in self?.showSubmissions(on: window) }
+        made.onSheetEnd = { [weak self] in
+            DispatchQueue.main.async { self?.reviewNextImport() }
+        }
         made.picks.onAdd = { [weak self] entry in
             guard let self else { throw ImportReviewRequest.ReviewError.rotationNotSaved }
             return try addToRotation([entry])
         }
-        made.picks.source = { [weak self] in
-            let shaders = self?.metalView.shaderLibrary.discover() ?? []
-            return (shaders, RotationStore.selection(discovered: shaders.rotationEntries(), from: self?.rotationDefaults))
-        }
+        made.picks.source = { [unowned self] in storedSelection() }
         discover = made
         return made
     }
@@ -1500,22 +1505,37 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         PublishSheet.collection(of: looks, on: window, host: publishHost)
     }
 
+    private func publishScreensaver(_ name: String, on window: NSWindow) {
+        guard window.attachedSheet == nil else { return NSSound.beep() }
+        guard name != current.name || !hasUnsavedChanges else {
+            return presentError("Save the shader before publishing", "")
+        }
+        PublishSheet.screensaver(name, on: window, host: publishHost)
+    }
+
+    private func showSubmissions(on window: NSWindow) {
+        guard window.attachedSheet == nil else { return NSSound.beep() }
+        PublishSubmissions.show(on: window, host: publishHost)
+    }
+
+    /// Where a sheet asked for from the File menu goes: Discover, when that is
+    /// the window in use.
+    private var publishingWindow: NSWindow? {
+        let key = NSApp.keyWindow
+        return discover?.window.flatMap { $0 === key || $0 === key?.sheetParent ? $0 : nil } ?? window
+    }
+
     @objc func publishCollection(_ sender: Any?) {
-        guard let window else { return }
-        publishCollection(of: current.name.isEmpty ? [] : [currentEntry], on: window)
+        guard let place = publishingWindow else { return }
+        publishCollection(of: place !== window || current.name.isEmpty ? [] : [currentEntry], on: place)
     }
 
     @objc func publishScreensaver(_ sender: Any?) {
-        guard let window else { return }
-        guard !hasUnsavedChanges else {
-            return presentError("Save the shader before publishing", "")
-        }
-        PublishSheet.screensaver(current.name, on: window, host: publishHost)
+        if let place = publishingWindow { publishScreensaver(current.name, on: place) }
     }
 
     @objc func showSubmissions(_ sender: Any?) {
-        guard let window else { return }
-        PublishSubmissions.show(on: window, host: publishHost)
+        if let place = publishingWindow { showSubmissions(on: place) }
     }
 
     @objc func copyShareLink(_ sender: Any?) {
@@ -1578,16 +1598,18 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     }
 
     private func reviewNextImport() {
-        guard !isReviewingImport, !importQueue.isEmpty, let window, window.attachedSheet == nil else { return }
+        // A sheet on either window is work under way. The end of it asks again.
+        guard !isReviewingImport, !importQueue.isEmpty, let window, window.attachedSheet == nil,
+              discover?.window?.attachedSheet == nil else { return }
         isReviewingImport = true
         picker?.close()
         discover?.close()
         preview.hide()
         raise()
         let url = importQueue.removeFirst()
-        let shaders = metalView.shaderLibrary.discover()
+        let catalog = metalView.shaderLibrary.catalog(), installed = metalView.shaderLibrary.installed
         DispatchQueue.global(qos: .userInitiated).async { [weak self] in
-            let result = Result { try ImportReviewRequest.review(url, shaders: shaders) }
+            let result = Result { try ImportReviewRequest.review(url, in: catalog, installed: installed) }
             DispatchQueue.main.async { [weak self] in self?.presentImport(result, url: url) }
         }
     }
@@ -1627,6 +1649,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             case .add(let matches):
                 for match in matches { _ = try installed(match) }
                 _ = try addToRotation(Set(matches.map(\.entry)))
+            case .show(let collection):
+                discoverWindow().present(Community.ListingID(.collection, collection.id))
             }
             endImport()
         } catch {
@@ -2692,9 +2716,9 @@ extension PlaygroundWindowController: NSMenuItemValidation {
         case #selector(savePreset(_:)): return saveLookButton.isEnabled
         case #selector(copyShareLink(_:)): return !current.name.isEmpty
         case #selector(publishCollection(_:)), #selector(showSubmissions(_:)):
-            return window?.attachedSheet == nil
+            return publishingWindow?.attachedSheet == nil
         case #selector(publishScreensaver(_:)):
-            return window?.attachedSheet == nil && customShaderNames.contains(current.name)
+            return publishingWindow?.attachedSheet == nil && customShaderNames.contains(current.name)
         case #selector(exportLookFile(_:)): return !current.name.isEmpty && window?.attachedSheet == nil
         case #selector(exportLoop(_:)):
             return metalView.currentShader != nil && window?.attachedSheet == nil && !loopExporter.isPresenting
@@ -2745,6 +2769,9 @@ extension PlaygroundWindowController: NSMenuDelegate {
         for item in items where item.identifier == MainMenu.frameMenuID || item.identifier == MainMenu.rotationMenuID {
             item.submenu?.delegate = self
         }
+        // Discover is a main window of its own, and these are about it as well.
+        let publishing = [#selector(publishCollection(_:)), #selector(publishScreensaver(_:)), #selector(showSubmissions(_:))]
+        for item in items where item.action.map(publishing.contains) == true { item.target = self }
     }
 
     private func menuItem(_ title: String, action: Selector, object: Any? = nil) -> NSMenuItem {

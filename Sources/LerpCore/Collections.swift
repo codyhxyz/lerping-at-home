@@ -175,8 +175,8 @@ public struct LerpCollection: Identifiable, Equatable, Sendable {
         return category == LerpShaderCategory.other ? nil : builtInID(shelf: category)
     }
 
-    /// The built-in collections that have a shader among `shaders`, in the order
-    /// they are shown: recommended first.
+    /// The built-in collections that have a shader among `shaders`, the app's own
+    /// files, in the order they are shown: recommended first.
     public static func builtIn(from shaders: [LerpShader]) -> [LerpCollection] {
         let shelves = Dictionary(grouping: shaders.filter(\.isBuiltIn), by: \.category)
         return shelfFacts.compactMap { facts in
@@ -185,10 +185,23 @@ public struct LerpCollection: Identifiable, Equatable, Sendable {
             return LerpCollection(
                 id: builtInID(shelf: facts.shelf), title: facts.shelf, summary: facts.summary,
                 author: "Lerping@Home", tier: facts.tier,
-                cover: LerpCollectionItem(title: cover.cardTitle, look: LerpRotationEntry(shader: cover.name))
-                    .looks(of: cover)[0],
+                cover: coverLook(of: cover),
                 items: members.map { LerpCollectionItem(title: $0.cardTitle, look: .wholeShader($0.name)) })
         }
+    }
+
+    /// The look a shader is a poster in: as its author left it.
+    private static func coverLook(of shader: LerpShader) -> LerpRotationEntry {
+        LerpCollectionItem(title: shader.cardTitle, look: LerpRotationEntry(shader: shader.name)).looks(of: shader)[0]
+    }
+
+    /// Every still one of these collections' posters may be, here or on a Mac
+    /// that can run less of them: what is baked into a bundle for both.
+    static func posters(from shaders: [LerpShader]) -> [RotationThumbnails.Job] {
+        let shown = Set(builtIn(from: shaders).map(\.cover.shader))
+        let others = Set(shelfFacts.flatMap(\.covers))
+        return shaders.filter { shown.contains($0.name) || others.contains($0.name) }
+            .map { RotationThumbnails.Job(entry: coverLook(of: $0), shader: $0) }
     }
 
     // MARK: Downloaded
@@ -262,6 +275,15 @@ public struct LerpInstalledCollections: Equatable, Sendable {
         }
     }
 
+    /// Whether a download's list names it.
+    func names(_ shader: String) -> Bool { named.contains(shader) }
+
+    /// Built in, and here only because a download lists looks of it.
+    func borrows(_ shader: LerpShader) -> Bool {
+        guard names(shader.name), let home = LerpCollection.builtInID(of: shader) else { return false }
+        return !contains(home)
+    }
+
     func adding(_ collection: LerpCollection) -> LerpInstalledCollections {
         LerpInstalledCollections(brings.merging(
             [collection.id.description: collection.id.isBuiltIn ? [] : collection.shaderNames]) { _, new in new })
@@ -286,8 +308,12 @@ extension Array where Element == LerpShader {
 /// Collections UI shows and what installing and removing are worked out from.
 /// `ShaderLibrary.catalog()` makes one.
 public struct LerpCollectionCatalog: Sendable {
-    /// `ShaderLibrary.discoverAll()`.
+    /// `ShaderLibrary.discoverAll()`: what opens and plays.
     public let shaders: [LerpShader]
+    /// The app's own files, one the user has saved over included. What is in a
+    /// built-in collection, what is voted on and what posters are drawn from go
+    /// by these: an edited Water is still the Water everyone else has.
+    public let shipped: [LerpShader]
     /// Every download on disk, including one with nothing this Mac can run.
     public let downloads: [LerpCollection]
     /// Built-in, recommended first, then downloaded by title. One with no look
@@ -296,12 +322,13 @@ public struct LerpCollectionCatalog: Sendable {
 
     private let byName: [String: LerpShader]
 
-    public init(shaders: [LerpShader], downloads: [LerpCollection] = []) {
+    public init(shaders: [LerpShader], shipped: [LerpShader], downloads: [LerpCollection] = []) {
         self.shaders = shaders
+        self.shipped = shipped
         self.downloads = downloads.sorted { ($0.title, $0.id.description) < ($1.title, $1.id.description) }
         let byName = Dictionary(uniqueKeysWithValues: shaders.map { ($0.name, $0) })
         self.byName = byName
-        collections = LerpCollection.builtIn(from: shaders)
+        collections = LerpCollection.builtIn(from: shipped)
             + self.downloads.filter { !Self.looks(of: $0, among: byName).isEmpty }
     }
 
@@ -319,7 +346,7 @@ public struct LerpCollectionCatalog: Sendable {
 
     /// What to draw the poster from when the collection has no image.
     public func cover(of collection: LerpCollection) -> RotationThumbnails.Job? {
-        guard let shader = byName[collection.cover.shader],
+        guard let shader = shipped.named(collection.cover.shader) ?? byName[collection.cover.shader],
               let look = LerpCollectionItem(title: collection.title, look: collection.cover).looks(of: shader).first
         else { return nil }
         return RotationThumbnails.Job(entry: look, shader: shader)
@@ -392,5 +419,11 @@ public struct LerpShaderFolders: Sendable {
         builtIn.forEach { add($0, .builtIn) }
         personal.forEach { add($0, .personal) }
         return byName.values.sorted { $0.name < $1.name }
+    }
+
+    /// What there is to install, of the shaders this Mac `runs`.
+    public func catalog(runs: (LerpShader) -> Bool = { _ in true }) -> LerpCollectionCatalog {
+        LerpCollectionCatalog(shaders: shaders().filter(runs), shipped: LerpShaderFolders(builtIn: builtIn).shaders().filter(runs),
+                              downloads: downloads())
     }
 }

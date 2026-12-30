@@ -386,7 +386,7 @@ enum PreviewMain {
         let (shaders, collections, drawn) = platformCatalog()
         guard let device = MTLCreateSystemDefaultDevice() else { fail("no Metal device") }
         let runnable = drawn.filter { $0.isSupported(on: device) }
-        let catalog = LerpCollectionCatalog(shaders: shaders)
+        let catalog = LerpCollectionCatalog(shaders: shaders, shipped: shaders)
         let posters = collections.compactMap { collection in
             catalog.cover(of: collection).map { (slug: collection.id.slug, job: $0) }
         }.filter { poster in runnable.contains { $0.name == poster.job.shader.name } }
@@ -712,9 +712,10 @@ enum PreviewMain {
         // The built-in collections' posters go in beside the stills, so each run
         // is told what the other keeps.
         let posters = RotationThumbnails(searchURLs: [shaderDir], recipe: .poster, directory: cache.cacheDirectory)
-        let catalog = LerpCollectionCatalog(shaders: shaders)
         let jobs = RotationThumbnails.jobs(for: shaders)
-        let covers = catalog.collections.compactMap(catalog.cover(of:))
+        // Not only the ones this Mac would show: a release leaves out what is
+        // drawn with Minecraft's textures, and most Macs cannot run it.
+        let covers = LerpCollection.posters(from: shaders)
         var failed = false
         for (what, stills, work, other) in [("gallery stills", cache, jobs, posters.fileNames(for: covers)),
                                             ("posters", posters, covers, cache.fileNames(for: jobs))] {

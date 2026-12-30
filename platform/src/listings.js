@@ -2,7 +2,7 @@ import { accountFor, isAdmin, newToken } from "./auth.js";
 import { sha256 } from "./canonical.js";
 import { isSPDX } from "./licenses.js";
 import { headers, json } from "./postcards.js";
-import { DIGEST, HTTPError, check, decodeBase64, decodeUpload, jpegSize, object, presetNames, rate, requestJSON, text } from "./records.js";
+import { DIGEST, HTTPError, check, decodeBase64, decodeUpload, jpegSize, object, presetNames, rate, requestJSON, store, text } from "./records.js";
 
 // Collections and screensavers people publish, install and vote on. The routes
 // and shapes are docs/collections.md's; change them there first.
@@ -12,13 +12,17 @@ export const SLUG = new RegExp(`^${NAME}$`);
 const LISTING = new RegExp(`^(?:collection|screensaver)/${NAME}/${NAME}$`);
 const LISTING_ROUTE = new RegExp(`^/api/v1/listings/((?:collection|screensaver)/${NAME}/${NAME})$`);
 const OPINION_ROUTE = new RegExp(`^/api/v1/opinions/((?:collection|screensaver)/${NAME}/${NAME})$`);
-const INSTALL_ROUTE = new RegExp(`^/api/v1/installs/(${NAME}/${NAME})$`);
+const INSTALL_ROUTE = new RegExp(`^/api/v1/installs/((?:collection|screensaver)/${NAME}/${NAME})$`);
 const ADMIN_BLOB = /^\/api\/v1\/admin\/blobs\/([0-9a-f]{64})$/;
 
 const SOURCE_TYPE = "text/plain; charset=utf-8";
 const PAGE = 30;
 const ORDER = { top: ["score", "favorites", "installs", "id"], new: ["approved_at", "id"] };
+// From one account, and from everyone: a queue nobody could read through is no
+// queue, and what waits in it is the only unread work that takes up room.
 const MAX_WAITING = 10;
+const MAX_QUEUE = 500;
+const QUEUE_PAGE = 50;
 // Names a stranger could pass for this project with. `lerping` owns what the
 // app ships, and the schema will not have it on an account either.
 const RESERVED = /^(?:lerping.*|admin|administrator|moderator|official|staff|support|help|system|security)$/;
@@ -61,15 +65,16 @@ export async function requireListing(ctx, id) {
 // A cursor carries the last row's sort values, not a position or a row to look
 // up, so listings arriving, leaving or being voted on elsewhere never shift the
 // next page.
+const SORTS = { ...ORDER, queue: ["created_at", "listing_id"] };
 function readCursor(sort, cursor) {
   try {
     const [from, ...values] = JSON.parse(atob(cursor.replace(/-/g, "+").replace(/_/g, "/")));
-    if (from === sort && values.length === ORDER[sort].length &&
+    if (from === sort && values.length === SORTS[sort].length &&
         values.every((value) => typeof value === "string" || Number.isFinite(value))) return values;
   } catch { /* Not one of ours. */ }
   throw new HTTPError(400, "Invalid cursor");
 }
-const writeCursor = (sort, row) => btoa(JSON.stringify([sort, ...ORDER[sort].map((column) => row[column])]))
+const writeCursor = (sort, row) => btoa(JSON.stringify([sort, ...SORTS[sort].map((column) => row[column])]))
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
 export async function browse(ctx, { kind, sort, q, cursor }) {
@@ -222,8 +227,37 @@ function readItems(kind, input) {
   return items;
 }
 
+// Lets go of the files of this listing's versions that were turned down or
+// replaced. The first statement answers with their digests, for `drop`.
+const letGo = (ctx, id) => [
+  ctx.db.prepare(`DELETE FROM listing_blobs WHERE listing_id = ? AND version IN (
+    SELECT version FROM listing_versions WHERE listing_id = ? AND state IN ('rejected', 'replaced')) RETURNING sha256`).bind(id, id),
+  ctx.db.prepare(`UPDATE listing_versions SET poster = NULL, poster_width = NULL, poster_height = NULL
+    WHERE listing_id = ? AND state IN ('rejected', 'replaced') AND poster IS NOT NULL`).bind(id),
+];
+
+// Deletes those of these files that nothing names any more.
+async function drop(ctx, digests) {
+  if (!digests.length) return;
+  const { results } = await ctx.db.prepare(`DELETE FROM blobs WHERE sha256 IN (SELECT value FROM json_each(?))
+    AND NOT EXISTS (SELECT 1 FROM listing_blobs b WHERE b.sha256 = blobs.sha256)
+    AND NOT EXISTS (SELECT 1 FROM revision_blobs b WHERE b.sha256 = blobs.sha256) RETURNING sha256`).bind(JSON.stringify(digests)).all();
+  if (!results.length) return;
+  const files = await Promise.all(results.map(async ({ sha256: digest }) => {
+    const file = await ctx.env.MEDIA.get(digest);
+    return file && { digest, bytes: new Uint8Array(await file.arrayBuffer()) };
+  }));
+  await ctx.env.MEDIA.delete(results.map((row) => row.sha256));
+  // A submission may have named one of them again between its row going and its
+  // bytes going, and found the bytes still there.
+  const { results: back } = await ctx.db.prepare("SELECT sha256 FROM blobs WHERE sha256 IN (SELECT value FROM json_each(?))")
+    .bind(JSON.stringify(results.map((row) => row.sha256))).all();
+  await store(ctx.env, files.filter((file) => file && back.some((row) => row.sha256 === file.digest)));
+}
+
 async function submit(ctx, request, account) {
   check(account.handle, "Choose a handle first", 409);
+  check(!account.blocked, "This account cannot publish", 403);
   const input = await requestJSON(request);
   check(object(input, ["kind", "slug", "title", "summary", "license", "items", "poster", "uploads"]), "Invalid submission");
   const { kind, slug, title, summary, license = null, poster = null, uploads = {} } = input;
@@ -237,22 +271,30 @@ async function submit(ctx, request, account) {
   // A list of what the app ships has nothing in it to license.
   check(license === null ? items.every((item) => !item.source) : isSPDX(license), "Invalid SPDX license");
   const id = `${kind}/${account.handle}/${slug}`;
+  const other = kind === "collection" ? "screensaver" : "collection";
 
   const digests = [...new Set([...items.map((item) => item.source), poster].filter(Boolean))];
   check(Object.keys(uploads).every((digest) => digests.includes(digest)), "Unexpected upload");
   const list = JSON.stringify(digests);
-  const [withdrawn, owned, shipped, waiting] = (await ctx.db.batch([
+  const [withdrawn, taken, owned, shipped, [sent], [queued]] = (await ctx.db.batch([
     ctx.db.prepare(`SELECT target FROM revocations WHERE target = ? OR target IN (SELECT 'blob:sha256:' || value FROM json_each(?))`).bind(id, list),
+    ctx.db.prepare("SELECT 1 FROM listings WHERE id = ?").bind(`${other}/${account.handle}/${slug}`),
     ctx.db.prepare(`SELECT DISTINCT b.sha256 FROM listing_blobs b JOIN public_listings p ON p.id = b.listing_id AND p.version = b.version
       WHERE b.sha256 IN (SELECT value FROM json_each(?))`).bind(list),
     ctx.db.prepare("SELECT shader, presets FROM catalogue WHERE shader IN (SELECT value FROM json_each(?))")
       .bind(JSON.stringify(items.map((item) => item.shader))),
-    ctx.db.prepare(`SELECT COUNT(*) AS n FROM listing_versions v JOIN listings l ON l.id = v.listing_id
-      WHERE l.account_id = ? AND l.id <> ? AND v.state = 'pending'`).bind(account.id, id),
+    ctx.db.prepare(`SELECT COUNT(CASE WHEN v.state = 'pending' AND l.id <> ? THEN 1 END) AS waiting, COUNT(CASE WHEN v.created_at > ? THEN 1 END) AS today
+      FROM listing_versions v JOIN listings l ON l.id = v.listing_id WHERE l.account_id = ?`)
+      .bind(id, new Date(Date.now() - 86_400_000).toISOString(), account.id),
+    ctx.db.prepare(`SELECT COUNT(*) AS n FROM listing_versions
+      WHERE state = 'pending' AND listing_id <> ? AND listing_id NOT IN (SELECT target FROM revocations)`).bind(id),
   ])).map(({ results }) => results);
   check(!withdrawn.some((row) => row.target === id), "This listing was withdrawn", 410);
   check(!withdrawn.length, "A file in this submission was withdrawn", 410);
-  check(waiting[0].n < MAX_WAITING, "Too many submissions are waiting for review", 429);
+  check(!taken.length, `You already have a ${other} called ${slug}`, 409);
+  check(sent.waiting < MAX_WAITING, "Too many submissions are waiting for review", 429);
+  check(sent.today < Number(ctx.env.SUBMISSIONS_A_DAY), "Too many submissions today", 429);
+  check(queued.n < MAX_QUEUE, "The review queue is full", 429);
 
   const files = [];
   const approved = new Set(owned.map((row) => row.sha256));
@@ -274,17 +316,16 @@ async function submit(ctx, request, account) {
   }
   const size = poster && posterSize(await load(poster, "the poster", "image/jpeg"));
 
-  // R2 has no transaction with D1. Bytes land first and nobody can reach them
-  // until an approved version names them.
-  await Promise.all(files.filter((file) => file.uploaded)
-    .map((file) => ctx.env.MEDIA.put(file.digest, file.bytes, { onlyIf: { etagDoesNotMatch: "*" } })));
+  const uploaded = files.filter((file) => file.uploaded);
+  await store(ctx.env, uploaded);
   const stored = JSON.stringify(files.map(({ digest, bytes, type }) => ({ digest, size: bytes.length, type })));
-  await ctx.db.batch([
+  const [, { results: loose }] = await ctx.db.batch([
+    ctx.db.prepare("UPDATE listing_versions SET state = 'replaced' WHERE listing_id = ? AND state = 'pending'").bind(id),
+    ...letGo(ctx, id),
     ctx.db.prepare(`INSERT INTO blobs (sha256, size) SELECT value ->> 'digest', value ->> 'size' FROM json_each(?) WHERE true
       ON CONFLICT(sha256) DO NOTHING`).bind(stored),
     ctx.db.prepare("INSERT INTO listings (id, kind, owner, slug, account_id) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING")
       .bind(id, kind, account.handle, slug, account.id),
-    ctx.db.prepare("UPDATE listing_versions SET state = 'replaced' WHERE listing_id = ? AND state = 'pending'").bind(id),
     ctx.db.prepare(`INSERT INTO listing_versions
         (listing_id, version, state, title, summary, license, items, poster, poster_width, poster_height, created_at)
       SELECT ?, COALESCE(MAX(version), 0) + 1, 'pending', ?, ?, ?, ?, ?, ?, ?, ? FROM listing_versions WHERE listing_id = ?`)
@@ -294,43 +335,68 @@ async function submit(ctx, request, account) {
       SELECT ?, (SELECT MAX(version) FROM listing_versions WHERE listing_id = ?), value ->> 'digest', value ->> 'type'
       FROM json_each(?)`).bind(id, id, stored),
   ]);
+  await store(ctx.env, uploaded);
+  await drop(ctx, loose.map((row) => row.sha256));
   return json({ id, state: "pending" }, 202);
 }
 
 async function ownListings(ctx, account) {
   const { results } = await ctx.db.prepare(`SELECT l.id, v.title, v.state, v.reason, EXISTS (
-      SELECT 1 FROM withdrawn_versions w WHERE w.listing_id = v.listing_id AND w.version = v.version) AS withdrawn
+      SELECT 1 FROM withdrawn_versions w WHERE w.listing_id = v.listing_id AND w.version = v.version) AS withdrawn,
+      EXISTS (SELECT 1 FROM public_listings p WHERE p.id = l.id) AS live
     FROM listings l JOIN listing_versions v ON v.listing_id = l.id
       AND v.version = (SELECT MAX(version) FROM listing_versions WHERE listing_id = l.id)
     WHERE l.account_id = ? ORDER BY v.created_at DESC, l.id`).bind(account.id).all();
-  return json({ listings: results.map(({ id, title, state, reason, withdrawn }) =>
-    withdrawn ? { id, title, state: "rejected", reason: "Withdrawn" } : { id, title, state, reason }) });
+  return json({ listings: results.map(({ id, title, state, reason, withdrawn, live }) =>
+    ({ id, title, ...(withdrawn ? { state: "rejected", reason: "Withdrawn" } : { state, reason }), live: live === 1 })) });
 }
 
 // `target` names the version as well as the listing, so an update sent while
 // the reviewer is reading cannot be approved unread.
-async function queue(ctx) {
-  const { results } = await ctx.db.prepare(`SELECT v.*, l.kind, l.owner, l.slug, l.version AS live
-    FROM listing_versions v JOIN listings l ON l.id = v.listing_id
-    WHERE v.state = 'pending' AND l.id NOT IN (SELECT target FROM revocations) ORDER BY v.created_at, v.listing_id`).all();
-  const catalogue = await shipped(ctx, results);
-  return json({ queue: results.map((row) => {
-    const items = JSON.parse(row.items);
-    return { target: `${row.listing_id}@${row.version}`, id: row.listing_id, kind: row.kind, owner: row.owner, slug: row.slug,
-      version: row.version, live: row.live || null, title: row.title, summary: row.summary, license: row.license, items,
-      sources: [...new Set(items.map((item) => item.source).filter(Boolean))], poster: row.poster, cover: coverOf(row, catalogue),
-      submittedAt: row.created_at };
-  }) });
+const WAITING = `FROM listing_versions v JOIN listings l ON l.id = v.listing_id
+  WHERE v.state = 'pending' AND l.id NOT IN (SELECT target FROM revocations)`;
+
+async function queue(ctx, query) {
+  if (query.has("target")) return json(await submission(ctx, query.get("target")));
+  const owner = query.get("owner"), cursor = query.get("cursor");
+  const mine = owner ? " AND l.owner = ?" : "", from = owner ? [owner] : [];
+  const [{ results }, { results: [{ waiting }] }] = await ctx.db.batch([
+    ctx.db.prepare(`SELECT v.listing_id, v.version, v.title, v.created_at, l.version AS live, json_array_length(v.items) AS items,
+        (SELECT COUNT(DISTINCT value ->> 'source') FROM json_each(v.items)) AS sources
+      ${WAITING}${mine} ${cursor ? "AND (v.created_at, v.listing_id) > (?, ?)" : ""}
+      ORDER BY v.created_at, v.listing_id LIMIT ${QUEUE_PAGE + 1}`).bind(...from, ...(cursor ? readCursor("queue", cursor) : [])),
+    ctx.db.prepare(`SELECT COUNT(*) AS waiting ${WAITING}${mine}`).bind(...from),
+  ]);
+  const rows = results.slice(0, QUEUE_PAGE);
+  return json({ waiting, next: results.length > QUEUE_PAGE ? writeCursor("queue", rows.at(-1)) : null,
+    queue: rows.map((row) => ({ target: `${row.listing_id}@${row.version}`, id: row.listing_id, live: row.live || null,
+      title: row.title, items: row.items, sources: row.sources, submittedAt: row.created_at })) });
+}
+
+const readTarget = (target) => {
+  const [, id, version] = String(target).match(/^(.+)@([1-9]\d{0,8})$/) ?? [];
+  return isListing(id) ? [id, Number(version)] : null;
+};
+
+async function submission(ctx, target) {
+  const which = readTarget(target);
+  check(which, "Name the version too, as in collection/ada/neon-nights@2");
+  const row = await ctx.db.prepare(`SELECT v.*, l.kind, l.owner, l.slug, l.version AS live
+    ${WAITING} AND v.listing_id = ? AND v.version = ?`).bind(...which).first();
+  check(row, `${target} is not waiting`, 404);
+  const items = JSON.parse(row.items);
+  return { target, id: row.listing_id, kind: row.kind, owner: row.owner, slug: row.slug, version: row.version, live: row.live || null,
+    title: row.title, summary: row.summary, license: row.license, items, sources: [...new Set(items.map((item) => item.source).filter(Boolean))],
+    poster: row.poster, cover: coverOf(row, await shipped(ctx, [row])), submittedAt: row.created_at };
 }
 
 async function review(ctx, request) {
   const data = await requestJSON(request, 2 * 1024 * 1024);
-  const [, id, version] = String(data?.target).match(/^(.+)@([1-9]\d{0,8})$/) ?? [];
-  check(object(data, ["target", "decision", "reason", "card"]) && isListing(id) && ["approve", "reject"].includes(data.decision), "Invalid review");
+  const which = readTarget(data?.target);
+  check(object(data, ["target", "decision", "reason", "card"]) && which && ["approve", "reject"].includes(data.decision), "Invalid review");
   check(data.reason === undefined ? data.decision === "approve" : plain(data.reason, 1200), "A rejection needs a reason");
   const approve = data.decision === "approve", now = new Date().toISOString();
-  const which = [id, Number(version)];
-  const batch = [];
+  const [id, version] = which, batch = [];
   let card = null;
   if (approve && data.card !== undefined) {
     const bytes = decodeBase64(data.card, "the card");
@@ -354,14 +420,26 @@ async function review(ctx, request) {
     ctx.db.prepare(`INSERT INTO listing_blobs (listing_id, version, sha256, content_type)
       SELECT listing_id, version, card, 'image/jpeg' FROM listing_versions
       WHERE listing_id = ? AND version = ? AND state = 'approved' AND card = ? ON CONFLICT DO NOTHING`).bind(...which, card));
+  else batch.push(...letGo(ctx, id));
   const results = await ctx.db.batch(batch);
   if (!results[decided].results.length) {
+    if (card) await drop(ctx, [card]);
     const row = await ctx.db.prepare("SELECT state FROM listing_versions WHERE listing_id = ? AND version = ?").bind(...which).first();
     check(row, "Submission not found", 404);
     check(row.state !== "pending", "A file in this submission was withdrawn", 410);
     throw new HTTPError(409, `This submission is already ${row.state}`);
   }
-  return json({ id, version: Number(version), state: approve ? "approved" : "rejected" });
+  if (!approve) await drop(ctx, results[decided + 1].results.map((row) => row.sha256));
+  return json({ id, version, state: approve ? "approved" : "rejected" });
+}
+
+// What is waiting from them is turned down one by one, like anything else.
+async function block(ctx, request) {
+  const data = await requestJSON(request, 1024);
+  check(object(data, ["handle", "blocked"]) && typeof data.handle === "string" && typeof data.blocked === "boolean", "Invalid block");
+  const row = await ctx.db.prepare("UPDATE accounts SET blocked = ? WHERE handle = ? RETURNING handle").bind(Number(data.blocked), data.handle).first();
+  check(row, "Nobody has that handle", 404);
+  return json({ handle: row.handle, blocked: data.blocked });
 }
 
 async function adminBlob(ctx, digest) {
@@ -394,8 +472,9 @@ export async function listingRoutes(ctx, request, url) {
   const { env } = ctx;
   if (path.startsWith("/api/v1/admin/") && path !== "/api/v1/admin/revocations") {
     check(await isAdmin(request, env), "Administrator required", 401);
-    if (route === "GET /api/v1/admin/queue") return queue(ctx);
+    if (route === "GET /api/v1/admin/queue") return queue(ctx, url.searchParams);
     if (route === "POST /api/v1/admin/reviews") return review(ctx, request);
+    if (route === "POST /api/v1/admin/blocks") return block(ctx, request);
     if (route === "GET /api/v1/admin/reports") return reports(ctx);
     if (route === "POST /api/v1/admin/reports") return resolveReport(ctx, request);
     const blob = method === "GET" && path.match(ADMIN_BLOB);
@@ -425,6 +504,6 @@ export async function listingRoutes(ctx, request, url) {
   }
   await rate(env.OPINION_LIMIT, account.id);
   if (opinion) return setOpinion(ctx, request, account, opinion[1]);
-  if (install) return countInstall(ctx, account, `collection/${install[1]}`);
+  if (install) return countInstall(ctx, account, install[1]);
   return claimHandle(ctx, request, account);
 }

@@ -21,13 +21,13 @@ struct DiscoverItem {
         self.init(id: listing.id, collection: collection, listing: listing)
     }
 
-    /// A built-in screensaver, whose page shows its presets.
-    init?(builtIn shader: LerpShader) {
-        let looks = [shader].rotationEntries()
-        guard let id = Community.ListingID(builtIn: shader), let cover = looks.first else { return nil }
+    /// A built-in screensaver, whose page shows its presets: those of `copy`,
+    /// when the user has saved over it.
+    init?(builtIn shader: LerpShader, copy: LerpShader) {
+        guard let id = Community.ListingID(builtIn: shader), let cover = [shader].rotationEntries().first else { return nil }
         self.init(id: id, collection: LerpCollection(
             id: id.path, title: shader.cardTitle, summary: "", author: "Lerping@Home", cover: cover,
-            items: looks.map { LerpCollectionItem(title: $0.displayName, look: $0) }))
+            items: [copy].rotationEntries().map { LerpCollectionItem(title: $0.displayName, look: $0) }))
     }
 }
 
@@ -42,6 +42,9 @@ extension Community.Listing {
 }
 
 extension Community.ListingID {
+    /// One that comes and goes with its collection.
+    var isBuiltInScreensaver: Bool { kind == .screensaver && path.isBuiltIn }
+
     /// `lerp://collection/ada/neon-nights`, and nothing that merely resembles
     /// it. The bytes are matched, as `PortableLinks.parse` does for
     /// `lerp://open/v1`.
@@ -51,12 +54,18 @@ extension Community.ListingID {
         self.init(String(decoding: link.utf8.dropFirst(scheme.utf8.count), as: UTF8.self))
     }
 
-    /// Where an open screensaver is voted on. Nil for the user's own, and for
-    /// one that came inside a collection: that has a page, and it does not.
-    init?(of shader: LerpShader) {
+    /// Where an open screensaver is voted on. One of the app's that the user
+    /// saved over is still that one. Nil for the user's own, and for one that
+    /// came inside a collection: that has a page, and it does not.
+    init?(of shader: LerpShader, in library: ShaderLibrary) {
         switch shader.origin {
-        case .builtIn: self.init(builtIn: shader)
-        case .personal, .downloaded: return nil
+        case .builtIn, .personal:
+            guard library.ships(shader.name),
+                  let path = LerpCollectionID(owner: LerpCollectionID.builtInOwner, slug: shader.name) else { return nil }
+            self.init(.screensaver, path)
+        case .downloaded(let path, _):
+            guard let listing = Community.Listing.downloaded(path), listing.kind == .screensaver else { return nil }
+            self = listing.id
         }
     }
 }
@@ -113,17 +122,25 @@ final class DiscoverModel {
     /// The collections on this Mac, recommended first and downloaded last.
     var collections: [DiscoverItem] {
         catalog.collections.map { collection in
-            DiscoverItem(id: Community.ListingID(.collection, collection.id), collection: collection,
-                         listing: collection.id.isBuiltIn ? nil : Community.Listing.downloaded(collection.id))
+            let listing = collection.id.isBuiltIn ? nil : Community.Listing.downloaded(collection.id)
+            return DiscoverItem(id: listing?.id ?? Community.ListingID(.collection, collection.id),
+                                collection: collection, listing: listing)
         }
     }
 
     /// The page of something that is on this Mac, which needs no network.
     func local(_ id: Community.ListingID) -> DiscoverItem? {
         if id.kind == .screensaver, id.path.isBuiltIn {
-            return catalog.shaders.named(id.path.slug).flatMap(DiscoverItem.init(builtIn:))
+            guard let shader = catalog.shipped.named(id.path.slug),
+                  let copy = catalog.shaders.named(shader.name) else { return nil }
+            return DiscoverItem(builtIn: shader, copy: copy)
         }
         return collections.first { $0.id == id }
+    }
+
+    /// The page of a screensaver that is in the app.
+    func page(of shader: String) -> DiscoverItem? {
+        catalog.shipped.named(shader).flatMap(Community.ListingID.init(builtIn:)).flatMap(local)
     }
 
     /// The page of anything.
@@ -137,7 +154,7 @@ final class DiscoverModel {
     }
 
     func isInstalled(_ item: DiscoverItem) -> Bool {
-        item.id.kind == .collection && now.state.hasInstalled(item.id.path, in: catalog)
+        !item.id.isBuiltInScreensaver && now.state.hasInstalled(item.id.path, in: catalog)
     }
 
     func isInWorkspace(_ shader: LerpShader) -> Bool { now.state.collections?.isInstalled(shader) ?? true }
@@ -151,15 +168,16 @@ final class DiscoverModel {
     private func step(for item: DiscoverItem) -> Step {
         // A built-in screensaver comes and goes with its collection, so its own
         // button opens it, or installs that.
-        if item.id.kind == .screensaver, item.id.path.isBuiltIn {
-            guard let shader = catalog.shaders.named(item.id.path.slug) else { return .none }
-            if isInWorkspace(shader) { return .open(item.collection.cover) }
+        if item.id.isBuiltInScreensaver {
+            guard let shader = catalog.shaders.named(item.id.path.slug), let first = item.collection.items.first else { return .none }
+            if isInWorkspace(shader) {
+                // The user's copy may have lost the look the app's own opens with.
+                let cover = item.collection.cover
+                return .open(item.collection.items.contains { $0.look == cover } ? cover : first.look)
+            }
             guard let home = LerpCollection.builtInID(of: shader).flatMap(catalog.collection) else { return .none }
             return .install(home.id, title: home.title)
         }
-        // Somebody else's screensaver can be voted on and not installed: only a
-        // collection can be.
-        guard item.id.kind == .collection else { return .none }
         if isInstalled(item) { return .remove }
         if item.id.path.isBuiltIn { return .install(item.id.path, title: nil) }
         return item.listing.map(Step.download) ?? .none
@@ -233,6 +251,13 @@ final class DiscoverModel {
     private var recommended: [DiscoverItem] { collections.filter { $0.collection.tier == .recommended } }
 
     var hasInstalledAny: Bool { collections.contains(where: isInstalled) }
+
+    /// The first-launch window was closed. If nothing was installed from it,
+    /// everything is.
+    func keepEverything() {
+        do { try RotationStore.keepEverything(catalog: library.discover().rotationEntries(), defaults: defaults) }
+        catch { NSApp.presentError(error) }
+    }
 
     func installRecommended() { recommended.filter { !isInstalled($0) }.forEach(press) }
 }

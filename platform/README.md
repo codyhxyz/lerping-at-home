@@ -59,10 +59,13 @@ X, Slack, LinkedIn and most other unfurlers crop to about 1.91:1, which takes th
 ```sh
 export LERP_ORIGIN=https://lerping.codyh.xyz
 export LERP_ADMIN_TOKEN=$(security find-generic-password -s lerping-admin -w)
-node platform/scripts/review.mjs                        # what is waiting
+node platform/scripts/review.mjs                        # what is waiting, oldest first
+node platform/scripts/review.mjs list <handle>          # from one person
 node platform/scripts/review.mjs show <target>          # text, items; source and poster saved to a folder
 node platform/scripts/review.mjs approve <target>
 node platform/scripts/review.mjs reject <target> <reason>
+node platform/scripts/review.mjs block <handle> <reason>  # rejects all they have waiting, and takes no more
+node platform/scripts/review.mjs unblock <handle>
 node platform/scripts/review.mjs reports
 node platform/scripts/review.mjs resolve <report id>
 node platform/scripts/review.mjs revoke <listing id or blob:sha256:hex> <reason>
@@ -74,10 +77,12 @@ The Worker has already checked everything in the contract. What is left for a pe
 
 Revoking a listing, or the bytes of any file in it, takes it out of lists, pages and blob serving at once, and resolves the open reports about it. A revoked id cannot be submitted to again. The author sees it as rejected, with the reason "Withdrawn".
 
+Blocking a handle leaves what is approved up; revoke that. A blocked account can still vote.
+
 ## Bindings and security
 
 - Use an account-owned D1 database and **private** R2 bucket. Do not enable R2.dev, a public bucket host, public asset aliases, or CDN cache overrides for `/p/*`, `/c/*`, `/s/*`, `/collections` and `/api/*`.
-- Collections accounts are 32 random bytes the app keeps; `accounts` holds only their SHA-256. There is no email and no recovery. New accounts are limited by address (an IPv6 /64 counts as one), opinions and submissions by account.
+- Collections accounts are 32 random bytes the app keeps; `accounts` holds only their SHA-256. There is no email and no recovery. New accounts are limited by address (an IPv6 /64 counts as one), opinions and submissions by account. `SUBMISSIONS_A_DAY` in `wrangler.toml` is the most one account can send in a day.
 - Keep `run_worker_first = true` so neither `/index.html` nor `/lerp-web/editorial.json` can bypass the Worker on this host.
 - For postcard publishing only: configure a Cloudflare Access self-hosted application to cover only `/api/v1/publish`, `/api/v1/nominations`, and `/api/v1/receipts/*`. Require email OTP or an IdP that supplies verified email; do not use Bypass, Service Auth, or an IdP that permits unverified email. Enter the team issuer (`https://<team>.cloudflareaccess.com`) and the application AUD in `wrangler.toml`. The Worker also verifies the RS256 assertion against the team's published public keys, including issuer, audience, time window, application type, and email. Sending an email field in a request does not authenticate it. Reports are anonymous and rate limited.
 - `ADMIN_TOKEN` is a random base64url token of at least 32 characters. Keep it out of source, browser clients, and logs. Rate-limit namespace IDs must not collide with other bindings in the account.
@@ -89,9 +94,10 @@ Revoking a listing, or the bytes of any file in it, takes it out of lists, pages
 
 - A listing's `updatedAt` is when its current version was approved. `sort=new` orders by first approval, so an update does not make a listing new again. `sort=top` is the 95% Wilson lower bound on likes against dislikes, then favorites, then installs. Pages hold 30, and a cursor carries the last row's sort values, so other listings arriving, leaving or being voted on never shift the next page.
 - An `Item` may leave out a null `preset` or `source`, and a `Submission` a null `poster` or `license`. A community shader's short name follows the same pattern as a slug.
-- `me/listings` has one entry per listing, for its newest submission. Only the newest submission to a listing waits; an earlier one still waiting is replaced. An account can have 10 listings waiting.
+- `me/listings` has one entry per listing, for its newest submission. Only the newest submission to a listing waits; an earlier one still waiting is replaced. An account can have 10 listings waiting, and 500 can wait in all.
+- A version that is rejected or replaced keeps its words and its number, and loses its files: whatever no other version and no postcard names is deleted from D1, then from R2. So what the bucket holds is what is shown, was shown, or is waiting.
 - An approved listing that is withdrawn answers 410. Anything never approved answers 404, as if it did not exist.
-- `GET /api/v1/admin/reports` lists open reports and `POST /api/v1/admin/reports` with `{id}` resolves one. `POST /api/v1/admin/reviews` also takes an optional `card`, the base64 link preview.
+- `GET /api/v1/admin/reports` lists open reports and `POST /api/v1/admin/reports` with `{id}` resolves one. `POST /api/v1/admin/blocks` with `{handle, blocked}` shuts one out of publishing or lets it back. `POST /api/v1/admin/reviews` also takes an optional `card`, the base64 link preview.
 - `POST /api/v1/reports` and `POST /api/v1/admin/revocations` take listing ids as targets. A share page reports with a plain form.
 
 ## Postcard routes
@@ -121,7 +127,7 @@ Submit a JSON object with these fields:
 - `postcard` (optional): `{description?, tags?, still?, video?}`. Tags use `mood`, `motion`, `brightness`, and `medium`. Still/video are SHA-256 hex IDs and allowed only with a new Piece. Use a PNG, JPEG or WebP up to 1 MiB for the still and optionally an MP4 or WebM up to 4 MiB for the clip.
 - `uploads` (Piece only): object mapping every source/asset/media SHA-256 to its base64 bytes. Files are independently hashed. The JSON request is capped at 9 MiB, UTF-8 shader source at 512 KiB; do not use this endpoint for large captures. Asset names are the native portable format's fixed allowlist.
 
-A Playlist or parameter-only Look against an approved, explicitly remix-enabled Piece is published immediately, **unlisted**, with `201` and `{state, ref, href}`. A new Piece never publishes directly; `202` returns an opaque receipt and a receipt URL. R2 objects have no serving permission until an approved, visible revision references them. Failed D1 commits can leave inaccessible orphan bytes; periodically audit bucket keys against `blobs` before deleting old orphans (allow an upload-to-commit grace period).
+A Playlist or parameter-only Look against an approved, explicitly remix-enabled Piece is published immediately, **unlisted**, with `201` and `{state, ref, href}`. A new Piece never publishes directly; `202` returns an opaque receipt and a receipt URL. R2 objects have no serving permission until an approved, visible revision references them. A failed D1 commit, or a deletion cut short, can leave inaccessible orphan bytes; periodically audit bucket keys against `blobs`, which lists only files something names, before deleting old orphans (allow an upload-to-commit grace period).
 
 The review queue is `SELECT * FROM artifacts WHERE approval = 'pending' ORDER BY created_at`; review the `revisions.canonical_json` and the `revision_blobs` referenced by the ID via operator-only tools. Reviewers check authorship, asset rights, the actual still, native syntax/data validation and resource budget before approval. Check video dimensions (≤1 MP) and frame rate (≤30 fps); sniffed formats are not a substitute for decoding or native ingress checks. Do not enable remixes unless rights and the parameter schema allow them. Approve with one guarded D1 update, e.g. `UPDATE artifacts SET approval='approved', listing='unlisted', remix_enabled=1 WHERE id=? AND approval='pending';`. Reject via `approval='rejected'` (leave listing private). A change to the approved record must have a new digest, never rewrite `revisions`. Nominations are reviewed separately; they do not change visibility. The landing shelves are intentionally maintained in `docs/lerp-web/editorial.json`, not assembled from the queue.
 

@@ -72,5 +72,5 @@ export function newToken() {
 export async function accountFor(db, request) {
   const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
   if (!token) return null;
-  return db.prepare("SELECT id, handle FROM accounts WHERE token_sha256 = ?").bind(await sha256(token)).first();
+  return db.prepare("SELECT id, handle, blocked FROM accounts WHERE token_sha256 = ?").bind(await sha256(token)).first();
 }

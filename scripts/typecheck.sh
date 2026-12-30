@@ -31,7 +31,8 @@ check LerpPlayground -I "$midi" Sources/LerpCore/*.swift Sources/Playground/*.sw
 check LerpSaver Sources/LerpCore/*.swift Sources/Saver/LerpSaverView.swift &
 community="$(ls Sources/Playground/Community*.swift | grep -v /CommunityLive.swift)"
 check LerpPreview Sources/LerpCore/*.swift Sources/Preview/*.swift $community \
-    Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift &
+    Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift \
+    Sources/Playground/ImportReview.swift &
 wait
 
 failed=0

@@ -32,6 +32,7 @@ enum CollectionsSelfTest {
         test("untouched record", untouchedRecord)
         test("older record", olderRecord)
         test("first choice", firstChoice)
+        test("nothing chosen", nothingChosen)
         test("first change", firstChange)
         test("removing never forgets", removingNeverForgets)
         test("stale gallery", staleGallery)
@@ -43,6 +44,13 @@ enum CollectionsSelfTest {
         test("download", download)
         test("download over installed", downloadOverInstalled)
         test("reinstalled download", reinstalledDownload)
+        test("borrowed", borrowed)
+        test("two borrowed", borrowedTogether)
+        test("borrowed in a playlist", borrowedInPlaylists)
+        test("picked while borrowed", pickedWhileBorrowed)
+        test("renamed while borrowed", renamedWhileBorrowed)
+        test("update with all of it off", updateAllOff)
+        test("saved over", savedOver)
         test("precedence", precedence)
         test("every write", everyWrite)
         test("unreadable record", unreadableRecord)
@@ -53,8 +61,9 @@ enum CollectionsSelfTest {
             for failure in failures { FileHandle.standardError.write(Data(("FAIL  " + failure + "\n").utf8)) }
             PreviewMain.fail("collections self-test: \(failures.count) check\(failures.count == 1 ? "" : "s") failed")
         }
-        print("OK    collections: ids, first choice, install and remove, picks kept across removal, "
-              + "last collection, closed playlists, downloads play only what they list and shadow nothing, "
+        print("OK    collections: ids, first choice, choosing nothing, install and remove, picks kept across removal, "
+              + "last collection, closed playlists, downloads play only what they list, shadow nothing and leave the "
+              + "user's picks as they were, updates that turn nothing on, built-ins the user saved over, "
               + "the field survives every write, unreadable records untouched, shelves, posters beside stills; "
               + "and the rotation model as before")
     }
@@ -130,9 +139,7 @@ enum CollectionsSelfTest {
 
         // MARK: Reading
 
-        var catalog: LerpCollectionCatalog {
-            LerpCollectionCatalog(shaders: folders.shaders(), downloads: folders.downloads())
-        }
+        var catalog: LerpCollectionCatalog { folders.catalog() }
         var state: LerpRotationState { LerpRotation.read(defaults) }
         var record: [String: Any]? { defaults.dictionary(forKey: LerpRotation.stateKey) }
         var field: [String: [String]]? { record?["collections"] as? [String: [String]] }
@@ -167,9 +174,28 @@ enum CollectionsSelfTest {
             return result
         }
 
-        func install(_ id: String) throws {
+        /// `previous` is the catalog from before a newer version was put in place.
+        func install(_ id: String, replacing previous: LerpCollectionCatalog? = nil) throws {
             let catalog = catalog
-            try update { try $0.installCollection(LerpCollectionID(id)!, catalog: catalog) }
+            try update { try $0.installCollection(LerpCollectionID(id)!, catalog: catalog, replacing: previous) }
+        }
+
+        func add(_ look: String, to playlist: UUID) throws {
+            let entries = saver.shaders.rotationEntries()
+            try update { try $0.addExactLook(LerpRotationEntry(key: look), toProfile: playlist, catalog: entries) }
+        }
+
+        func activate(_ playlist: UUID) throws {
+            let entries = saver.shaders.rotationEntries()
+            try update { try $0.setActiveProfile(id: playlist, catalog: entries) }
+        }
+
+        func playlist(_ admission: RotationProfile.Admission, _ looks: [String]) throws -> UUID {
+            let entries = saver.shaders.rotationEntries()
+            return try update {
+                try $0.createProfile(name: "Evening", admission: admission,
+                                     initialLooks: looks.map(LerpRotationEntry.init(key:)), catalog: entries).id
+            }
         }
 
         func remove(_ id: String) throws {
@@ -263,6 +289,13 @@ enum CollectionsSelfTest {
         let without = LerpCollection.builtIn(from: shaders.filter { !$0.requiresMinecraft })
         check(!without.contains { $0.title == "Minecraft" } && without.first?.cover.shader == "dusk-terrain",
               "table: without Minecraft there is no Minecraft collection, and Scenes has another cover")
+        // Both of Scenes' covers are baked, whichever this Mac would show.
+        let posters = Set(LerpCollection.posters(from: shaders).map(\.entry))
+        for list in [shaders, shaders.filter { !$0.requiresMinecraft }] {
+            check(posters.isSuperset(of: LerpCollection.builtIn(from: list).map(\.cover)),
+                  "table: every cover a Mac may show is baked: \(posters.map(\.key).sorted())")
+        }
+        check(posters.count == LerpCollection.shelfFacts.flatMap(\.covers).count, "table: and nothing else is")
     }
 
     // MARK: - Built-in collections
@@ -329,6 +362,25 @@ enum CollectionsSelfTest {
         try world.install("lerping/patterns")
         check(world.playing == ["calm", "calm/Day", "calm/Night", "dots", "hill", "loose", "mine"],
               "the second is added to the first")
+    }
+
+    /// The first-launch window was closed, or never due.
+    private static func nothingChosen(_ world: World, _ check: Check) throws {
+        try world.download()
+        let entries = world.saver.shaders.rotationEntries(), before = world.playing
+        try world.update { $0.keepEverything(catalog: entries) }
+        check(world.record != nil && world.field == nil && world.playing == before, "it plays what it did: \(world.playing)")
+        check(world.catalog.collections.allSatisfy { world.state.hasInstalled($0.id, in: world.catalog) },
+              "and every collection says it is installed")
+        try world.remove("lerping/fractals")
+        check(world.playing == before.filter { !["julia", "julia/Blue", "julia/Red", "sponge"].contains($0) },
+              "removing one leaves the others: \(world.playing)")
+        try world.install("lerping/fractals")
+        check(world.playing == before, "and installing it takes nothing away")
+        world.pick { $0.setLook(look("hill"), on: false) }
+        let record = world.record as NSDictionary?
+        try world.update { $0.keepEverything(catalog: entries) }
+        check(world.record as NSDictionary? == record, "it is no answer to give twice")
     }
 
     private static func firstChange(_ world: World, _ check: Check) throws {
@@ -612,6 +664,203 @@ enum CollectionsSelfTest {
               "picks inside a deleted download come back with it: \(world.playing)")
     }
 
+    private static let waters = ["water", "water/Calm", "water/Deep", "water/Storm"]
+
+    /// `water` comes with a download while its own collection is away. What the
+    /// download leaves off is not the user's doing, and ends with it.
+    private static func borrowed(_ world: World, _ check: Check) throws {
+        // All of it on, in the playlist playing and in one that is not.
+        let other = try world.playlist(.automatic, everything)
+        try world.download()
+        try world.remove("lerping/simulations")
+        try world.install("ada/neon-nights")
+        check(world.playing(of: "water") == ["water/Deep"], "meanwhile only what is listed: \(world.playing(of: "water"))")
+        world.pick { $0.setLook(look("hill"), on: false) }
+        try world.remove("ada/neon-nights")
+        try world.install("lerping/simulations")
+        check(world.playing(of: "water") == waters, "all of it is back: \(world.playing(of: "water"))")
+        try world.activate(other)
+        check(world.playing(of: "water") == waters, "in the other playlist too: \(world.playing(of: "water"))")
+        let profiles = world.record?["profiles"] as? [[String: Any]] ?? []
+        check(!profiles.isEmpty && profiles.allSatisfy { $0["kept"] == nil }, "and nothing is left to give back")
+
+        // One look on, by hand. The download's one look was off, so it comes on
+        // for as long as the download is there alone.
+        for own in [true, false] {
+            let picky = try World()
+            defer { picky.tearDown() }
+            picky.pick { $0.setLooks([look("water"), look("water/Calm"), look("water/Deep")], on: false) }
+            if own { try picky.download() } else {
+                try picky.download(items: [["title": "Water · Deep", "shader": "water", "preset": "Deep", "source": NSNull()]])
+            }
+            try picky.remove("lerping/simulations")
+            try picky.install("ada/neon-nights")
+            check(picky.playing(of: "water") == (own ? [] : ["water/Deep"]), "the pick holds unless nothing would play: \(picky.playing)")
+            try picky.remove("ada/neon-nights")
+            try picky.install("lerping/simulations")
+            check(picky.playing(of: "water") == ["water/Storm"], "the one that was picked, and only that: \(picky.playing(of: "water"))")
+        }
+
+        // Switched off whole, with picks under the switch.
+        let off = try World()
+        defer { off.tearDown() }
+        off.pick {
+            $0.setLook(look("water/Calm"), on: false)
+            $0.setShader("water", on: false)
+        }
+        try off.add("tide", "Simulations")
+        try off.download(items: [["title": "Water · Deep", "shader": "water", "preset": "Deep", "source": NSNull()]])
+        try off.remove("lerping/simulations")
+        try off.install("ada/neon-nights")
+        check(off.playing(of: "water") == ["water/Deep"], "it plays for the download: \(off.playing(of: "water"))")
+        try off.remove("ada/neon-nights")
+        try off.install("lerping/simulations")
+        check(off.playing(of: "water").isEmpty && off.playing.contains("tide"), "and is off again: \(off.playing(of: "water"))")
+        off.pick { $0.setShader("water", on: true) }
+        check(off.playing(of: "water") == ["water", "water/Deep", "water/Storm"], "with its picks still under the switch")
+
+        // A new Mac, the download first and its shader's own collection after.
+        let fresh = try World()
+        defer { fresh.tearDown() }
+        try fresh.download()
+        try fresh.install("ada/neon-nights")
+        try fresh.install("lerping/simulations")
+        check(fresh.playing == (["loose", "mine", sign + "/Pink"] + waters).sorted(), "all of Simulations: \(fresh.playing)")
+        // And the other way round: what is left is the download, playing what it lists.
+        try fresh.remove("lerping/simulations")
+        check(fresh.playing(of: "water") == ["water/Deep"], "without it, the listed look alone: \(fresh.playing(of: "water"))")
+        try fresh.install("lerping/simulations")
+        check(fresh.playing(of: "water") == waters, "and all of it once more: \(fresh.playing(of: "water"))")
+    }
+
+    /// Two at once, which come back together.
+    private static func borrowedTogether(_ world: World, _ check: Check) throws {
+        try world.add("tide", "Simulations", ["High", "Low"])
+        world.pick { $0.setLook(look("tide/High"), on: false) }
+        let before = world.playing
+        try world.download(items: [["title": "Water · Deep", "shader": "water", "preset": "Deep", "source": NSNull()],
+                                   ["title": "Tide · Low", "shader": "tide", "preset": "Low", "source": NSNull()]])
+        try world.remove("lerping/simulations")
+        try world.install("ada/neon-nights")
+        check(world.playing(of: "water") + world.playing(of: "tide") == ["water/Deep", "tide/Low"], "only what is listed: \(world.playing)")
+        try world.remove("ada/neon-nights")
+        try world.install("lerping/simulations")
+        check(world.playing == before, "both are as they were: \(world.playing)")
+    }
+
+    private static func borrowedInPlaylists(_ world: World, _ check: Check) throws {
+        try world.add("tide", "Simulations")
+        try world.remove("lerping/simulations")
+        try world.download()
+        let evening = try world.playlist(.closed, ["hill"])
+        try world.activate(evening)
+        try world.install("ada/neon-nights")
+        check(world.playing == [sign + "/Pink", "hill", "water/Deep"], "a closed playlist gets the listed looks: \(world.playing)")
+        try world.install("lerping/simulations")
+        check(world.playing == ([sign + "/Pink", "hill", "tide"] + waters).sorted(),
+              "and all of the collection, as if the download had not been there: \(world.playing)")
+
+        // Picked while it had its own collection, borrowed, and back.
+        world.pick { $0.setLooks([look("water"), look("water/Calm")], on: false) }
+        try world.remove("lerping/simulations")
+        check(world.playing(of: "water") == ["water/Deep"], "borrowed: \(world.playing(of: "water"))")
+        try world.install("lerping/simulations")
+        check(world.playing(of: "water") == ["water/Deep", "water/Storm"], "as it was picked: \(world.playing(of: "water"))")
+        try world.activate(LerpRotationState.libraryProfileID)
+        check(world.playing(of: "water") == waters, "the Library's own picks are apart: \(world.playing(of: "water"))")
+
+        // Two downloads share one shader, and the picks outlast both.
+        let two = try World()
+        defer { two.tearDown() }
+        two.pick { $0.setLook(look("water/Calm"), on: false) }
+        try two.remove("lerping/simulations")
+        try two.download()
+        try two.download(title: "Second", slug: "second",
+                         items: [["title": "Water · Storm", "shader": "water", "preset": "Storm", "source": NSNull()]])
+        try two.install("ada/neon-nights")
+        try two.install("ada/second")
+        check(two.playing(of: "water") == ["water/Deep", "water/Storm"], "each adds its own: \(two.playing(of: "water"))")
+        try two.remove("ada/neon-nights")
+        try two.install("lerping/simulations")
+        try two.remove("ada/second")
+        check(two.playing(of: "water") == ["water", "water/Deep", "water/Storm"], "what was off is what is off: \(two.playing(of: "water"))")
+    }
+
+    /// What the user changes meanwhile is theirs, and outlasts the download.
+    private static func pickedWhileBorrowed(_ world: World, _ check: Check) throws {
+        try world.remove("lerping/simulations")
+        try world.download()
+        try world.install("ada/neon-nights")
+        // From the Library, a switch and back, and one look off for good.
+        world.pick { $0.setShader("water", on: false) }
+        world.pick { $0.setShader("water", on: true) }
+        world.pick { $0.setLook(look("water/Deep"), on: false) }
+        try world.remove("ada/neon-nights")
+        try world.install("lerping/simulations")
+        check(world.playing(of: "water") == ["water", "water/Calm", "water/Storm"], "the one switched off is off: \(world.playing(of: "water"))")
+
+        // And one switched on, by a Shortcut, that had been off by hand.
+        let other = try World()
+        defer { other.tearDown() }
+        other.pick { $0.setLooks([look("water/Calm"), look("water/Storm")], on: false) }
+        try other.remove("lerping/simulations")
+        try other.download()
+        try other.install("ada/neon-nights")
+        try other.add("water/Storm", to: LerpRotationState.libraryProfileID)
+        check(other.playing(of: "water") == ["water/Deep", "water/Storm"], "it is on at once: \(other.playing(of: "water"))")
+        try other.install("lerping/simulations")
+        check(other.playing(of: "water") == ["water", "water/Deep", "water/Storm"], "and stays on: \(other.playing(of: "water"))")
+    }
+
+    /// The kept picks follow a rename made while they were put away.
+    private static func renamedWhileBorrowed(_ world: World, _ check: Check) throws {
+        world.pick { $0.setLook(look("water/Calm"), on: false) }
+        try world.remove("lerping/simulations")
+        try world.download()
+        try world.install("ada/neon-nights")
+        try world.add("water", "Simulations", ["Still", "Deep", "Tempest"])
+        world.pick { $0.setLook(look("hill"), on: false) }
+        check(world.playing(of: "water") == ["water/Deep"], "still only the listed one: \(world.playing(of: "water"))")
+        try world.install("lerping/simulations")
+        check(world.playing(of: "water") == ["water", "water/Deep", "water/Tempest"],
+              "the one that was off is off under its new name: \(world.playing(of: "water"))")
+    }
+
+    private static func updateAllOff(_ world: World, _ check: Check) throws {
+        try world.download()
+        try world.install("ada/neon-nights")
+        world.pick { $0.setLooks([look("water/Deep"), look(sign + "/Pink")], on: false) }
+        let before = world.playing, old = world.catalog
+        try world.download(title: "Neon Nights II")
+        try world.install("ada/neon-nights", replacing: old)
+        check(world.playing == before, "an update turns nothing back on: \(world.playing)")
+        let green = [("Water · Deep", "water", "Deep", nil), ("Sign · Pink", "sign", "Pink", "00"), ("Sign · Green", "sign", "Green", "00")]
+        let last = world.catalog
+        try world.download(items: green.map { title, shader, preset, source in
+            ["title": title, "shader": shader, "preset": preset, "source": source ?? NSNull()] as [String: Any]
+        })
+        try world.install("ada/neon-nights", replacing: last)
+        check(world.playing == (before + [sign + "/Green"]).sorted(), "but for what the author adds: \(world.playing)")
+    }
+
+    /// Saving a look on a built-in shader puts a copy in the personal folder,
+    /// which is what plays from then on.
+    private static func savedOver(_ world: World, _ check: Check) throws {
+        let before = world.catalog
+        try world.write(World.metal("Simulations", ["Calm", "Deep", "Storm", "Mine"]), to: world.folders.personal[0], as: "water")
+        let after = world.catalog
+        check(after.shaders.named("water")?.origin == .personal, "the copy is what opens")
+        check(after.collections == before.collections, "it is in its collection still: \(after.collections.map(\.title))")
+        check(after.shipped.map(\.name) == before.shipped.map(\.name) && after.shipped.allSatisfy(\.isBuiltIn),
+              "and among what ships")
+        guard let simulations = after.collection(LerpCollectionID("lerping/simulations")!) else { return check(false, "no Simulations") }
+        check(after.looks(of: simulations).map(\.key) == waters + ["water/Mine"], "with the look that was added: \(after.looks(of: simulations))")
+        let cover = after.cover(of: simulations)
+        check(cover?.entry == look("water") && cover?.shader.source == before.shipped.named("water")?.source, "the poster is the app's own")
+        try world.remove("lerping/simulations")
+        check(world.playing(of: "water") == (waters + ["water/Mine"]).sorted(), "their own file is always there")
+    }
+
     private static func precedence(_ world: World, _ check: Check) throws {
         try world.download()
         let shaders = world.folders.collections[0].appendingPathComponent("ada.neon-nights/Shaders")
@@ -709,7 +958,7 @@ enum CollectionsSelfTest {
             world.defaults.set(record, forKey: LerpRotation.stateKey)
             check(world.playing.isEmpty, "\(name) plays nothing: \(world.playing)")
             world.pick { $0.setLook(look("calm"), on: true) }
-            for change in [world.install, world.remove] {
+            for change in [{ try world.install($0) }, world.remove] {
                 do {
                     try change("lerping/scenes")
                     check(false, "\(name): a change should throw")

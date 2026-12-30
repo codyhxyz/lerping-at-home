@@ -25,20 +25,21 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
 
     /// The least a strip of cards can be shown in.
     static let oneCard = NSSize(width: 300, height: 420)
+    /// The most that is opened with: any taller, and posters are drawn larger
+    /// than they were rendered.
+    static let tallest: CGFloat = 860
     private static let barHeight: CGFloat = 46
     private static let tabKey = "DiscoverTab"
     private static let autosave = "LerpDiscoverWindow"
 
     /// Open a look in the editor. The window closes first.
     var onOpen: ((LerpRotationEntry) -> Void)?
-    /// Publish a collection, starting from this window.
-    var onPublish: ((NSWindow) -> Void)? {
-        didSet {
-            community.onPublish = onPublish == nil ? nil : { [weak self] in
-                if let self, let window { onPublish?(window) }
-            }
-        }
-    }
+    /// Publish a collection, or the screensaver named, from this window.
+    var onPublish: ((_ screensaver: String?, NSWindow) -> Void)?
+    /// Show what the user has published.
+    var onSubmissions: ((NSWindow) -> Void)?
+    /// A sheet on this window is done.
+    var onSheetEnd: (() -> Void)?
 
     let picks: DiscoverPicks
     private let model: DiscoverModel
@@ -52,6 +53,8 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
     private lazy var back = Chrome.button("Back", target: self, action: #selector(goBack))
     private let body = NSView()
     private var shown: (any DiscoverPage)?
+    /// The pages opened one from another. The last is the one that is shown.
+    private var trail: [(id: Community.ListingID, item: DiscoverItem?)] = []
 
     private var tab: Tab {
         get { Tab(rawValue: UserDefaults.standard.string(forKey: Self.tabKey) ?? "") ?? .collections }
@@ -60,12 +63,12 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
 
     init(model: DiscoverModel) {
         self.model = model
-        picks = DiscoverPicks(preview: preview)
+        picks = DiscoverPicks(model, preview: preview)
         collections = DiscoverCollections(model)
         community = DiscoverCommunity(model)
         detail = CollectionDetail(model, preview: preview)
         let screen = NSScreen.main?.visibleFrame.size ?? NSSize(width: 1280, height: 800)
-        let height = min(860, screen.height * 0.9).rounded()
+        let height = min(Self.tallest, screen.height * 0.9).rounded()
         let width = min(screen.width * 0.9, CollectionStripLayout.width(showing: 3, height: height - Self.barHeight))
         let window = NSWindow(contentRect: NSRect(x: 0, y: 0, width: width, height: height),
                               styleMask: [.titled, .closable, .resizable], backing: .buffered, defer: false)
@@ -78,9 +81,17 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
         window.setFrameAutosaveName(Self.autosave)
         build(window)
         picks.onOpen = { [weak self] in self?.open($0) }
+        picks.onOpenPage = { [weak self] in self?.show($0.id, item: $0) }
         collections.onOpen = { [weak self] in self?.show($0.id, item: $0) }
         community.onOpen = { [weak self] in self?.show($0.id, item: $0) }
+        community.onPublish = { [weak self] name in
+            if let self, let window = self.window { onPublish?(name, window) }
+        }
+        community.onSubmissions = { [weak self] in
+            if let self, let window = self.window { onSubmissions?(window) }
+        }
         detail.onOpen = { [weak self] in self?.open($0) }
+        detail.onOpenPage = { [weak self] in self?.show($0.id, item: $0) }
         model.onOpen = { [weak self] in self?.open($0) }
     }
 
@@ -117,6 +128,7 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
     /// Opens on the page of one listing. Nothing is installed by it.
     func present(_ id: Community.ListingID) {
         if window?.isVisible != true { refresh() }
+        trail = []
         show(id, item: model.local(id))
         window?.makeKeyAndOrderFront(nil)
     }
@@ -136,6 +148,7 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
     }
 
     private func show(_ id: Community.ListingID, item: DiscoverItem?) {
+        trail.append((id, item))
         detail.show(id, item: item)
         show(detail, again: false)
     }
@@ -168,6 +181,10 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
         frame.size.width += max(0, least.width - now.width)
         frame.size.height += taller
         frame.origin.y -= taller
+        // Back on the screen, if it grew off the right of it.
+        if let screen = window.screen?.visibleFrame, frame.maxX > screen.maxX {
+            frame.origin.x = min(frame.minX, max(screen.minX, screen.maxX - frame.width))
+        }
         window.setFrame(window.constrainFrameRect(frame, to: window.screen), display: true)
     }
 
@@ -176,7 +193,11 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
         show(page(tab), again: false)
     }
 
-    @objc private func goBack() { show(page(tab), again: true) }
+    @objc private func goBack() {
+        trail.removeLast()
+        guard let last = trail.popLast() else { return show(page(tab), again: true) }
+        show(last.id, item: model.local(last.id) ?? last.item)
+    }
 
     override func cancelOperation(_ sender: Any?) { if shown === detail { goBack() } }
 
@@ -189,8 +210,11 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
 
     func windowDidResignKey(_ notification: Notification) { preview.stop() }
 
+    func windowDidEndSheet(_ notification: Notification) { onSheetEnd?() }
+
     func windowWillClose(_ notification: Notification) {
         preview.stop()
+        trail = []
         shown?.disappear()
         shown?.removeFromSuperview()
         shown = nil

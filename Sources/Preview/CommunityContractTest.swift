@@ -242,9 +242,9 @@ final class CommunityContractTest {
         check(id == neon, "it is hers: \(id)")
 
         let waiting = try await ada.app.mySubmissions()
-        check(waiting == [.init(id: id, title: "Neon Nights", state: .pending, reason: nil)], "she sees it waiting: \(waiting)")
+        check(waiting == [.init(id: id, title: "Neon Nights", state: .pending, reason: nil, live: false)], "she sees it waiting: \(waiting)")
         let (_, told) = try await raw("GET", "/api/v1/me/listings", as: ada)
-        check(told == ["listings": [["id": id.description, "title": "Neon Nights", "state": "pending", "reason": NSNull()]]],
+        check(told == ["listings": [["id": id.description, "title": "Neon Nights", "state": "pending", "reason": NSNull(), "live": false]]],
               "in the contract's shape: \(told)")
         let theirs = try await bea.app.mySubmissions()
         check(theirs.isEmpty, "nobody else does")
@@ -351,8 +351,8 @@ final class CommunityContractTest {
         let rejected = try await reviewer("reject", "\(listing.id)@2", "The", "poster", "is", "blank")
         check(rejected.ok, "a reviewer can say no: \(rejected.said)")
         let told = try await ada.app.mySubmissions()
-        check(told == [.init(id: listing.id, title: "Neon Nights II", state: .rejected, reason: "The poster is blank")],
-              "and why: \(told)")
+        check(told == [.init(id: listing.id, title: "Neon Nights II", state: .rejected, reason: "The poster is blank", live: true)],
+              "and why, and that the first is still up: \(told)")
 
         _ = try await ada.app.submit(second)
         let stale = try await reviewer("approve", "\(listing.id)@2")
@@ -369,11 +369,14 @@ final class CommunityContractTest {
         check(bea.mac.playing(of: "ada.neon-nights.sign").contains("ada.neon-nights.sign/Gold"), "and what she added")
     }
 
-    private var signs: ID { ID(.screensaver, neon.path) }
+    private let signs = Community.ListingID("screensaver/ada/signs")!
 
-    /// Under the slug her collection has, which another kind may share.
     private func screensaver(_ ada: Person, _ bea: Person) async throws {
-        let (draft, mine) = draft(.screensaver, ["sign/*"], of: ada)
+        var (draft, mine) = draft(.screensaver, ["sign/*"], of: ada)
+        check(draft.problems(in: mine, handle: "ada", listed: [neon])[.slug] != nil, "not under the slug her collection has")
+        let same = try draft.submission(in: mine, handle: "ada", poster: poster(red: 10))
+        await refused([409], "nor would the Worker take it") { _ = try await ada.app.submit(same) }
+        draft.slug = "signs"
         let id = try await ada.app.submit(draft.submission(in: mine, handle: "ada", poster: poster(red: 10), listed: [neon]))
         check(id == signs, "a screensaver of her own: \(id)")
         try await approve(id, version: 1)
@@ -384,11 +387,11 @@ final class CommunityContractTest {
         check(bea.app.knownCounts(of: id) == Community.Counts(likes: 1) && bea.app.knownCounts(of: neon)?.favorites == 1,
               "voted on apart from the collection")
         let (status, html) = try await self.page(id)
-        check(status == 200 && html.contains("lerp://screensaver/ada/neon-nights"), "with a page of its own: \(status)")
-        do {
-            try await bea.app.install(page.listings[0]) { _ in }
-            check(false, "a screensaver was installed")
-        } catch { check(error as? CommunityError == .notACollection, "it has nothing to install: \(error)") }
+        check(status == 200 && html.contains("lerp://screensaver/ada/signs"), "with a page of its own: \(status)")
+        try await bea.app.install(page.listings[0]) { _ in }
+        await bea.app.idle()
+        check(bea.mac.playing(of: "ada.signs.sign").contains("ada.signs.sign/Gold"), "and it installs: \(bea.mac.playing)")
+        check(bea.app.knownCounts(of: id) == Community.Counts(likes: 1, installs: 1), "and is counted")
     }
 
     private func browsing(_ ada: Person, _ bea: Person, _ cyd: Person) async throws {
@@ -573,7 +576,7 @@ final class CommunityContractTest {
             _ = try await ada.app.submit(self.submission(slug: "neon-nights", [self.item("water", nil)]))
         }
         let told = try await ada.app.mySubmissions()
-        check(told.first { $0.id == neon } == .init(id: neon, title: "Neon Nights II", state: .rejected, reason: "Withdrawn"),
+        check(told.first { $0.id == neon } == .init(id: neon, title: "Neon Nights II", state: .rejected, reason: "Withdrawn", live: false),
               "she is told: \(told)")
         await refused([410], "a vote on it") { _ = try await self.http.set(.init(vote: .like), of: self.neon, token: self.token(of: bea)) }
 

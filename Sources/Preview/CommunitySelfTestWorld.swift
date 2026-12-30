@@ -127,9 +127,7 @@ extension CommunitySelfTest {
 
         // MARK: Reading
 
-        var catalog: LerpCollectionCatalog {
-            LerpCollectionCatalog(shaders: folders.shaders(), downloads: folders.downloads())
-        }
+        var catalog: LerpCollectionCatalog { folders.catalog() }
         var state: LerpRotationState { LerpRotation.read(defaults) }
         var record: [String: Any]? { defaults.dictionary(forKey: LerpRotation.stateKey) }
         var field: [String: [String]]? { record?["collections"] as? [String: [String]] }
@@ -208,7 +206,7 @@ extension CommunitySelfTest {
         nonisolated static func digest(_ text: String) -> String { PortableReference.digest(Data(text.utf8)) }
 
         /// Puts `ada/<slug>` up, less whatever `changing` says about it.
-        func publish(slug: String = "neon-nights", version: Int = 1, items: [[String: Any]] = [
+        func publish(_ kind: Community.Kind = .collection, slug: String = "neon-nights", version: Int = 1, items: [[String: Any]] = [
             item("sign", "Pink", metal(["Pink", "Green"])), item("glow", nil, metal([])),
         ], poster: Data? = nil, changing: [String: Any] = [:]) throws {
             let items = items.map { item in
@@ -216,9 +214,9 @@ extension CommunitySelfTest {
                 if let text = item.removeValue(forKey: "text") as? String { item["source"] = platform.add(Data(text.utf8)) }
                 return item
             }
-            let id = "collection/ada/" + slug
+            let id = "\(kind.rawValue)/ada/\(slug)"
             platform.listings[id] = ([
-                "id": id, "kind": "collection", "owner": "ada", "slug": slug, "title": "Neon Nights", "summary": "Signs over water.",
+                "id": id, "kind": kind.rawValue, "owner": "ada", "slug": slug, "title": "Neon Nights", "summary": "Signs over water.",
                 "poster": poster.map { "/api/v1/blobs/" + platform.add($0) } ?? NSNull(), "builtIn": false, "version": version,
                 "updatedAt": "2026-12-01T00:00:00Z", "items": items,
             ] as [String: Any]).merging(changing) { $1 }
@@ -312,7 +310,7 @@ extension CommunitySelfTest {
 
         private func counts(_ id: String) -> [String: Any] {
             ["likes": opinions[id]?["vote"] as? Int == 1 ? 1 : 0, "favorites": opinions[id]?["favorite"] as? Bool == true ? 1 : 0,
-             "installs": installs.contains { "collection/" + $0 == id } ? 1 : 0]
+             "installs": installs.contains(id) ? 1 : 0]
         }
 
         private func listing(_ id: String) -> [String: Any]? { listings[id]?.merging(["counts": counts(id)]) { $1 } }
@@ -354,11 +352,11 @@ extension CommunitySelfTest {
             }
             if let id = rest("POST /api/v1/installs/") {
                 if !installs.contains(id) { installs.append(id) }
-                return Answer(json: counts("collection/" + id))
+                return Answer(json: counts(id))
             }
             if route == "POST /api/v1/listings", let input = request.json {
                 let id = "\(input["kind"]!)/\(handle!)/\(input["slug"]!)"
-                submitted.append(["id": id, "title": input["title"]!, "state": "pending", "reason": NSNull()])
+                submitted.append(["id": id, "title": input["title"]!, "state": "pending", "reason": NSNull(), "live": listings[id] != nil])
                 return Answer(status: 202, json: ["id": id, "state": "pending"])
             }
             return .refused(404, "Route not found")

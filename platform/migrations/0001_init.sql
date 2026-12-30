@@ -110,6 +110,7 @@ CREATE TABLE accounts (
   id TEXT PRIMARY KEY,
   token_sha256 TEXT NOT NULL UNIQUE CHECK(length(token_sha256) = 64),
   handle TEXT UNIQUE,
+  blocked INTEGER NOT NULL DEFAULT 0 CHECK(blocked IN (0, 1)), -- may vote, may not publish
   created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
 ) STRICT;
 
@@ -144,6 +145,8 @@ CREATE TABLE listings (
 CREATE INDEX listings_top ON listings(score, favorites, installs, id);
 CREATE INDEX listings_new ON listings(approved_at, id);
 CREATE INDEX listings_account ON listings(account_id);
+-- A download's folder and its shaders' names are owner and slug, without the kind.
+CREATE UNIQUE INDEX one_name_per_owner ON listings(owner, slug) WHERE built_in = 0;
 
 CREATE TABLE listing_versions (
   listing_id TEXT NOT NULL REFERENCES listings(id),
@@ -165,7 +168,11 @@ CREATE TABLE listing_versions (
   CHECK((poster IS NULL) = (poster_width IS NULL) AND (poster IS NULL) = (poster_height IS NULL))
 ) STRICT;
 CREATE UNIQUE INDEX one_pending_version ON listing_versions(listing_id) WHERE state = 'pending';
+-- What deleting a blob has to look through.
+CREATE INDEX listing_version_posters ON listing_versions(poster);
+CREATE INDEX listing_version_cards ON listing_versions(card);
 
+-- A version turned down or replaced has none: nobody will be shown it again.
 CREATE TABLE listing_blobs (
   listing_id TEXT NOT NULL,
   version INTEGER NOT NULL,

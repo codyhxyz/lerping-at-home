@@ -18,8 +18,9 @@ enum PortableArtifactsSelfTest {
             try lineage()
             try links()
             try installedLook()
+            try importReview()
             try assets()
-            print("OK    artifacts: metadata, RFC 8785 and SHA-256, strict v1 models and Look application, lineage, links, saved postcard quarantine, ZIP/DEFLATE and splat/path bounds")
+            print("OK    artifacts: metadata, RFC 8785 and SHA-256, strict v1 models and Look application, lineage, links, saved postcard quarantine, imports of what is not installed, ZIP/DEFLATE and splat/path bounds")
         } catch { PreviewMain.fail("artifacts self-test: \(error)") }
     }
 
@@ -221,6 +222,44 @@ enum PortableArtifactsSelfTest {
                     "lerp://open/v1/./look/\(hash)", "lerp://open\\evil/v1/look/\(hash)"] {
             try expect(PortableLinks.parse(bad) == nil, "accepted hostile URL \(bad.debugDescription)")
         }
+    }
+
+    /// A look of the app's own whose collection is not in the workspace is
+    /// neither missing nor ready to play.
+    private static func importReview() throws {
+        func shader(_ name: String, _ shelf: String, origin: LerpShaderOrigin = .builtIn) -> LerpShader {
+            LerpShader(name: name, source: """
+                // lerp-category: \(shelf)
+                // lerp-param: drift float 0 1 = 0.5
+                // lerp-preset: Deep drift=1
+                fragment half4 lerpMain() { return half4(1); }
+                """, origin: origin, url: nil)
+        }
+        let water = shader("water", "Simulations"), hill = shader("hill", "Scenes")
+        let catalog = LerpCollectionCatalog(shaders: [water, hill], shipped: [water, hill])
+        let look = try PortableInstalledPiece(water).look(for: LerpRotationEntry(key: "water/Deep"))
+        let file = FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString + ".lerplook")
+        defer { try? FileManager.default.removeItem(at: file) }
+        try look.canonicalJSON().write(to: file)
+
+        let scenes = LerpInstalledCollections(["lerping/scenes": []])
+        let link = PortableLinks.postcard(for: try look.reference())
+        for url in [file, link] {
+            let away = try ImportReviewRequest.review(url, in: catalog, installed: scenes)
+            try expect(away.matches.isEmpty && away.items.map(\.detail) == ["In Simulations"]
+                       && away.homes.map(\.id.description) == ["lerping/simulations"], "a look not installed: \(away.items)")
+            for installed in [nil, LerpInstalledCollections(["lerping/simulations": []])] {
+                let here = try ImportReviewRequest.review(url, in: catalog, installed: installed)
+                try expect(here.matches.map(\.entry.key) == ["water/Deep"] && here.homes.isEmpty, "an installed look: \(here.items)")
+            }
+        }
+        // The user's own copy of the same file is the one that is there.
+        let copy = shader("tide", "Simulations", origin: .personal)
+        let both = LerpCollectionCatalog(shaders: [water, copy], shipped: [water])
+        let found = try ImportReviewRequest.review(file, in: both, installed: scenes)
+        try expect(found.matches.map(\.entry.key) == ["tide/Deep"], "an installed copy: \(found.items)")
+        let none = try ImportReviewRequest.review(file, in: .init(shaders: [hill], shipped: [hill]), installed: nil)
+        try expect(none.matches.isEmpty && none.homes.isEmpty, "a look that is nowhere: \(none.items)")
     }
 
     private static func installedLook() throws {

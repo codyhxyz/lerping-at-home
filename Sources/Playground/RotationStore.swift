@@ -136,6 +136,12 @@ enum RotationStore {
 
     // MARK: - Collections
 
+    /// The answer of somebody who chose nothing. Without effect once there is a
+    /// record.
+    static func keepEverything(catalog: [LerpRotationEntry], defaults: UserDefaults? = saverDefaults()) throws {
+        try update(defaults) { $0.keepEverything(catalog: catalog) }
+    }
+
     /// Puts a collection of `catalog` — `ShaderLibrary.catalog()`, read after a
     /// download's files are in place — in the workspace and the rotation. For a
     /// newer version of an installed one, `previous` is the catalog from before.

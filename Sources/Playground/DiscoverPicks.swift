@@ -8,6 +8,7 @@ final class DiscoverPicks: NSView, DiscoverPage {
 
     private let scroll = NSScrollView()
     private let shelves = NSStackView()
+    private let model: DiscoverModel
     private let thumbnails = RotationThumbnails.playground()
     private let preview: RotationPreviewPlayer
     private let mood = NSSegmentedControl(labels: ["Any mood"] + EditorialCatalog.Mood.allCases.map(\.rawValue),
@@ -16,40 +17,62 @@ final class DiscoverPicks: NSView, DiscoverPage {
                                              trackingMode: .selectOne, target: nil, action: nil)
     private let brightness = NSSegmentedControl(labels: ["Any brightness"] + EditorialCatalog.Brightness.allCases.map(\.rawValue),
                                                  trackingMode: .selectOne, target: nil, action: nil)
-    private var installed: [LerpRotationEntry: LerpShader] = [:]
+    /// The picks this Mac can run, and the pages of those not installed.
+    private var works: [LerpRotationEntry: LerpShader] = [:]
+    private var pages: [LerpRotationEntry: DiscoverItem] = [:]
     private var tiles: [LerpRotationEntry: RotationTile] = [:]
     private var rotationButtons: [LerpRotationEntry: NSButton] = [:]
+    private var installButtons: [LerpRotationEntry: NSButton] = [:]
     private var selection: LerpRotationSelection?
 
     var onOpen: ((LerpRotationEntry) -> Void)?
+    /// The page of one that is not installed, and so cannot be opened.
+    var onOpenPage: ((DiscoverItem) -> Void)?
     var onAdd: ((LerpRotationEntry) throws -> LerpRotationSelection)?
 
-    /// What there is to show, read when the tab is.
-    var source: (() -> (shaders: [LerpShader], selection: LerpRotationSelection))?
+    /// What plays, read when the tab is shown.
+    var source: (() -> LerpRotationSelection)?
 
     let minimumSize = NSSize(width: 760, height: 400)
     var firstView: NSView? { nil }
 
-    init(preview: RotationPreviewPlayer) {
+    init(_ model: DiscoverModel, preview: RotationPreviewPlayer) {
+        self.model = model
         self.preview = preview
         super.init(frame: .zero)
         build()
         NotificationCenter.default.addObserver(self, selector: #selector(stopHover),
                                                name: NSView.boundsDidChangeNotification, object: scroll.contentView)
+        NotificationCenter.default.addObserver(self, selector: #selector(modelChanged), name: DiscoverModel.changed, object: model)
     }
 
     required init?(coder: NSCoder) { nil }
 
     func appear(again: Bool) {
-        guard let (shaders, selection) = source?() else { return }
-        let entries = Set(shaders.rotationEntries())
-        let builtIns = Dictionary(uniqueKeysWithValues: shaders.filter(\.isBuiltIn).map { ($0.name, $0) })
-        installed = Dictionary(uniqueKeysWithValues: EditorialCatalog.shelves.flatMap(\.pieces).compactMap { piece in
-            guard entries.contains(piece.entry), let shader = builtIns[piece.entry.shader] else { return nil }
-            return (piece.entry, shader)
-        })
-        self.selection = selection
-        rebuild()
+        read()
+        selection = source?()
+        rebuild(keepingPlace: again)
+    }
+
+    private func read() {
+        let catalog = model.catalog, entries = Set(catalog.shaders.rotationEntries())
+        works = [:]
+        pages = [:]
+        for piece in EditorialCatalog.shelves.flatMap(\.pieces) where entries.contains(piece.entry) {
+            guard let shader = catalog.shaders.named(piece.entry.shader), let page = model.page(of: shader.name) else { continue }
+            works[piece.entry] = shader
+            if !model.isInWorkspace(shader) { pages[piece.entry] = page }
+        }
+    }
+
+    /// Something was installed or removed, here or elsewhere.
+    @objc private func modelChanged() {
+        guard window?.isVisible == true else { return }
+        let before = Set(pages.keys)
+        read()
+        guard Set(pages.keys) != before else { return }
+        selection = source?()
+        rebuild(keepingPlace: true)
     }
 
     func disappear() { thumbnails.cancel() }
@@ -116,17 +139,19 @@ final class DiscoverPicks: NSView, DiscoverPage {
         return stack
     }
 
-    @objc private func changeFilters() { rebuild() }
+    @objc private func changeFilters() { rebuild(keepingPlace: false) }
 
-    private func rebuild() {
+    private func rebuild(keepingPlace: Bool) {
         stopHover()
+        let place = scroll.contentView.bounds.origin
         for view in shelves.arrangedSubviews { view.removeFromSuperview() }
         tiles.removeAll()
         rotationButtons.removeAll()
+        installButtons.removeAll()
         var jobs: [RotationThumbnails.Job] = []
         for shelf in EditorialCatalog.shelves {
             let cards = shelf.pieces.compactMap { piece -> NSView? in
-                guard let shader = installed[piece.entry], matchesFilters(piece) else { return nil }
+                guard let shader = works[piece.entry], matchesFilters(piece) else { return nil }
                 jobs.append(.init(entry: piece.entry, shader: shader))
                 return card(piece, shader: shader)
             }
@@ -144,13 +169,13 @@ final class DiscoverPicks: NSView, DiscoverPage {
             shelves.addArrangedSubview(section)
         }
         if jobs.isEmpty {
-            shelves.addArrangedSubview(label("No installed works match these filters.", size: 13))
+            shelves.addArrangedSubview(label("No works match these filters.", size: 13))
         }
         if let selection { showSelection(selection) }
         thumbnails.start(jobs, onImage: { [weak self] entry, image in self?.tiles[entry]?.image = image },
                          onProgress: { _, _ in }, onFinished: {})
         scroll.documentView?.layoutSubtreeIfNeeded()
-        scroll.documentView?.scrollToBeginningOfDocument(nil)
+        if keepingPlace { scroll.documentView?.scroll(place) } else { scroll.documentView?.scrollToBeginningOfDocument(nil) }
     }
 
     private func matchesFilters(_ piece: EditorialCatalog.Piece) -> Bool {
@@ -167,7 +192,10 @@ final class DiscoverPicks: NSView, DiscoverPage {
         tile.summary = ""
         tile.widthAnchor.constraint(equalToConstant: size.width).isActive = true
         tile.heightAnchor.constraint(equalToConstant: size.height).isActive = true
-        tile.onOpen = { [weak self] entry in self?.open(entry) }
+        let page = pages[piece.entry]
+        tile.onOpen = { [weak self] entry in
+            if let page { self?.onOpenPage?(page) } else { self?.open(entry) }
+        }
         tile.onHover = { [weak self] tile, inside in
             guard let self else { return }
             if inside, tile.window?.isKeyWindow == true { preview.want(tile, shader: shader) }
@@ -180,11 +208,21 @@ final class DiscoverPicks: NSView, DiscoverPage {
         note.font = .systemFont(ofSize: 12)
         note.textColor = .secondaryLabelColor
         note.preferredMaxLayoutWidth = 160
-        let open = Chrome.button("Open in Tune", target: self, action: #selector(openCard(_:)))
-        let add = Chrome.button("Add to Rotation", target: self, action: #selector(addCard(_:)))
-        open.identifier = NSUserInterfaceItemIdentifier(piece.entry.key)
-        rotationButtons[piece.entry] = add
-        let details = NSStackView(views: [note, label(tags, size: 10), open, add])
+        let details = NSStackView(views: [note, label(tags, size: 10)])
+        if let page {
+            if case .button(let title, _) = model.control(for: page) {
+                let install = Chrome.button(title, target: self, action: #selector(installCard(_:)))
+                installButtons[piece.entry] = install
+                details.addArrangedSubview(install)
+            }
+        } else {
+            let open = Chrome.button("Open in Tune", target: self, action: #selector(openCard(_:)))
+            let add = Chrome.button("Add to Rotation", target: self, action: #selector(addCard(_:)))
+            open.identifier = NSUserInterfaceItemIdentifier(piece.entry.key)
+            rotationButtons[piece.entry] = add
+            details.addArrangedSubview(open)
+            details.addArrangedSubview(add)
+        }
         details.orientation = .vertical
         details.alignment = .leading
         details.spacing = 7
@@ -213,6 +251,15 @@ final class DiscoverPicks: NSView, DiscoverPage {
             let alert = NSAlert(error: error)
             alert.beginSheetModal(for: window)
         }
+    }
+
+    @objc private func installCard(_ sender: NSButton) {
+        guard let entry = installButtons.first(where: { $0.value === sender })?.key, let page = pages[entry] else { return }
+        model.press(page)
+        guard let window, let problem = model.problem(with: page.id) else { return }
+        let alert = NSAlert()
+        alert.messageText = problem
+        alert.beginSheetModal(for: window)
     }
 
     @objc private func stopHover() { preview.stop() }

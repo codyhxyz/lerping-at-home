@@ -278,9 +278,9 @@ struct PublishDraft: Equatable {
         if !summary.isEmpty { found[.summary] = Self.problem(in: summary, bytes: Self.maxSummary) }
 
         if let path = LerpCollectionID(owner: handle, slug: slug) {
-            // Sending to a link that is taken would replace what is there.
-            let id = Community.ListingID(kind, path)
-            if id != updating, listed.contains(id) { found[.slug] = "Already used" }
+            // Sending to a link that is taken would replace what is there, and
+            // one of the other kind has the same name once it is installed.
+            if listed.contains(where: { $0.path == path && $0 != updating }) { found[.slug] = "Already used" }
         } else if !LerpCollectionID.isValid(slug) { found[.slug] = Self.nameRule }
 
         for row in items { found[.item(row)] = shaders.problem(with: row) }

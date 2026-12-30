@@ -5,6 +5,16 @@ import AppKit
 final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
     private static let shownKey = "InstallCollectionsShown"
 
+    /// Without a record nothing was chosen, and the first collection installed
+    /// is then the only one. That question is put once, to somebody new: for
+    /// anyone who was asked, or was here before there was a window to ask them,
+    /// what they have is the answer.
+    static func settle(_ rotation: UserDefaults?, library: ShaderLibrary) {
+        guard UserDefaults.standard.bool(forKey: shownKey) || OpeningShader.remembered() != nil else { return }
+        do { try RotationStore.keepEverything(catalog: library.discover().rotationEntries(), defaults: rotation) }
+        catch { NSApp.presentError(error) }
+    }
+
     /// Only where no rotation was ever stored, and only once.
     static func isDue(_ rotation: UserDefaults?) -> Bool {
         !RotationStore.hasRecord(in: rotation) && !UserDefaults.standard.bool(forKey: shownKey)
@@ -18,7 +28,7 @@ final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
         self.model = model
         strip = DiscoverCollections(model)
         let screen = (parent.screen ?? NSScreen.main)?.visibleFrame ?? parent.frame
-        let height = (screen.height * 0.9).rounded(), footer: CGFloat = 52
+        let height = min(DiscoverController.tallest, screen.height * 0.9).rounded(), footer: CGFloat = 52
         let width = min(screen.width * 0.9, CollectionStripLayout.width(showing: 2, height: height - footer - 28))
         let window = NSWindow(contentRect: NSRect(x: screen.midX - width / 2, y: screen.midY - height / 2,
                                                   width: width, height: height - 28),
@@ -59,5 +69,6 @@ final class FirstLaunchCollections: NSWindowController, NSWindowDelegate {
     func windowWillClose(_ notification: Notification) {
         guard let window else { return }
         window.parent?.removeChildWindow(window)
+        model.keepEverything()
     }
 }

@@ -5,10 +5,12 @@ import { join } from "node:path";
 import { makeCard } from "./card.mjs";
 
 const USAGE = `usage: review.mjs [command]
-  list                        what is waiting (the default)
+  list [handle]               what is waiting, oldest first (the default)
   show <target>               its text and items; source and poster saved to a folder
   approve <target>
   reject <target> <reason>
+  block <handle> <reason>     turn down all that is waiting from them, and take no more
+  unblock <handle>
   reports                     open reports
   resolve <report id>
   revoke <listing id | blob:sha256:hex | piece:sha256:hex> <reason>
@@ -34,20 +36,26 @@ async function call(path, body) {
 }
 const getJSON = async (path) => (await call(path)).json();
 const bytes = async (digest) => Buffer.from(await (await call(`/api/v1/admin/blobs/${digest}`)).arrayBuffer());
-async function find(target) {
-  const { queue } = await getJSON("/api/v1/admin/queue");
-  return queue.find((entry) => entry.target === target) ??
-    stop(`${target} is not waiting. Name the version too, as \`list\` prints it.`);
+const find = (target) => getJSON(`/api/v1/admin/queue?${new URLSearchParams({ target })}`);
+async function* waiting(owner) {
+  let cursor;
+  do {
+    const { queue, next } = await getJSON(`/api/v1/admin/queue?${new URLSearchParams({ ...(owner && { owner }), ...(cursor && { cursor }) })}`);
+    yield* queue;
+    cursor = next;
+  } while (cursor);
 }
+const reject = (target, reason) => call("/api/v1/admin/reviews", { target, decision: "reject", reason });
 
 const commands = {
-  async list() {
-    const { queue } = await getJSON("/api/v1/admin/queue");
-    for (const entry of queue) {
-      print(`${entry.target}  ${safe(entry.title)}  ${entry.items.length} items, ${entry.sources.length} new` +
+  async list(handle) {
+    let count = 0;
+    for await (const entry of waiting(handle)) {
+      print(`${entry.target}  ${safe(entry.title)}  ${entry.items} items, ${entry.sources} new` +
         `${entry.live ? `, replaces version ${entry.live}` : ""}  ${entry.submittedAt}`);
+      count += 1;
     }
-    print(`${queue.length} waiting`);
+    print(`${count} waiting`);
   },
   async show(target) {
     const entry = await find(target);
@@ -72,8 +80,20 @@ const commands = {
     print(`Approved. ${new URL(`/${kind === "collection" ? "c" : "s"}/${owner}/${slug}`, origin)}`);
   },
   async reject(target, ...reason) {
-    await call("/api/v1/admin/reviews", { target, decision: "reject", reason: reason.join(" ") });
+    await reject(target, reason.join(" "));
     print("Rejected.");
+  },
+  async block(handle, ...reason) {
+    // First, so that nothing arrives behind what is being turned down.
+    await call("/api/v1/admin/blocks", { handle, blocked: true });
+    const targets = [];
+    for await (const { target } of waiting(handle)) targets.push(target);
+    for (const target of targets) await reject(target, reason.join(" "));
+    print(`Blocked. ${targets.length} rejected.`);
+  },
+  async unblock(handle) {
+    await call("/api/v1/admin/blocks", { handle, blocked: false });
+    print("Unblocked.");
   },
   async reports() {
     const { reports } = await getJSON("/api/v1/admin/reports");
@@ -91,7 +111,7 @@ const commands = {
 };
 
 const [name = "list", ...args] = process.argv.slice(2);
-const wanted = { show: 1, approve: 1, resolve: 1, reject: 2, revoke: 2 }[name] ?? 0;
+const wanted = { show: 1, approve: 1, resolve: 1, unblock: 1, reject: 2, revoke: 2, block: 2 }[name] ?? 0;
 if (!Object.hasOwn(commands, name) || args.length < wanted) stop(USAGE);
 if (!origin || !token) stop("Set LERP_ORIGIN and LERP_ADMIN_TOKEN.");
 await commands[name](...args);

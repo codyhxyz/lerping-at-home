@@ -171,8 +171,8 @@ enum PublishSelfTest {
         var other = draft(looks("hill/*"))
         let id = Community.ListingID(.collection, LerpCollectionID("ada/neon-nights")!)
         check(other.problems(in: mac, handle: "ada", listed: [id])[.slug] != nil, "a new listing cannot replace another")
-        check(other.problems(in: mac, handle: "ada", listed: [.init(.screensaver, id.path)])[.slug] == nil,
-              "but may share a screensaver's link")
+        check(other.problems(in: mac, handle: "ada", listed: [.init(.screensaver, id.path)])[.slug] != nil,
+              "nor share a screensaver's link: both would be one folder")
         other.updating = id
         check(other.problems(in: mac, handle: "ada", listed: [id])[.slug] == nil, "an update keeps its own")
         for bad in ["", "a", "Neon", "neon nights", "neon-"] {

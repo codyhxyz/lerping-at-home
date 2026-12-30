@@ -1,7 +1,7 @@
 import AppKit
 
 /// What the user has published and where each stands, with a way to change it
-/// and the link to an approved one.
+/// and the link to one that is on show.
 @MainActor
 final class PublishSubmissions: NSWindowController {
     private let host: PublishHost
@@ -102,7 +102,7 @@ final class PublishSubmissions: NSWindowController {
         // A long title is cut short rather than widening the window.
         for label in [title, detail] { label.setContentCompressionResistancePriority(.defaultLow, for: .horizontal) }
         let copy = Chrome.button("Copy Link", target: self, action: #selector(copyLink(_:)))
-        copy.isHidden = listing.state != .approved
+        copy.isHidden = !listing.live
         let update = Chrome.button("Update…", target: self, action: #selector(update(_:)))
         copy.tag = index
         update.tag = index

@@ -20,7 +20,8 @@ struct CommunityWorkspace {
     var filesChanged: @MainActor () -> Void
 }
 
-/// Puts downloaded collections on this Mac and takes them off it.
+/// Puts downloads on this Mac and takes them off it. A screensaver is a
+/// collection of one.
 ///
 /// The files and the record cannot change in one step, so the work folder is
 /// the note that a change is under way. It is made first and deleted last, and
@@ -67,7 +68,7 @@ final class CommunityInstaller {
     /// Returns the items left out because this app lacks what they name.
     func install(_ id: Community.ListingID, title: String,
                  progress: @escaping @MainActor (Double) -> Void) async throws -> [Community.Item] {
-        guard id.kind == .collection, !id.path.isBuiltIn else { throw CommunityError.notACollection }
+        guard !id.path.isBuiltIn else { throw CommunityError.builtIn }
         if let title = busy[id.path] { throw CommunityError.busy(title) }
         busy[id.path] = title
         defer { busy[id.path] = nil }

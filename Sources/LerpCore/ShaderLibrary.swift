@@ -503,7 +503,12 @@ public final class ShaderLibrary: @unchecked Sendable {
 
     /// What could be installed on this Mac, from the disk as it is now.
     public func catalog() -> LerpCollectionCatalog {
-        LerpCollectionCatalog(shaders: discoverAll(), downloads: folders.downloads())
+        folders.catalog { $0.isSupported(on: device) }
+    }
+
+    /// Whether the app came with one of this name, saved over since or not.
+    public func ships(_ name: String) -> Bool {
+        folders.builtIn.contains { FileManager.default.fileExists(atPath: $0.appendingPathComponent(name + ".metal").path) }
     }
 
     public func shader(named name: String) -> LerpShader? {

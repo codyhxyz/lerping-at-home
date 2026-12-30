@@ -43,6 +43,7 @@ enum CommunitySelfTest {
         await test("hostile names", hostileNames)
         await test("sources", sources)
         await test("install", install)
+        await test("a screensaver", screensaver)
         await test("left out", leftOut)
         await test("failed install", failedInstall)
         await test("update", update)
@@ -62,7 +63,7 @@ enum CommunitySelfTest {
             PreviewMain.fail("community self-test: \(failures.count) check\(failures.count == 1 ? "" : "s") failed")
         }
         print("OK    community: requests say nothing about this Mac, size limits, redirects, hostile text and names, "
-              + "banned sources, install, left-out items, failures leave nothing, updates keep picks, removal, "
+              + "banned sources, install, a screensaver alone, left-out items, failures leave nothing, updates keep picks, removal, "
               + "crashes, one account, opinions coalesced and kept offline, refusals, publishing, posters")
     }
 
@@ -245,10 +246,10 @@ enum CommunitySelfTest {
                 _ = try await service.listings(kind: .collection, sort: .top, query: "", cursor: nil)
             }
         }
-        for id in ["collection/lerping/scenes", "screensaver/ada/neon-nights"] {
+        for id in ["collection/lerping/scenes", "screensaver/lerping/water"] {
             var other = listing
             other.id = Community.ListingID(id)!
-            await throwsError(.notACollection, "installing \(id)", check) { try await service.install(other) { _ in } }
+            await throwsError(.builtIn, "installing \(id)", check) { try await service.install(other) { _ in } }
         }
     }
 
@@ -316,7 +317,7 @@ enum CommunitySelfTest {
         check(progress.first == 0 && progress.last == 1 && progress == progress.sorted() && progress.count > 4,
               "progress runs from 0 to 1: \(progress)")
         check(world.platform.paths.filter { $0.contains("/blobs/") }.count == 3, "each file was fetched once")
-        check(world.platform.installs == ["ada/neon-nights"] && service.knownCounts(of: neon)?.installs == 1, "and it was counted")
+        check(world.platform.installs == ["collection/ada/neon-nights"] && service.knownCounts(of: neon)?.installs == 1, "and it was counted")
         check(service.leftOut(of: neon.path).isEmpty, "nothing was left out")
 
         // Two names for one file, installed twice at once.
@@ -331,6 +332,26 @@ enum CommunitySelfTest {
         try await first
         check(world.platform.paths.filter { $0.contains("/blobs/") }.count == 1, "a shared file is fetched once")
         check(world.playing.contains("ada.twins.a1") && world.playing.contains("ada.twins.b1"), "and is both")
+    }
+
+    /// One shader published by itself comes and goes as a collection of one.
+    private static func screensaver(_ world: World, _ check: Check) async throws {
+        world.pick { $0.setLook(look("hill"), on: false) }
+        let before = world.playing, id = Community.ListingID("screensaver/ada/glow")!
+        try world.publish(.screensaver, slug: "glow", items: [World.item("glow", "*", World.metal(["Soft"]))],
+                          poster: World.jpeg(width: 40, height: 60), changing: ["title": "Glow"])
+        let service = world.service()
+        try await service.install(service.listing(id)) { _ in }
+        await service.idle()
+        check(world.playing == (before + ["ada.glow.glow", "ada.glow.glow/Soft"]).sorted(), "every look of it plays: \(world.playing)")
+        check(world.files == ["ada.glow/Shaders/ada.glow.glow.metal", "ada.glow/collection.json", "ada.glow/poster"],
+              "from a folder like any other: \(world.files)")
+        check(world.catalog.downloads.map(\.title) == ["Glow"], "on a shelf of its name")
+        let saved = try JSONDecoder().decode(Community.Listing.self, from: world.read("ada.glow/collection.json"))
+        check(saved.id == id, "which knows what it is: \(saved.id)")
+        check(world.platform.installs == [id.description] && service.knownCounts(of: id)?.installs == 1, "it is counted as itself")
+        try service.remove(id.path)
+        check(world.playing == before && world.files.isEmpty, "and it goes: \(world.files)")
     }
 
     private static func leftOut(_ world: World, _ check: Check) async throws {
@@ -484,7 +505,7 @@ enum CommunitySelfTest {
         check(world.filesChanged == 1, "the library is told its files changed")
         check(!world.files.contains { $0.hasPrefix(".") }, "and nothing is left of the old version: \(world.files)")
         await service.idle()
-        check(world.platform.installs == ["ada/neon-nights"], "it still counts once")
+        check(world.platform.installs == ["collection/ada/neon-nights"], "it still counts once")
 
         // The same version again, over picks.
         world.pick { $0.setLook(look(sign + "/Pink"), on: false) }
@@ -795,7 +816,7 @@ enum CommunitySelfTest {
         check(Set(sent.json?.keys.map { $0 } ?? []) == ["kind", "slug", "title", "summary", "license", "items", "poster", "uploads"],
               "the submission is the contract's")
         let mine = try await service.mySubmissions()
-        check(mine == [Community.Submitted(id: neon, title: "Neon Nights", state: .pending, reason: nil)], "and it is waiting: \(mine)")
+        check(mine == [Community.Submitted(id: neon, title: "Neon Nights", state: .pending, reason: nil, live: false)], "and it is waiting: \(mine)")
 
         world.platform.interfere = { $0.method == "POST" ? .init(status: 202, json: ["id": "collection/ada/other", "state": "pending"]) : nil }
         await throwsError(.unreadable, "an answer about something else", check) { _ = try await service.submit(submission(source, as: digest)) }

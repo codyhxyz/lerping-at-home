@@ -2,7 +2,7 @@ import { canonicalJSON, sha256 } from "./canonical.js";
 import { isAdmin, verifiedEmail } from "./auth.js";
 import { address, isListing, listingRoutes, requireListing } from "./listings.js";
 import { listingPages, reportReceived } from "./pages.js";
-import { HTTPError, check, object, prepareUpload, rate, reference, requestJSON, requestText, text, validateParameters, validateRecord } from "./records.js";
+import { HTTPError, check, object, prepareUpload, rate, reference, requestJSON, requestText, store, text, validateParameters, validateRecord } from "./records.js";
 import { artifactResponse, headers, json, lookup, page, postcard, stockTarget, visibleEdition } from "./postcards.js";
 
 const POSTCARD = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;
@@ -109,11 +109,8 @@ async function publish(ctx, email, request) {
   const artist = await artistFor(ctx.db, email, input.artist);
   const pending = record.kind === "piece";
   const receipt = pending ? await sha256(crypto.getRandomValues(new Uint8Array(32))) : null;
-  // R2 has no cross-service transaction with D1. Bytes are written first and
-  // remain inaccessible until the atomic D1 batch commits an approved owner.
-  for (const file of new Map(files.map((f) => [f.digest, f])).values()) {
-    await ctx.env.MEDIA.put(file.digest, file.bytes, { onlyIf: { etagDoesNotMatch: "*" } });
-  }
+  const distinct = [...new Map(files.map((f) => [f.digest, f])).values()];
+  await store(ctx.env, distinct);
   const batch = [
     ctx.db.prepare(`INSERT INTO artifacts (id, kind, artist_id, approval, listing, title, description, tags, receipt)
       VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`)
@@ -134,6 +131,7 @@ async function publish(ctx, email, request) {
     if (await ctx.db.prepare("SELECT 1 FROM artifacts WHERE id = ?").bind(id).first()) throw new HTTPError(409, "This revision has already been submitted");
     throw error;
   }
+  await store(ctx.env, distinct);
   if (pending) return json({ state: "pending", receipt, href: `/api/v1/receipts/${receipt}` }, 202, PRIVATE);
   return json({ state: "unlisted", ref, href: `/p/v1/${record.kind}/${id}` }, 201, PRIVATE);
 }

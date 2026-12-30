@@ -6,8 +6,8 @@ enum Community {
 
     enum Kind: String, Codable, Sendable { case collection, screensaver }
 
-    /// `collection/ada/neon-nights`: what is voted on. One owner's collection
-    /// and screensaver may share a slug, so the kind is part of the id.
+    /// `collection/ada/neon-nights`: what is voted on. The path alone is what a
+    /// download is known by on this Mac, so no two of one owner's share it.
     struct ListingID: Hashable, Codable, Sendable, CustomStringConvertible {
         let kind: Kind
         /// `owner/slug`, without the kind.
@@ -149,6 +149,8 @@ enum Community {
         var title: String
         var state: State
         var reason: String?
+        /// A version of it is on show, whatever became of the newest.
+        var live: Bool
     }
 
     struct Page: Codable, Hashable, Sendable {
@@ -217,9 +219,9 @@ protocol CommunityService: AnyObject {
 
     // MARK: Installing
 
-    /// Downloads, verifies and compiles a community collection, then puts it in
-    /// the workspace and the rotation. `progress` runs from 0 to 1. On any
-    /// failure nothing is installed.
+    /// Downloads, verifies and compiles a community listing, then puts it in the
+    /// workspace and the rotation: a screensaver as a collection of one.
+    /// `progress` runs from 0 to 1. On any failure nothing is installed.
     func install(_ listing: Community.Listing, progress: @escaping @MainActor (Double) -> Void) async throws
     /// What the last install of this collection left out, because this app has
     /// no such built-in screensaver or preset.

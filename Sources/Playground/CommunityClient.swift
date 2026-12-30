@@ -122,7 +122,7 @@ final class CommunityClient: CommunityService {
         leftOut[id] = try await installer.install(listing.id, title: listing.title, progress: progress)
         // The install stands whether or not it could be counted.
         counting[id] = Task {
-            do { learn([listing.id: try await http.countInstall(of: id, token: account.token())]) } catch {
+            do { learn([listing.id: try await http.countInstall(of: listing.id, token: account.token())]) } catch {
                 Self.log.notice("install of \(id.description, privacy: .public) not counted: \(error.localizedDescription, privacy: .public)")
             }
             counting[id] = nil

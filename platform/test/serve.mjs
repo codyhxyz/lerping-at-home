@@ -15,6 +15,8 @@ if (!command) {
   process.exit(2);
 }
 const f = fixture({ after() {} });
+// One account tries hundreds of sources, to hold the client's rules to the Worker's.
+f.env.SUBMISSIONS_A_DAY = "1000";
 // Without pictures, so there is nothing to draw a card of.
 const seed = buildSeed(JSON.parse(readFileSync(input, "utf8")), { card: () => Buffer.from("card") });
 for (const [digest, bytes] of seed.blobs) f.contents.set(digest, bytes);
