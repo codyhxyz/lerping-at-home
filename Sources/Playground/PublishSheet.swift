@@ -98,13 +98,13 @@ final class PublishSheet: NSWindowController, NSTextFieldDelegate, NSTableViewDa
         self.shaders = shaders
         self.host = host
         slugFollowsTitle = draft.updating == nil
-        let size = draft.kind == .collection ? NSSize(width: 1120, height: 720) : NSSize(width: 420, height: 620)
+        let size = draft.kind == .collection ? NSSize(width: 1120, height: 720) : NSSize(width: 420, height: 680)
         let window = NSWindow(contentRect: NSRect(origin: .zero, size: size),
                               styleMask: draft.kind == .collection ? [.titled, .resizable] : [.titled],
                               backing: .buffered, defer: false)
         window.isReleasedWhenClosed = false
         window.appearance = NSAppearance(named: .darkAqua)
-        if draft.kind == .collection { window.contentMinSize = NSSize(width: 1040, height: 640) }
+        if draft.kind == .collection { window.contentMinSize = NSSize(width: 1040, height: 680) }
         super.init(window: window)
         build(in: window)
         fill()
@@ -121,10 +121,11 @@ final class PublishSheet: NSWindowController, NSTextFieldDelegate, NSTableViewDa
             for stills in [posterStills, rowStills, galleryStills] { stills.cancel() }
         }
         window.makeFirstResponder(titleField)
+        itemsChanged()
+        // After `itemsChanged` has put the shaders in it: only cards get stills.
         if draft.kind == .collection {
             gallery.populate(using: galleryStills, jobs: RotationThumbnails.jobs(for: shaders.all))
         }
-        itemsChanged()
         Task { await connect() }
     }
 
