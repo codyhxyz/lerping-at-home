@@ -14,12 +14,6 @@ struct PublishHost {
         let shipped = LerpBundleResources.directories(named: "Shaders") + RepoLocation.searchURLs.reversed()
         return PublishShaders(library.discoverAll(), shipped: LerpShaderFolders(builtIn: shipped).shaders())
     }
-
-    static func stills(_ recipe: RotationThumbnails.Recipe = .init()) -> RotationThumbnails {
-        RotationThumbnails(searchURLs: RepoLocation.searchURLs, recipe: recipe,
-                           readOnlyDirectories: RotationThumbnails.bundledDirectories()
-                               + RotationThumbnails.installedSaverDirectories())
-    }
 }
 
 /// Publish Collection…, Publish Screensaver…, and changing either later: one
@@ -46,9 +40,9 @@ final class PublishSheet: NSWindowController, NSTextFieldDelegate, NSTableViewDa
 
     private let poster = PublishPosterView()
     private var still: (look: LerpRotationEntry, image: CGImage)?
-    private let posterStills = PublishHost.stills(.poster)
-    private let rowStills = PublishHost.stills()
-    private let galleryStills = PublishHost.stills()
+    private let posterStills = RotationThumbnails.playground(.poster)
+    private let rowStills = RotationThumbnails.playground()
+    private let galleryStills = RotationThumbnails.playground()
     private var pictures: [LerpRotationEntry: NSImage] = [:]
 
     private let titleField = NSTextField()
@@ -579,9 +573,9 @@ final class PublishSheet: NSWindowController, NSTextFieldDelegate, NSTableViewDa
         }
         // As it was when Submit was pressed. The fields stay live.
         let draft = draft, handle = handle, picture = poster.image, crop = poster.crop
-        await compile(draft)
-        guard answers.isEmpty else { return say("") }
         do {
+            try await compile(draft)
+            guard answers.isEmpty else { return say("") }
             guard let picture, let crop else { throw PublishError("There is no poster") }
             let made = try draft.submission(in: shaders, handle: handle, poster: PublishPoster.jpeg(picture, crop: crop),
                                             listed: account?.listed ?? [])
@@ -599,18 +593,14 @@ final class PublishSheet: NSWindowController, NSTextFieldDelegate, NSTableViewDa
         } catch { say(error.localizedDescription, isError: true) }
     }
 
-    /// Nobody can review a file that does not compile. In a library of its own,
-    /// so that a failure leaves no error in the app's.
-    private func compile(_ draft: PublishDraft) async {
-        let trial = ShaderLibrary(device: host.library.device)
+    /// Nobody can review a file that does not compile.
+    private func compile(_ draft: PublishDraft) async throws {
         for shader in draft.uploads(in: shaders).map(\.shader) {
-            let compiles = await withCheckedContinuation { done in
-                trial.pipeline(for: shader, qos: .userInitiated) { result in
-                    if case .success = result { done.resume(returning: true) } else { done.resume(returning: false) }
+            do { try await shader.compile(on: host.library.device) } catch let CommunityError.shader(_, problem) {
+                for item in draft.items where item.shader == shader.name {
+                    answers[.item(item)] = PublishShaders.said(problem)
                 }
             }
-            guard !compiles else { continue }
-            for item in draft.items where item.shader == shader.name { answers[.item(item)] = "Does not compile" }
         }
     }
 

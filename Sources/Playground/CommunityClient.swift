@@ -37,7 +37,6 @@ final class CommunityClient: CommunityService {
 
     func listings(kind: Community.Kind, sort: Community.Sort, query: String,
                   cursor: String?) async throws -> Community.Page {
-        opinions.sendUnsent()
         let page = try await http.listings(kind: kind, sort: sort, query: query, cursor: cursor)
         learn(Dictionary(uniqueKeysWithValues: page.listings.map { ($0.id, $0.counts) }))
         return page
@@ -49,11 +48,8 @@ final class CommunityClient: CommunityService {
         return listing
     }
 
-    /// Only Discover asks for counts and listings, so asking for either is how
-    /// it is known to be open and unsent opinions get another try.
     @discardableResult
     func counts(for ids: [Community.ListingID]) async throws -> [Community.ListingID: Community.Counts] {
-        opinions.sendUnsent()
         let ids = Array(Set(ids))
         var counts: [Community.ListingID: Community.Counts] = [:]
         for start in stride(from: 0, to: ids.count, by: 200) {
@@ -95,10 +91,14 @@ final class CommunityClient: CommunityService {
 
     func opinion(of id: Community.ListingID) -> Community.Opinion { opinions[id] }
 
+    func favorites(_ kind: Community.Kind) -> [Community.ListingID] { opinions.favorites.filter { $0.kind == kind } }
+
     func setOpinion(_ opinion: Community.Opinion, of id: Community.ListingID) throws {
         try opinions.set(opinion, of: id)
         changed([id])
     }
+
+    func sendOpinions() { opinions.sendUnsent() }
 
     private func send(_ opinion: Community.Opinion, of id: Community.ListingID) async throws {
         // Taken back before the server ever heard: nothing to make an account for.
@@ -142,19 +142,9 @@ final class CommunityClient: CommunityService {
         return try await http.claim(handle, token: account.token())
     }
 
-    /// The files are held to the rules they will be downloaded under before any
-    /// of them is sent.
+    /// `PublishDraft` has held it to the platform's rules by the time it is here.
     func submit(_ submission: Community.Submission) async throws -> Community.ListingID {
-        for (digest, text) in submission.uploads {
-            guard let data = Data(base64Encoded: text), PortableReference.digest(data) == digest else {
-                throw CommunityError.shader(submission.title, "has a file that does not match its digest")
-            }
-            if digest == submission.poster, Community.poster(from: data) == nil { throw CommunityError.poster }
-            for item in submission.items where item.source == digest {
-                if let problem = Community.problem(withSource: data) { throw CommunityError.shader(item.title, problem) }
-            }
-        }
-        return try await http.submit(submission, token: account.token())
+        try await http.submit(submission, token: account.token())
     }
 
     func mySubmissions() async throws -> [Community.Submitted] {

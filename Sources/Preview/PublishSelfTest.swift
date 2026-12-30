@@ -41,7 +41,7 @@ enum PublishSelfTest {
             PreviewMain.fail("publish self-test: \(failures.count) check\(failures.count == 1 ? "" : "s") failed")
         }
         print("OK    publish: looks collapse and keep their order, items and hashes, every limit at the byte, "
-              + "refused source spellings, licenses, one shader to a screensaver, no Minecraft or photo stills, "
+              + "files the platform would refuse, licenses, one shader to a screensaver, no Minecraft or photo stills, "
               + "2:3 posters without metadata, submission JSON, prefilled updates")
     }
 
@@ -202,9 +202,6 @@ enum PublishSelfTest {
         check(problems(draft(Array(all.prefix(101))), many)[.items] != nil, "101 items")
         check(problems(draft([]), many)[.items] != nil, "no items")
 
-        for (bytes, ok) in [(512 * 1024, true), (512 * 1024 + 1, false)] {
-            check((PublishSource.problem(in: Data(repeating: 0x20, count: bytes)) == nil) == ok, "a file of \(bytes) bytes")
-        }
         let large = (0..<12).map { mine("large-\($0)", metal([], "// \($0)", String(repeating: "x", count: 500_000))) }
         let heavy = PublishShaders(large)
         var few = draft(large.map { .wholeShader($0.name) })
@@ -221,26 +218,13 @@ enum PublishSelfTest {
     // MARK: - Source
 
     private static func source(_ check: Check) throws {
-        func problem(_ text: String) -> String? { PublishSource.problem(in: Data(text.utf8)) }
-        for bad in ["#include <metal_stdlib>", "  #  include \"a.h\"", "#\\\ninclude <x>", "%:include <x>", "??=include <x>",
-                    "#/**/include <x>", "#import <x>", "#inc??/\nlude <x>", "#include_next <x>", "#embed \"x\"",
-                    "#if __has_include(<x>)", "_Prag\\\nma(\"x\")", "_Pragma(\"x\")", "#inc\\  \r\nlude <x>",
-                    "a\0b", "// lerp-data: image:me", "  //  lerp-data: splat:room", "x\n// LERP-DATA: Image:me"] {
-            check(problem(bad) != nil, "\(bad.debugDescription) is refused")
-        }
-        for good in ["#define A 1", "#if A\n#endif", "#pragma mark - x", "// lerp-data: clock", "float included;",
-                     "// include this", "// not lerp-data: image:x"] {
-            check(problem(good) == nil, "\(good.debugDescription) is accepted, not \(problem(good) ?? "")")
-        }
-        check(PublishSource.problem(in: Data([0x2F, 0x2F, 0xC3, 0x28])) != nil, "bytes that are not UTF-8 are refused")
-
-        check(PublishSource.presetNames(in: "// lerp-preset: \"Two Words\" a=1\r\n//lerp-preset: One a=1\n// lerp-preset: None\n")
+        check(PublishShaders.presetNames(in: "// lerp-preset: \"Two Words\" a=1\r\n//lerp-preset: One a=1\n// lerp-preset: None\n")
               == ["Two Words", "One"], "presets as the platform finds them")
 
         let mac = shaders(mine("photo", metal([], "// lerp-data: image:me")), mine("scan", metal([], "// lerp-data: splat:me")),
                           mine("kit", metal([], "#include <metal_stdlib>")), mine("夜", sign), mine("my sign", sign),
                           mine("my-sign", sign + "// other\n"))
-        for (name, said) in [("photo", "Needs an image"), ("scan", "Needs a capture"), ("kit", "Can’t use #include or #import")] {
+        for (name, said) in [("photo", "Needs an image or a capture"), ("scan", "Needs an image or a capture"), ("kit", "Uses #include")] {
             check(problems(draft([.wholeShader(name)]), mac)[.item(.wholeShader(name))] == said, "\(name) says why")
         }
         check(problems(draft(looks("夜/*")), mac)[.item(look("夜/*"))] != nil, "a name with no Latin letters is refused")
@@ -262,7 +246,7 @@ enum PublishSelfTest {
                                      origin: .downloaded(from: id, title: "Signs"), url: nil))
         var draft = draft(looks("water/*"))
         check(!draft.asksLicense(in: mac) && problems(draft, mac).isEmpty, "built-in looks need none")
-        check(draft.licenseExpression(in: mac).map(SPDXExpression.isValid) == true, "and still send one the platform takes")
+        check(draft.licenseExpression(in: mac) == nil, "and send none")
 
         draft.items = looks("free/*")
         check(!draft.asksLicense(in: mac) && draft.licenseExpression(in: mac) == "CC0-1.0", "a file's own is used")

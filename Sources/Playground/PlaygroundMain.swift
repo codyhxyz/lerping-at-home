@@ -137,10 +137,6 @@ enum PlaygroundMain {
             ?? ProcessInfo.processInfo.processName
     }
 
-    /// Everything that talks to other people goes through what this makes.
-    @MainActor
-    static func community(_ library: ShaderLibrary) -> any CommunityService { CommunityAbsent() }
-
     /// Single instance, enforced here rather than only relied on from
     /// LaunchServices.
     ///
@@ -201,7 +197,7 @@ final class PlaygroundAppDelegate: NSObject, NSApplicationDelegate {
         // so and offers the picker. A packaged copy uses its bundled shaders.
         guard ShaderFolderPrompt.settle() else { exit(0) }
 
-        guard let controller = PlaygroundWindowController.make(community: PlaygroundMain.community) else {
+        guard let controller = PlaygroundWindowController.make() else {
             let alert = NSAlert()
             alert.messageText = "No Metal device"
             alert.informativeText = "\(PlaygroundMain.name) needs a Metal-capable GPU."
@@ -276,7 +272,7 @@ final class OpeningCaptureDelegate: NSObject, NSApplicationDelegate {
     func applicationDidFinishLaunching(_ notification: Notification) {
         previousMemory = OpeningShader.remembered()
 
-        guard let controller = PlaygroundWindowController.make(hidden: true, community: PlaygroundMain.community) else {
+        guard let controller = PlaygroundWindowController.make(hidden: true) else {
             FileHandle.standardError.write(Data("no Metal device\n".utf8))
             finish(1)
         }

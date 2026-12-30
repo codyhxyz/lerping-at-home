@@ -22,9 +22,7 @@ final class CollectionDetail: NSView, DiscoverPage {
 
     private let model: DiscoverModel
     private let preview: RotationPreviewPlayer
-    private lazy var thumbnails = RotationThumbnails(
-        searchURLs: RepoLocation.searchURLs,
-        readOnlyDirectories: RotationThumbnails.bundledDirectories() + RotationThumbnails.installedSaverDirectories())
+    private lazy var thumbnails = RotationThumbnails.playground()
 
     private let scroll = NSScrollView()
     private let page = Page()

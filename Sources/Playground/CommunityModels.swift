@@ -121,8 +121,8 @@ enum Community {
         var slug: String
         var title: String
         var summary: String
-        /// SPDX.
-        var license: String
+        /// SPDX, or nil when everything in it ships with the app.
+        var license: String?
         var items: [Item]
         /// The key in `uploads` of the poster JPEG.
         var poster: String?
@@ -211,6 +211,9 @@ protocol CommunityService: AnyObject {
     /// could not be saved. Posts `Community.changed` now, and again with the
     /// new counts once the server has it.
     func setOpinion(_ opinion: Community.Opinion, of id: Community.ListingID) throws
+    /// Another try for the opinions the server has not heard. Discover opened.
+    /// With none waiting, nothing is asked for.
+    func sendOpinions()
 
     // MARK: Installing
 
@@ -233,8 +236,4 @@ protocol CommunityService: AnyObject {
     /// Sends a listing for review and returns its id.
     func submit(_ submission: Community.Submission) async throws -> Community.ListingID
     func mySubmissions() async throws -> [Community.Submitted]
-}
-
-extension CommunityService {
-    func leftOut(of id: LerpCollectionID) -> [Community.Item] { [] }
 }

@@ -52,7 +52,7 @@ const commands = {
   async show(target) {
     const entry = await find(target);
     print(`${entry.target}${entry.live ? `  (version ${entry.live} is live)` : ""}`);
-    print(`Title    ${safe(entry.title)}\nSummary  ${safe(entry.summary)}\nLicense  ${safe(entry.license)}\n`);
+    print(`Title    ${safe(entry.title)}\nSummary  ${safe(entry.summary)}\nLicense  ${safe(entry.license ?? "none")}\n`);
     for (const { title, shader, preset, source } of entry.items) {
       print(`  ${source ? "new     " : "built in"}  ${shader}${preset ? `/${safe(preset)}` : ""}  ${safe(title)}`);
     }

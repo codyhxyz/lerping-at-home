@@ -289,14 +289,16 @@ test("submissions are checked field by field", async (t) => {
   const bad = async (change, status = 400, message) => refused(await f.submit(ada, { ...NIGHTS, ...change }), status, message);
   for (const slug of ["a", "Neon", "neon.nights", "neon/nights", "-neon", "a".repeat(41), null]) await bad({ slug });
   for (const kind of ["shelf", "constructor", undefined]) await bad({ kind });
-  for (const title of ["", " ", "x".repeat(81), "é".repeat(41), "a\u202eb", "a\u2066b", "a\u200fb", "a\nb", "a\u0000b", "a\u2028b", 5]) await bad({ title });
+  for (const title of ["", " ", "x".repeat(81), "é".repeat(41), "a\u202eb", "a\u2066b", "a\u200fb", "a\nb", "a\u0000b", "a\u2028b", "\u200b", "\ue000 \u200d", 5]) await bad({ title });
   for (const summary of ["x".repeat(161), "a\u202eb", "\t", null]) await bad({ summary });
   for (const license of [null, "", "Mine", "MIT\n"]) await bad({ license });
   await bad({ extra: 1 });
   await bad({ items: [] });
   await bad({ items: Array.from({ length: 101 }, (_, i) => look({ title: `${i}` })) });
   for (const change of [{ shader: "../water" }, { shader: "Water" }, { shader: "a.b" }, { title: "" }, { title: "\u202e" }, { preset: "" }, { preset: "Defaults" },
+    { preset: " DEFAULTS" }, { preset: " * " }, { preset: "De\u200bep" }, { preset: "\ue000a" }, { preset: 'a"b' }, { preset: "../Deep" }, { preset: "/Deep" }, { preset: "a/.." },
     { preset: 3 }, { source: "abc" }, { extra: true }]) await bad({ items: [look(change)], poster: null, uploads: {} });
+  await bad({ ...BUILT_IN_ONLY, items: [look({ preset: "AC/DC ..and then" })] }, 422, /no preset called/);
   await bad({ items: [look(), look({ title: "Again" })] }, 400, /twice/);
   await bad({ ...BUILT_IN_ONLY, items: [look({ shader: "lava-lamp" })] }, 422, /no built-in screensaver called lava-lamp/);
   await bad({ ...BUILT_IN_ONLY, items: [look({ preset: "Shallow" })] }, 422, /no preset called Shallow/);
@@ -320,6 +322,7 @@ test("submissions are checked field by field", async (t) => {
   const alone = { ...NIGHTS, kind: "screensaver", slug: "sign", items: [null, "Red", "Last Call", "*"].map((preset) => ({ ...NIGHTS.items[1], title: "Sign", preset })) };
   assert.equal((await f.submit(ada, alone)).status, 202);
   assert.equal((await f.submit(ada, { ...BUILT_IN_ONLY, summary: "" })).status, 202);
+  assert.equal((await f.submit(ada, { ...BUILT_IN_ONLY, license: null })).status, 202, "nothing in it to license");
 });
 
 test("a shared shader is plain Metal: no includes by any spelling, no image, no capture", () => {
@@ -328,10 +331,10 @@ test("a shared shader is plain Metal: no includes by any spelling, no image, no 
   assert.ok(metalSource(bytes("#define A 1\n#if A\n#endif\n#pragma mark - x\n// lerp-data: clock\n// lerp-data: imagery-free\n")));
   for (const text of ["#include <metal_stdlib>", "  #  include \"/etc/passwd\"", "#\\\ninclude <x>", "#inc\\  \r\nlude <x>", "%:include <x>", "??=include <x>",
     "#/**/include <x>", "#import <x>", "#inc??/\nlude <x>", "#include_next <x>", "#if __has_include(<x>)", "_Prag\\\nma(\"x\")", "_Pragma(\"x\")",
-    "constant char* a = \"/*\";\n#include <x>\n// */"]) {
+    "constant char* a = \"/*\";\n#include <x>\n// */", "#\x85include <x>", "#\u180einclude <x>", "#\u00a0\u200binclude <x>"]) {
     assert.throws(() => metalSource(bytes(text)), /cannot use/, text);
   }
-  for (const text of ["// lerp-data: image:photo", "  //LERP-DATA: splat:orbit:owl", "x\r// lerp-data: image:a"]) assert.throws(() => metalSource(bytes(text)), /image or a capture/, text);
+  for (const text of ["// lerp-data: image:photo", "  //LERP-DATA: splat:orbit:owl", "x\r// lerp-data: image:a", "//\u200blerp-data: image:a"]) assert.throws(() => metalSource(bytes(text)), /image or a capture/, text);
   assert.throws(() => metalSource(bytes("a\0b")), /NUL/);
   assert.throws(() => metalSource(Uint8Array.of(0xff, 0xfe)), /UTF-8/);
   assert.throws(() => metalSource(new Uint8Array(512 * 1024 + 1).fill(32)), /512 KiB/);

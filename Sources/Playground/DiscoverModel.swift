@@ -244,9 +244,7 @@ final class DiscoverPosters {
     typealias Answer = (CollectionPoster) -> Void
 
     private let community: any CommunityService
-    private lazy var stills = RotationThumbnails(
-        searchURLs: RepoLocation.searchURLs, recipe: .poster,
-        readOnlyDirectories: RotationThumbnails.bundledDirectories() + RotationThumbnails.installedSaverDirectories())
+    private lazy var stills = RotationThumbnails.playground(.poster)
     /// The stills asked for and not yet here.
     private var wanted: [(job: RotationThumbnails.Job, answer: Answer)] = []
     private var isStarting = false

@@ -27,7 +27,7 @@ final class DiscoverCommunity: NSView, DiscoverPage {
     }
 
     var onOpen: ((DiscoverItem) -> Void)?
-    /// Send something in. Without this there is no button for it.
+    /// Publish a collection. Without this there is no button for it.
     var onPublish: (() -> Void)?
 
     private let model: DiscoverModel
@@ -236,8 +236,8 @@ final class DiscoverCommunity: NSView, DiscoverPage {
     private var nothing: CollectionNotice {
         if !query.isEmpty { return .message("No results", button: nil) }
         if shownOrder == .favorites { return .message("No favorites", button: nil) }
-        return .message(shownKind == .collection ? "No collections yet" : "No screensavers yet",
-                        button: onPublish == nil ? nil : "Publish…")
+        guard shownKind == .collection else { return .message("No screensavers yet", button: nil) }
+        return .message("No collections yet", button: onPublish == nil ? nil : "Publish…")
     }
 
     // MARK: Cards

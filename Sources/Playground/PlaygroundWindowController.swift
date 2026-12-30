@@ -102,14 +102,12 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private var codeItem: NSSplitViewItem { editorItem }
     private lazy var saveLookButton = Chrome.button("Save as Look…", target: self, action: #selector(savePreset(_:)))
     private let studioDraftLabel = Chrome.label("Studio draft", size: 11, color: .secondaryLabelColor)
+    /// The platform, for Discover, the opinion control and publishing alike.
     private let community: any CommunityService
     private lazy var discoverModel = DiscoverModel(library: metalView.shaderLibrary, defaults: rotationDefaults,
                                                    community: community)
     private var discover: DiscoverController?
     private var firstLaunch: FirstLaunchCollections?
-    /// Starts publishing over the window it is given. Community has a Publish
-    /// button only when this is set.
-    var onPublish: ((NSWindow) -> Void)? { didSet { discover?.onPublish = onPublish } }
     /// Likes for the open screensaver.
     private let opinion: OpinionControl
     private var importQueue: [URL] = []
@@ -234,8 +232,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private let hidden: Bool
 
     /// Returns nil when there is no Metal device to render with.
-    static func make(hidden: Bool = false,
-                     community: (ShaderLibrary) -> any CommunityService) -> PlaygroundWindowController? {
+    static func make(hidden: Bool = false) -> PlaygroundWindowController? {
         guard let view = LerpMetalView(frame: NSRect(x: 0, y: 0, width: 760, height: 760),
                                        extraSearchURLs: RepoLocation.searchURLs)
         else { return nil }
@@ -246,7 +243,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             CommunityInstaller.settle(in: CommunityWorkspace.liveFolder, installed: view.shaderLibrary.installed)
         }
         return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults,
-                                          community: community(view.shaderLibrary))
+                                          community: CommunityClient.live(library: view.shaderLibrary))
     }
 
     private init(metalView view: LerpMetalView, hidden: Bool, rotationDefaults: UserDefaults?,
@@ -1336,10 +1333,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// should never pay for them.
     private(set) var picker: ShaderPicker?
 
-    private lazy var thumbnails = RotationThumbnails(
-        searchURLs: RepoLocation.searchURLs,
-        readOnlyDirectories: RotationThumbnails.bundledDirectories()
-            + RotationThumbnails.installedSaverDirectories())
+    private lazy var thumbnails = RotationThumbnails.playground()
 
     /// The selector, built on first use.
     @discardableResult
@@ -1400,7 +1394,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         if let discover { return discover }
         let made = DiscoverController(model: discoverModel)
         made.onOpen = { [weak self] entry in self?.openDiscovered(entry) }
-        made.onPublish = onPublish
+        made.onPublish = { [weak self] window in self?.publishCollection(of: [], on: window) }
         made.picks.onAdd = { [weak self] entry in
             guard let self else { throw ImportReviewRequest.ReviewError.rotationNotSaved }
             return try addToRotation([entry])
@@ -1492,24 +1486,18 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Publishing
 
-    /// The platform, given by whoever makes the app's service. The Publish items
-    /// are off without one.
-    var community: CommunityService?
-
-    private func publishHost() -> PublishHost? {
-        community.map { service in
-            PublishHost(service: service, library: metalView.shaderLibrary) { [metalView, rotationDefaults] in
-                RotationStore.rotation(discovered: metalView.shaderLibrary.discover().rotationEntries(),
-                                       from: rotationDefaults)
-            }
+    private var publishHost: PublishHost {
+        PublishHost(service: community, library: metalView.shaderLibrary) { [metalView, rotationDefaults] in
+            RotationStore.rotation(discovered: metalView.shaderLibrary.discover().rotationEntries(),
+                                   from: rotationDefaults)
         }
     }
 
-    /// For Discover too: a new collection starting with these looks, in a sheet
-    /// on whichever window asked.
-    func publishCollection(of looks: [LerpRotationEntry], on window: NSWindow) {
-        guard let host = publishHost(), window.attachedSheet == nil else { return NSSound.beep() }
-        PublishSheet.collection(of: looks, on: window, host: host)
+    /// A new collection starting with these looks, in a sheet on whichever
+    /// window asked: this one or Discover.
+    private func publishCollection(of looks: [LerpRotationEntry], on window: NSWindow) {
+        guard window.attachedSheet == nil else { return NSSound.beep() }
+        PublishSheet.collection(of: looks, on: window, host: publishHost)
     }
 
     @objc func publishCollection(_ sender: Any?) {
@@ -1518,16 +1506,16 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     }
 
     @objc func publishScreensaver(_ sender: Any?) {
-        guard let window, let host = publishHost() else { return NSSound.beep() }
+        guard let window else { return }
         guard !hasUnsavedChanges else {
             return presentError("Save the shader before publishing", "")
         }
-        PublishSheet.screensaver(current.name, on: window, host: host)
+        PublishSheet.screensaver(current.name, on: window, host: publishHost)
     }
 
     @objc func showSubmissions(_ sender: Any?) {
-        guard let window, let host = publishHost() else { return NSSound.beep() }
-        PublishSubmissions.show(on: window, host: host)
+        guard let window else { return }
+        PublishSubmissions.show(on: window, host: publishHost)
     }
 
     @objc func copyShareLink(_ sender: Any?) {
@@ -2704,9 +2692,9 @@ extension PlaygroundWindowController: NSMenuItemValidation {
         case #selector(savePreset(_:)): return saveLookButton.isEnabled
         case #selector(copyShareLink(_:)): return !current.name.isEmpty
         case #selector(publishCollection(_:)), #selector(showSubmissions(_:)):
-            return community != nil && window?.attachedSheet == nil
+            return window?.attachedSheet == nil
         case #selector(publishScreensaver(_:)):
-            return community != nil && window?.attachedSheet == nil && customShaderNames.contains(current.name)
+            return window?.attachedSheet == nil && customShaderNames.contains(current.name)
         case #selector(exportLookFile(_:)): return !current.name.isEmpty && window?.attachedSheet == nil
         case #selector(exportLoop(_:)):
             return metalView.currentShader != nil && window?.attachedSheet == nil && !loopExporter.isPresenting

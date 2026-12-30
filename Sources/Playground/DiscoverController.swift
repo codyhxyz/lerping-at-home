@@ -31,7 +31,7 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
 
     /// Open a look in the editor. The window closes first.
     var onOpen: ((LerpRotationEntry) -> Void)?
-    /// Send something in, starting from this window.
+    /// Publish a collection, starting from this window.
     var onPublish: ((NSWindow) -> Void)? {
         didSet {
             community.onPublish = onPublish == nil ? nil : { [weak self] in
@@ -122,6 +122,7 @@ final class DiscoverController: NSWindowController, NSWindowDelegate {
     }
 
     private func refresh() {
+        model.community.sendOpinions()
         model.forgetProblems()
         model.reload()
     }

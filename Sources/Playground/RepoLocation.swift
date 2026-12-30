@@ -348,3 +348,12 @@ enum ShaderFolderPrompt {
         return .folder(url)
     }
 }
+
+extension RotationThumbnails {
+    /// Stills as every window of the playground makes them: from the checkout,
+    /// and first from whatever this app or the installed saver came with.
+    static func playground(_ recipe: Recipe = Recipe()) -> RotationThumbnails {
+        RotationThumbnails(searchURLs: RepoLocation.searchURLs, recipe: recipe,
+                           readOnlyDirectories: bundledDirectories() + installedSaverDirectories())
+    }
+}

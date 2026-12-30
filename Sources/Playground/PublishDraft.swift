@@ -10,64 +10,6 @@ struct PublishError: LocalizedError {
     var errorDescription: String? { message }
 }
 
-// MARK: - Shader source
-
-/// What the platform refuses in a `.metal` file, whoever wrote it.
-enum PublishSource {
-    static let maxBytes = 512 * 1024
-
-    static func problem(in bytes: Data) -> String? {
-        guard bytes.count <= maxBytes else { return "Over 512 KB" }
-        guard !bytes.contains(0), let source = String(bytes: bytes, encoding: .utf8) else { return "Not plain text" }
-        // The compiler joins a line ending in a backslash, or its trigraph, to
-        // the next before it looks for a directive, so this does too.
-        let joined = replacing(#"\\[ \t\x0B\f]*(?:\r\n|\n\r|\n|\r)"#,
-                               in: source.replacingOccurrences(of: "??/", with: "\\", options: .literal))
-        if matches(#"(?:#|%:|\?\?=)"# + space + #"*(?:(?:include(?:_next|_macros)?|import|embed)(?![A-Za-z0-9_])|/\*)"#, joined) {
-            return "Can’t use #include or #import"
-        }
-        if matches("__has_include|__has_embed|_Pragma", joined) { return "Can’t use __has_include or _Pragma" }
-        if needs("image", source) { return "Needs an image" }
-        if needs("splat", source) { return "Needs a capture" }
-        return nil
-    }
-
-    /// The presets the platform finds in a file. It reads a narrower syntax than
-    /// the app does, and refuses an item whose preset it did not find.
-    static func presetNames(in source: String) -> Set<String> {
-        let line = expression(lineStart + #"//"# + space + "*lerp-preset:" + space + #"*(?:"([^"\r\n]+)"|([^"\s]+))"#
-                              + space + #"+\S"#)
-        let text = source as NSString
-        return Set(line.matches(in: source, range: NSRange(location: 0, length: text.length)).map { match in
-            text.substring(with: match.range(at: match.range(at: 1).location == NSNotFound ? 2 : 1))
-        })
-    }
-
-    /// JavaScript's `\s` without the line ends, which is not ICU's.
-    private static let space = #"[\t\x0B\f\p{Z}\x{FEFF}]"#
-    private static let lineStart = #"(?<![^\r\n])"# + space + "*"
-
-    private static func needs(_ provider: String, _ source: String) -> Bool {
-        matches(lineStart + "//" + space + "*lerp-data:" + space + "*" + provider + "(?![A-Za-z0-9_])",
-                source, .caseInsensitive)
-    }
-
-    private static func expression(_ pattern: String,
-                                   _ options: NSRegularExpression.Options = []) -> NSRegularExpression {
-        try! NSRegularExpression(pattern: pattern, options: options)
-    }
-
-    private static func matches(_ pattern: String, _ text: String,
-                                _ options: NSRegularExpression.Options = []) -> Bool {
-        expression(pattern, options).firstMatch(in: text, range: NSRange(text.startIndex..., in: text)) != nil
-    }
-
-    private static func replacing(_ pattern: String, in text: String) -> String {
-        expression(pattern).stringByReplacingMatches(in: text, range: NSRange(text.startIndex..., in: text),
-                                                     withTemplate: "")
-    }
-}
-
 // MARK: - The shaders there are
 
 /// This Mac's shaders as a listing sees them: one that ships with the app is
@@ -115,7 +57,7 @@ struct PublishShaders {
         let metadata = ShaderMetadata.parse(source: shader.source)
         // By its name, which an edited copy of a download keeps.
         let isDownload = LerpCollectionID.split(shaderName: shader.name) != nil
-        let problem = PublishSource.problem(in: bytes)
+        let problem = Community.problem(withSource: bytes).map(said)
             ?? (shader.parameterErrors.isEmpty ? nil : "Has errors")
             ?? (LerpCollectionID.isValid(name) ? nil : "Its name needs letters, digits or hyphens")
             // Letting the popup answer would overrule what the author wrote.
@@ -123,7 +65,24 @@ struct PublishShaders {
             ?? (isDownload && metadata.license == nil ? "Its author gave no license" : nil)
         return File(name: LerpCollectionID.isValid(name) ? name : nil, bytes: bytes,
                     digest: PortableReference.digest(bytes), license: metadata.license,
-                    presets: PublishSource.presetNames(in: shader.source), problem: problem)
+                    presets: presetNames(in: shader.source), problem: problem)
+    }
+
+    /// `uses #include`, on a line of its own.
+    static func said(_ problem: String) -> String { problem.prefix(1).uppercased() + problem.dropFirst() }
+
+    /// The presets the platform finds in a file. It reads a narrower syntax than
+    /// the app does, and refuses an item whose preset it did not find.
+    static func presetNames(in source: String) -> Set<String> {
+        // JavaScript's `\s` without the line ends, which is not ICU's.
+        let space = #"[\t\x0B\f\p{Z}\x{FEFF}]"#
+        let line = try! NSRegularExpression(
+            pattern: #"(?<![^\r\n])"# + space + "*//" + space + "*lerp-preset:" + space
+                + #"*(?:"([^"\r\n]+)"|([^"\s]+))"# + space + #"+\S"#)
+        let text = source as NSString
+        return Set(line.matches(in: source, range: NSRange(location: 0, length: text.length)).map { match in
+            text.substring(with: match.range(at: match.range(at: 1).location == NSNotFound ? 2 : 1))
+        })
     }
 
     subscript(name: String) -> LerpShader? { byName[name] }
@@ -152,7 +111,7 @@ struct PublishShaders {
         if let problem = files[row.shader]?.problem { return problem }
         if let problem = PublishDraft.problem(in: title(of: row), bytes: 160) { return "Name: " + problem.lowercased() }
         guard let preset = row.preset, !row.isWholeShader else { return nil }
-        if let problem = PublishDraft.problem(in: preset, bytes: 120) { return "Preset name: " + problem.lowercased() }
+        if !Community.isPresetName(preset) { return "Preset name not allowed" }
         if let file = files[row.shader], !file.presets.contains(preset) { return "Its lerp-preset line is malformed" }
         return nil
     }
@@ -205,9 +164,6 @@ struct PublishDraft: Equatable {
         ("CC0", "CC0-1.0"), ("CC BY 4.0", "CC-BY-4.0"), ("CC BY-SA 4.0", "CC-BY-SA-4.0"),
         ("MIT", "MIT"), ("AGPL 3.0", "AGPL-3.0-only"),
     ]
-    /// A list of what the app ships has nothing in it to license, and the
-    /// platform wants an SPDX expression in every submission.
-    static let noLicense = "LicenseRef-None"
 
     /// `Neon Nights!` to `neon-nights`. Not always a valid slug: a title in
     /// another script leaves nothing.
@@ -226,13 +182,13 @@ struct PublishDraft: Equatable {
 
     static func problem(in text: String, bytes limit: Int) -> String? {
         if text.utf8.count > limit { return "Too long" }
+        if Community.plainText(text).isEmpty { return "Empty" }
         // They reorder or break the line of whoever's page the text is shown on.
         let isHidden = text.unicodeScalars.contains {
             $0.properties.isBidiControl
                 || [.control, .lineSeparator, .paragraphSeparator].contains($0.properties.generalCategory)
         }
-        if isHidden { return "Has hidden characters" }
-        return text.allSatisfy(\.isWhitespace) ? "Empty" : nil
+        return isHidden ? "Has hidden characters" : nil
     }
 
     // MARK: Rows
@@ -295,14 +251,15 @@ struct PublishDraft: Equatable {
         uploads(in: shaders).contains { $0.file.license == nil && $0.file.problem == nil }
     }
 
-    /// One expression for everything uploaded; nil while a file has none.
+    /// One expression for everything uploaded; nil when that is nothing, and
+    /// while a file has none.
     func licenseExpression(in shaders: PublishShaders) -> String? {
         var terms: [String] = []
         for upload in uploads(in: shaders) {
             guard let term = upload.file.license ?? license else { return nil }
             if !terms.contains(term) { terms.append(term) }
         }
-        guard terms.count > 1 else { return terms.first ?? Self.noLicense }
+        guard terms.count > 1 else { return terms.first }
         return terms.map { $0.contains(" OR ") ? "(\($0))" : $0 }.joined(separator: " AND ")
     }
 
@@ -356,7 +313,7 @@ struct PublishDraft: Equatable {
             if let other = owners[key], other != row.shader { return "Two are named \(item.shader)" }
             owners[key] = row.shader
         }
-        if uploads(in: shaders).reduce(PublishPoster.maxBytes, { $0 + $1.file.bytes.count }) > Self.maxFiles {
+        if uploads(in: shaders).reduce(CommunityHTTP.maxPosterBytes, { $0 + $1.file.bytes.count }) > Self.maxFiles {
             return "Over 5 MB together"
         }
         return nil
@@ -368,12 +325,11 @@ struct PublishDraft: Equatable {
                     listed: some Sequence<Community.ListingID> = []) throws -> Community.Submission {
         if let problem = problems(in: shaders, handle: handle, listed: listed).values.first { throw PublishError(problem) }
         if let problem = PublishPoster.problem(in: poster) { throw PublishError(problem) }
-        guard let license = licenseExpression(in: shaders) else { throw PublishError("Choose a license") }
         let picture = PortableReference.digest(poster)
         var uploads = [picture: poster.base64EncodedString()]
         for upload in self.uploads(in: shaders) { uploads[upload.file.digest] = upload.file.bytes.base64EncodedString() }
         return Community.Submission(kind: kind, slug: slug, title: Self.line(title), summary: Self.line(summary),
-                                    license: license, items: items.compactMap(shaders.item(for:)),
+                                    license: licenseExpression(in: shaders), items: items.compactMap(shaders.item(for:)),
                                     poster: picture, uploads: uploads)
     }
 

@@ -49,6 +49,8 @@ final class CommunityOpinions {
 
     subscript(id: Community.ListingID) -> Community.Opinion { entries[id]?.opinion ?? Community.Opinion() }
 
+    var favorites: [Community.ListingID] { entries.filter(\.value.favorite).map(\.key) }
+
     var unsent: Set<Community.ListingID> { Set(entries.filter { !$0.value.sent }.keys) }
 
     func set(_ opinion: Community.Opinion, of id: Community.ListingID) throws {

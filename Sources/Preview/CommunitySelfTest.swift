@@ -249,29 +249,36 @@ enum CommunitySelfTest {
         }
     }
 
+    /// What a shared file may hold. `--community-contract-test` puts both lists
+    /// to the Worker.
+    nonisolated static let allowedSources = [
+        "fragment half4 lerpMain() {}", "#define included 1\n#if included\n#endif", "// see #includes", "#pragma unroll",
+        "#pragma mark - x", "#define STR(x) #x", "int important = 1; // imports", "// lerp-data: pipes\n", "// lerp-data: images\n",
+        "// lerp-param: image float 0 1 = 0", "// not lerp-data: image:x", String(repeating: "/", count: 512 * 1024),
+    ]
+    /// What it may not, and what is said of it.
+    nonisolated static let bannedSources = [
+        "#include <metal_stdlib>": "uses #include", "  #  include \"/etc/passwd\"": "uses #include",
+        "#\t\u{B}\u{C}include \"x\"": "uses #include", "#\u{A0}include \"x\"": "uses #include",
+        "#\u{85}include \"x\"": "uses #include", "#\u{180E}include \"x\"": "uses #include", "#\u{2028}include \"x\"": "uses #include",
+        "#inc\\\nlude \"x\"": "uses #include", "#inc\\  \r\nlude \"x\"": "uses #include", "#\\\n\\\ninclude \"x\"": "uses #include",
+        "#inc??/\nlude \"x\"": "uses #include", "??=include \"x\"": "uses #include", "%:include \"x\"": "uses #include",
+        "#/**/include \"x\"": "uses #/*", "#include_next <x>": "uses #include_next", "#include\"x\"": "uses #include",
+        "#includeé": "uses #include",
+        "#import <x>": "uses #import", "#embed \"/etc/passwd\"": "uses #embed", "/* */ #include <x>": "uses #include",
+        "#if __has_include(<x>)": "uses __has_include", "_Pra\\\ngma(\"once\")": "uses _Pragma",
+        "a\0b": "has a NUL in it", "// lerp-data: image:me": "needs an image or a capture",
+        "// lerp-data: SPLAT:orbit:home": "needs an image or a capture", "x\n  //  LERP-DATA: Image:me": "needs an image or a capture",
+        "x\r//\u{200B}lerp-data: image:me": "needs an image or a capture",
+        String(repeating: "/", count: 512 * 1024 + 1): "is larger than 512 KiB",
+    ]
+
     private static func sources(_ world: World, _ check: Check) async throws {
-        let allowed = [
-            "fragment half4 lerpMain() {}", "#define included 1\n#if included\n#endif", "// see #includes", "#pragma unroll",
-            "#define STR(x) #x", "int important = 1; // imports", "// lerp-data: pipes\n", "// lerp-param: image float 0 1 = 0",
-            String(repeating: "/", count: 512 * 1024),
-        ]
-        for source in allowed {
+        for source in allowedSources {
             let problem = Community.problem(withSource: Data(source.utf8))
             check(problem == nil, "\(source.prefix(40).debugDescription) \(problem ?? "")")
         }
-        let banned = [
-            "#include <metal_stdlib>": "uses #include", "  #  include \"/etc/passwd\"": "uses #include",
-            "#\t\u{B}\u{C}include \"x\"": "uses #include", "#\u{A0}include \"x\"": "uses #include",
-            "#inc\\\nlude \"x\"": "uses #include", "#inc\\  \r\nlude \"x\"": "uses #include", "#\\\n\\\ninclude \"x\"": "uses #include",
-            "#inc??/\nlude \"x\"": "uses #include", "??=include \"x\"": "uses #include", "%:include \"x\"": "uses #include",
-            "#/**/include \"x\"": "uses #/*", "#include_next <x>": "uses #include_next", "#include\"x\"": "uses #include",
-            "#import <x>": "uses #import", "#embed \"/etc/passwd\"": "uses #embed", "/* */ #include <x>": "uses #include",
-            "#if __has_include(<x>)": "uses __has_include", "_Pra\\\ngma(\"once\")": "uses _Pragma",
-            "a\0b": "has a NUL in it", "// lerp-data: image:me": "needs an image or a capture",
-            "// lerp-data: SPLAT:orbit:home": "needs an image or a capture",
-            String(repeating: "/", count: 512 * 1024 + 1): "is larger than 512 KiB",
-        ]
-        for (source, why) in banned {
+        for (source, why) in bannedSources {
             let problem = Community.problem(withSource: Data(source.utf8))
             check(problem == why, "\(source.prefix(40).debugDescription): \(problem ?? "allowed")")
         }
@@ -716,11 +723,15 @@ enum CommunitySelfTest {
         service = nil
         service = world.service()
         check(service.opinion(of: water).favorite, "it is there after a relaunch")
+        check(service.favorites(.screensaver) == [water] && service.favorites(.collection).isEmpty, "and among the favorites of its kind")
         world.platform.offline = false
         world.platform.log.removeAll()
         try await Task.sleep(for: .milliseconds(50))
         check(world.platform.log.isEmpty, "a launch by itself sends nothing")
         try await service.counts(for: [water])
+        await service.idle()
+        check(world.platform.opinions.isEmpty, "nor does asking for counts")
+        service.sendOpinions()
         await service.idle()
         check(world.platform.opinions["screensaver/lerping/water"] as NSDictionary? == ["vote": 0, "favorite": true],
               "it goes when Discover opens")
@@ -754,7 +765,7 @@ enum CommunitySelfTest {
                 && world.saved?["collection/ada/neon-nights"] as NSDictionary? == ["vote": 1, "favorite": false, "sent": false],
               "the opinion stays, unsent")
         world.platform.interfere = nil
-        try await service.counts(for: [neon])
+        service.sendOpinions()
         await service.idle()
         check(world.platform.opinions["collection/ada/neon-nights"] != nil && errors.count == 1, "and goes once it is taken")
     }
@@ -783,15 +794,6 @@ enum CommunitySelfTest {
         let mine = try await service.mySubmissions()
         check(mine == [Community.Submitted(id: neon, title: "Neon Nights", state: .pending, reason: nil)], "and it is waiting: \(mine)")
 
-        let count = world.platform.log.count
-        let bad = Data("#include <x>".utf8)
-        await throwsError(.shader("Sign", "uses #include"), "publishing a banned file", check) {
-            _ = try await service.submit(submission(bad, as: PortableReference.digest(bad)))
-        }
-        await throwsError(.shader("Neon Nights", "has a file that does not match its digest"), "publishing a mislabelled file", check) {
-            _ = try await service.submit(submission(bad, as: digest))
-        }
-        check(world.platform.log.count == count, "neither leaves this Mac")
         world.platform.interfere = { $0.method == "POST" ? .init(status: 202, json: ["id": "collection/ada/other", "state": "pending"]) : nil }
         await throwsError(.unreadable, "an answer about something else", check) { _ = try await service.submit(submission(source, as: digest)) }
     }

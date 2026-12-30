@@ -1,4 +1,5 @@
 import Foundation
+import Metal
 
 // The one Community file LerpPreview does not compile: it is what ties the rest
 // to the app's shaders and settings, which the self-test must not reach.
@@ -29,29 +30,32 @@ extension CommunityWorkspace {
             folder: liveFolder,
             catalog: { library.catalog() },
             installed: { RotationStore.installed() },
-            compile: { shader in
-                // The device's compiler is shared. The library is one apart, so
-                // that a shader that fails leaves no error in the app's own.
-                let trial = ShaderLibrary(device: library.device)
-                guard shader.isSupported(on: trial.device) else {
-                    throw CommunityError.shader(shader.displayName, "cannot run on this Mac")
-                }
-                do {
-                    try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
-                        trial.pipeline(for: shader, qos: .userInitiated) { done.resume(with: $0.map { _ in }) }
-                    }
-                } catch {
-                    LerpPipelineCompiler.log.error("""
-                        \(shader.name, privacy: .public) does not compile: \
-                        \(String(describing: error), privacy: .public)
-                        """)
-                    throw CommunityError.shader(shader.displayName, "does not compile")
-                }
-            },
+            compile: { try await $0.compile(on: library.device) },
             record: { id, catalog, previous in try RotationStore.install(id, catalog: catalog, replacing: previous) },
             forget: { id, catalog in try RotationStore.remove(id, catalog: catalog) },
             filesChanged: {
                 NotificationCenter.default.post(name: RotationStore.changedElsewhere, object: RotationStore.filesChanged)
             })
+    }
+}
+
+extension LerpShader {
+    /// Compiles it the way it will be compiled to play, or throws the
+    /// `CommunityError.shader` that says why not. The device's compiler is
+    /// shared. The library is one apart, so that a shader that fails leaves no
+    /// error in the app's own.
+    func compile(on device: MTLDevice) async throws {
+        guard isSupported(on: device) else { throw CommunityError.shader(displayName, "cannot run on this Mac") }
+        let trial = ShaderLibrary(device: device)
+        do {
+            try await withCheckedThrowingContinuation { (done: CheckedContinuation<Void, Error>) in
+                trial.pipeline(for: self, qos: .userInitiated) { done.resume(with: $0.map { _ in }) }
+            }
+        } catch {
+            LerpPipelineCompiler.log.error("""
+                \(name, privacy: .public) does not compile: \(String(describing: error), privacy: .public)
+                """)
+            throw CommunityError.shader(displayName, "does not compile")
+        }
     }
 }

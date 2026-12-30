@@ -11,12 +11,13 @@ extension Community {
     /// `scalar` as it may be shown, or nil to leave it out. Controls and line
     /// ends are a space. Everything invisible goes, the marks that reorder the
     /// text around them among it, except the two joiners that letters and emoji
-    /// are spelled with.
+    /// are spelled with. One newer than this system stays, as the box it is drawn
+    /// as: the Worker may know it.
     private static func shown(_ scalar: Unicode.Scalar) -> Unicode.Scalar? {
         switch scalar.properties.generalCategory {
         case .control, .lineSeparator, .paragraphSeparator: return " "
         case .format: return scalar == "\u{200C}" || scalar == "\u{200D}" ? scalar : nil
-        case .privateUse, .surrogate, .unassigned: return nil
+        case .privateUse, .surrogate: return nil
         default: return scalar
         }
     }
@@ -44,22 +45,28 @@ extension Community {
         guard let source = String(data: data, encoding: .utf8) else { return "is not UTF-8 text" }
         guard !source.unicodeScalars.contains("\0") else { return "has a NUL in it" }
         if let word = bannedWord(in: source) { return "uses \(word)" }
-        let provider = LerpShader(name: "", source: source, isBuiltIn: false, url: nil).dataProviderName?.lowercased()
-        if let provider, ["image", "splat"].contains(where: provider.hasPrefix) { return "needs an image or a capture" }
+        let whole = NSRange(location: 0, length: (source as NSString).length)
+        if asset.firstMatch(in: source, range: whole) != nil { return "needs an image or a capture" }
         return nil
     }
 
+    /// Every space but a line end that Clang, this app or the Worker would skip.
+    private static let space = #"[ \t\x0B\f\x{85}\x{180E}\x{200B}\x{FEFF}\p{Z}]*"#
     /// The compiler joins a line that ends in a backslash, or its trigraph, to
     /// the next before it looks for a directive.
     private static let splice = try! NSRegularExpression(
-        pattern: #"(?:\\|\?\?/)[ \t\x{0B}\f]*(?:\r\n|\n\r|\n|\r)"#)
+        pattern: #"(?:\\|\?\?/)[ \t\x0B\f]*(?:\r\n|\n\r|\n|\r)"#)
     /// A `#`, or either older spelling of it, then a word that reads another
-    /// file. Clang takes any Unicode space between them, and a comment, which is
-    /// refused outright. This does not try to tell code from comments and
-    /// strings: a rule that has to understand those has a way round it.
+    /// file. A comment between them is refused outright. This does not try to
+    /// tell code from comments and strings: a rule that has to understand those
+    /// has a way round it.
     private static let directive = try! NSRegularExpression(
-        pattern: #"(?:#|%:|\?\?=)[ \t\x{0B}\f\x{85}\x{180E}\x{200B}\x{FEFF}\p{Z}]*(?:(include(?:_next|_macros)?|import|embed)\b|/\*)"#)
+        pattern: "(?:#|%:|\\?\\?=)" + space + #"(?:(include(?:_next|_macros)?|import|embed)(?![A-Za-z0-9_])|/\*)"#)
     private static let word = try! NSRegularExpression(pattern: "__has_include|__has_embed|_Pragma")
+    /// A look drawn from a file that a listing cannot carry.
+    private static let asset = try! NSRegularExpression(
+        pattern: #"(?<![^\r\n])"# + space + "//" + space + "lerp-data:" + space + "(?:image|splat)(?![A-Za-z0-9_])",
+        options: .caseInsensitive)
 
     private static func bannedWord(in source: String) -> String? {
         let text = NSMutableString(string: source)

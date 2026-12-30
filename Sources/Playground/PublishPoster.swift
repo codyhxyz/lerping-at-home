@@ -7,7 +7,6 @@ import ImageIO
 /// picture is drawn again and its metadata left behind, the app's own included.
 enum PublishPoster {
     static let maxWidth = 1024
-    static let maxBytes = 1024 * 1024
 
     // MARK: The part that is used
 
@@ -95,14 +94,14 @@ enum PublishPoster {
             guard let file = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else { break }
             CGImageDestinationAddImage(file, drawn, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
             guard CGImageDestinationFinalize(file), let bare = bare(data as Data) else { break }
-            if bare.count <= maxBytes { return bare }
+            if bare.count <= CommunityHTTP.maxPosterBytes { return bare }
         }
         throw PublishError("Could not write the poster")
     }
 
     /// Why a finished poster may not be sent. The last thing asked before it is.
     static func problem(in data: Data) -> String? {
-        guard data.count <= maxBytes else { return "Poster is over 1 MB" }
+        guard data.count <= CommunityHTTP.maxPosterBytes else { return "Poster is over 1 MB" }
         guard let (width, height) = size(of: data), width <= maxWidth, width * 3 == height * 2 else {
             return "Poster is not a 2:3 JPEG"
         }

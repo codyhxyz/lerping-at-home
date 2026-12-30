@@ -8,10 +8,7 @@ final class DiscoverPicks: NSView, DiscoverPage {
 
     private let scroll = NSScrollView()
     private let shelves = NSStackView()
-    private let thumbnails = RotationThumbnails(
-        searchURLs: RepoLocation.searchURLs,
-        readOnlyDirectories: RotationThumbnails.bundledDirectories()
-            + RotationThumbnails.installedSaverDirectories())
+    private let thumbnails = RotationThumbnails.playground()
     private let preview: RotationPreviewPlayer
     private let mood = NSSegmentedControl(labels: ["Any mood"] + EditorialCatalog.Mood.allCases.map(\.rawValue),
                                            trackingMode: .selectOne, target: nil, action: nil)

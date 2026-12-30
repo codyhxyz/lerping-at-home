@@ -28,8 +28,15 @@ export const blobPath = (digest) => digest && `/api/v1/blobs/${digest}`;
 export const pagePath = ({ kind, owner, slug }) => `/${kind === "collection" ? "c" : "s"}/${owner}/${slug}`;
 
 // Shown inside other people's sentences and next to other people's names, so a
-// character that reorders or breaks the line around it is refused outright.
-export const plain = (value, max) => text(value, max) && !/[\p{Bidi_C}\p{Zl}\p{Zp}]/u.test(value);
+// character that reorders or breaks the line around it is refused outright, and
+// so is text with nothing in it to see.
+export const plain = (value, max) => text(value, max) && !/[\p{Bidi_C}\p{Zl}\p{Zp}]/u.test(value) && /[^\p{C}\p{Z}]/u.test(value);
+
+// The app finds a preset by its name and does not tidy it first, so this is
+// exactly what the app takes (Community.isPresetName). A page with one listing it
+// cannot read is a page it cannot show.
+const presetName = (value) => plain(value, 120) && !/[\p{Cf}\p{Co}"]/u.test(value) &&
+  !["DEFAULTS", "*"].includes(value.trim().toUpperCase()) && !/^\/|(?:^|\/)\.\.?(?:\/|$)/.test(value);
 
 const counts = ({ likes, favorites, installs }) => ({ likes, favorites, installs });
 const listing = (row) => ({
@@ -158,10 +165,16 @@ async function countInstall(ctx, account, id) {
   return json(counts(row));
 }
 
+// The spaces that Clang, the app or JavaScript would skip within a line.
+const GAP = String.raw`(?:[^\S\r\n]|[\x85\u180E\u200B])*`;
+const DIRECTIVE = new RegExp(String.raw`(?:#|%:|\?\?=)${GAP}(?:(?:include(?:_next|_macros)?|import|embed)\b|/\*)`);
+const ASSET = new RegExp(String.raw`^${GAP}//${GAP}lerp-data:${GAP}(?:image|splat)\b`, "i");
+
 // What the Mac will compile. The compiler joins a line ending in a backslash
 // (or its trigraph) to the next before it looks for a directive, so this does
 // too, and it does not try to tell code from comments: a rule that has to
-// understand strings and comments is a rule with a way round it.
+// understand strings and comments is a rule with a way round it. The app holds
+// a download to the same rules (Community.problem).
 export function metalSource(bytes) {
   check(bytes.length <= 512 * 1024, "Shader source must be 512 KiB or less");
   let source;
@@ -169,9 +182,8 @@ export function metalSource(bytes) {
   catch { throw new HTTPError(400, "Shader source must be UTF-8"); }
   check(!source.includes("\0"), "Shader source must be UTF-8 without NUL");
   const joined = source.replaceAll("??/", "\\").replace(/\\[ \t\v\f]*(?:\r\n|\n\r|\n|\r)/g, "");
-  check(!/(?:#|%:|\?\?=)[^\S\r\n]*(?:(?:include(?:_next|_macros)?|import|embed)\b|\/\*)/.test(joined) &&
-    !/__has_include|__has_embed|_Pragma/.test(joined), "Shader source cannot use #include, #import, __has_include or _Pragma");
-  check(!source.split(/\r\n|[\n\r]/).some((line) => /^\s*\/\/\s*lerp-data:\s*(?:image|splat)\b/i.test(line)),
+  check(!DIRECTIVE.test(joined) && !/__has_include|__has_embed|_Pragma/.test(joined), "Shader source cannot use #include, #import, __has_include or _Pragma");
+  check(!source.split(/\r\n|[\n\r]/).some((line) => ASSET.test(line)),
     "A shared shader cannot need an image or a capture");
   return source;
 }
@@ -194,7 +206,7 @@ function readItems(kind, input) {
     const { title, shader, preset = null, source = null } = item;
     check(plain(title, 160), "Invalid item title");
     check(typeof shader === "string" && SLUG.test(shader), "A screensaver's name is 2 to 40 lowercase letters, digits and hyphens");
-    check(preset === null || (plain(preset, 120) && preset.toLowerCase() !== "defaults"), "Invalid preset name");
+    check(preset === null || preset === "*" || presetName(preset), "Invalid preset name");
     check(source === null || (typeof source === "string" && DIGEST.test(source)), "Invalid source digest");
     const look = JSON.stringify([shader, preset, source]);
     check(!seen.has(look), `${title} is listed twice`);
@@ -214,15 +226,16 @@ async function submit(ctx, request, account) {
   check(account.handle, "Choose a handle first", 409);
   const input = await requestJSON(request);
   check(object(input, ["kind", "slug", "title", "summary", "license", "items", "poster", "uploads"]), "Invalid submission");
-  const { kind, slug, title, summary, license, poster = null, uploads = {} } = input;
+  const { kind, slug, title, summary, license = null, poster = null, uploads = {} } = input;
   check(["collection", "screensaver"].includes(kind), "Unknown kind");
   check(typeof slug === "string" && SLUG.test(slug), "A link name is 2 to 40 lowercase letters, digits and hyphens");
   check(plain(title, 80), "Title must be 1 to 80 bytes of plain text");
   check(summary === "" || plain(summary, 160), "Summary must be 160 bytes or less of plain text");
-  check(isSPDX(license), "Invalid SPDX license");
   check(poster === null || (typeof poster === "string" && DIGEST.test(poster)), "Invalid poster digest");
   check(object(uploads), "Invalid uploads");
   const items = readItems(kind, input.items);
+  // A list of what the app ships has nothing in it to license.
+  check(license === null ? items.every((item) => !item.source) : isSPDX(license), "Invalid SPDX license");
   const id = `${kind}/${account.handle}/${slug}`;
 
   const digests = [...new Set([...items.map((item) => item.source), poster].filter(Boolean))];
