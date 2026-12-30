@@ -544,6 +544,10 @@ $(BUILD)/LerpPulse: $(PULSE_SRC)
 	swiftc -O -parse-as-library -target $(TARGET) -o $@ $(PULSE_SRC) \
 		-framework AppKit -framework IOKit -framework CoreAudio
 
+# ProcessType is Interactive though it wakes once a minute: it also streams the
+# lid and accelerometer to the saver at 60 Hz (LerpMotionLink), and as Background,
+# on a busy Mac, not one reading in four seconds got there.
+#
 # The new binary is copied and signed beside the old one and renamed over it:
 # `bootout` returns before the old job has exited, and rewriting the running
 # file in place under KeepAlive can get the relaunch killed for an invalid code
@@ -563,7 +567,7 @@ pulse: $(BUILD)/LerpPulse
 		'<key>ProgramArguments</key><array><string>$(PULSE_BIN)</string></array>' \
 		'<key>RunAtLoad</key><true/>' \
 		'<key>KeepAlive</key><true/>' \
-		'<key>ProcessType</key><string>Background</string>' \
+		'<key>ProcessType</key><string>Interactive</string>' \
 		'<key>LimitLoadToSessionType</key><string>Aqua</string>' \
 		'</dict></plist>' > "$(PULSE_PLIST)"
 	@plutil -lint -s "$(PULSE_PLIST)"

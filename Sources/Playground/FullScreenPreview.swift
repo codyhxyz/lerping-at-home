@@ -170,7 +170,7 @@ final class FullScreenPreview {
     func describe(name: String, preset: String?, still: NSImage?) {
         let changed = described.map { $0.name != name || $0.preset != preset } ?? true
         described = (name, preset)
-        hud.show(name: name, preset: preset, still: still)
+        hud.show(name: name, preset: preset, still: still, steps: onStep != nil)
         backdrop.still = still
         note.stringValue = "Showing full screen: \(name)\(preset.map { " · \($0)" } ?? "")  ·  Esc to return"
         if changed, isShown { flashHUD() }
@@ -265,9 +265,9 @@ private final class PreviewHUD: NSView {
 
     required init?(coder: NSCoder) { nil }
 
-    func show(name: String, preset: String?, still: NSImage?) {
+    func show(name: String, preset: String?, still: NSImage?, steps: Bool) {
         self.name.stringValue = name
-        detail.stringValue = (preset.map { "\($0)  ·  " } ?? "") + "← → switch  ·  Esc to return"
+        detail.stringValue = (preset.map { "\($0)  ·  " } ?? "") + (steps ? "← → switch  ·  " : "") + "Esc to return"
         image.image = still
         image.isHidden = still == nil
     }
