@@ -21,6 +21,7 @@ targets:
         # The Mac's own windows.
         excludes: [RotationGallery.swift, CollectionStrip.swift, UIChrome.swift, RotationPreview.swift, AmbientPolicy.swift]
       - path: Assets.xcassets
+      - { path: PrivacyInfo.xcprivacy, buildPhase: resources }
       # Written by scripts/ios-assets.py. Folder references: the engine reads
       # these directories by name.
       - { path: ../build/ios/Resources/Shaders, type: folder, buildPhase: resources, optional: true }

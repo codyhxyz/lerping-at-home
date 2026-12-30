@@ -78,6 +78,7 @@
 		D90D7A6EF50C14801771B762 /* MazeData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46704E3CE7373AD69BA59158 /* MazeData.swift */; };
 		DE0EAE48613E73C5EAA9701C /* HeatmapData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 25CCB42F783DEB2198A15137 /* HeatmapData.swift */; };
 		E2F29C33683AAB5163BEBCDC /* VertexShaderArtData.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8800C38E97CA2646F092D2 /* VertexShaderArtData.swift */; };
+		ECEBE4CC5DC7CED80768087E /* PrivacyInfo.xcprivacy in Resources */ = {isa = PBXBuildFile; fileRef = CF19ED972418153D2704180A /* PrivacyInfo.xcprivacy */; };
 		EEB5A6267C880CAB94F3CDC5 /* InkFluidData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 554EC596C033B5D7E2ED65F5 /* InkFluidData.swift */; };
 		F01D156399FCB88C1B2D5AC6 /* PipesData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 587288AE9C86D17080638E3C /* PipesData.swift */; };
 		F2ADC5E501E01FD4AEF93CFD /* PipelineCompiler.swift in Sources */ = {isa = PBXBuildFile; fileRef = A0B532E3AAE8CD55E34D9180 /* PipelineCompiler.swift */; };
@@ -167,6 +168,7 @@
 		BF1AE28EF86E449FB7CB206C /* LerpTurn.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpTurn.swift; sourceTree = "<group>"; };
 		C1E46FE10C39619AD36AF773 /* LifeData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LifeData.swift; sourceTree = "<group>"; };
 		C2199FE76133FB075EB05A75 /* LoopVideo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopVideo.swift; sourceTree = "<group>"; };
+		CF19ED972418153D2704180A /* PrivacyInfo.xcprivacy */ = {isa = PBXFileReference; path = PrivacyInfo.xcprivacy; sourceTree = "<group>"; };
 		D1200BBACA98455A32D287A9 /* TiltViewer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TiltViewer.swift; sourceTree = "<group>"; };
 		D14E0C86A6BB13777F55F892 /* CritterLedger.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CritterLedger.swift; sourceTree = "<group>"; };
 		D2D08812EAF33EAC29404EC5 /* Thumbnails */ = {isa = PBXFileReference; lastKnownFileType = folder; name = Thumbnails; path = ../build/ios/Resources/Thumbnails; sourceTree = SOURCE_ROOT; };
@@ -193,6 +195,7 @@
 			isa = PBXGroup;
 			children = (
 				BB85C37BDC087F076667EDB9 /* Assets.xcassets */,
+				CF19ED972418153D2704180A /* PrivacyInfo.xcprivacy */,
 				A9F44199E50B1B433830B354 /* ios */,
 				9F491952FF3488C81394E7B1 /* Tests */,
 				C01F969D10A8B4B41554D87A /* UITests */,
@@ -466,6 +469,7 @@
 				77733FF2BDB5EA2ACB8AC8C2 /* Images in Resources */,
 				CA79CFBA9E7FF432F6412A37 /* LICENSE in Resources */,
 				F2E42B2801DE170C141242F5 /* NOTICE.txt in Resources */,
+				ECEBE4CC5DC7CED80768087E /* PrivacyInfo.xcprivacy in Resources */,
 				5FFBB9FB16757E2A4DEA7DA0 /* Shaders in Resources */,
 				5354F0DE3C9BB13919FC366C /* Splats in Resources */,
 				AA4A7880B4F2DBE51B55F56B /* Thumbnails in Resources */,
