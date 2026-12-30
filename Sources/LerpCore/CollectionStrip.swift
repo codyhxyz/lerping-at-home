@@ -103,10 +103,11 @@ public struct CollectionStripLayout: Equatable {
 
     public var maxOffset: CGFloat { max(0, contentWidth - viewport.width) }
 
-    /// How wide a window this tall has to be to show `count` cards.
-    public static func width(showing count: CGFloat, height: CGFloat) -> CGFloat {
+    /// How wide a window this tall has to be to show `count` cards with these
+    /// summaries, which decide how tall a poster can be and so how wide.
+    public static func width(showing count: CGFloat, height: CGFloat, summaries: [String]) -> CGFloat {
         let one = CollectionStripLayout(viewport: NSSize(width: CGFloat.greatestFiniteMagnitude, height: height),
-                                        runs: [1], hasHeadings: true, fits: { lines, _ in lines == 2 })
+                                        runs: [1], hasHeadings: true, fits: CollectionStripView.fit(summaries))
         let card = one.cards[0].poster.width
         return (2 * margin + count * card + max(0, count - 1).rounded(.up) * gap).rounded()
     }
@@ -662,8 +663,7 @@ public final class CollectionStripView: NSView {
         let texts = cards.map { StripCard.words($0.value) }
         let next = CollectionStripLayout(
             viewport: viewport, runs: runs.map(\.cards.count), hasHeadings: runs.contains { $0.title != nil },
-            hasTail: tail != nil,
-            fits: { lines, width in texts.allSatisfy { Self.lines(of: $0, width: width) <= lines } })
+            hasTail: tail != nil, fits: Self.fit(texts))
         geometry = next
         laidOut = cards.map(\.id)
         canvas.frame = NSRect(x: 0, y: 0, width: max(next.contentWidth, viewport.width), height: viewport.height)
@@ -685,6 +685,11 @@ public final class CollectionStripView: NSView {
         lookAround()
     }
 
+    /// Whether all of these fit that many lines of that width.
+    static func fit(_ texts: [String]) -> (_ lines: Int, _ width: CGFloat) -> Bool {
+        { count, width in texts.allSatisfy { lines(of: $0, width: width) <= count } }
+    }
+
     private static func lines(of text: String, width: CGFloat) -> Int {
         guard !text.isEmpty else { return 0 }
         let height = (text as NSString).boundingRect(
@@ -700,8 +705,11 @@ public final class CollectionStripView: NSView {
         let seen = offset...(offset + geometry.viewport.width)
         for (index, heading) in headings.enumerated() where geometry.runs.indices.contains(index) {
             let size = heading.intrinsicContentSize
-            heading.frame = NSRect(x: geometry.headingX(of: index, width: size.width, at: offset) - 2,
-                                   y: geometry.headingY, width: size.width, height: size.height)
+            // By alignment rect: a label's text starts inside its frame, and its
+            // size is the size without that.
+            heading.frame = heading.frame(forAlignmentRect: NSRect(
+                x: geometry.headingX(of: index, width: size.width, at: offset), y: geometry.headingY,
+                width: size.width, height: size.height))
         }
         func isWithin(_ screens: CGFloat, _ card: StripCard) -> Bool {
             let reach = screens * geometry.viewport.width
