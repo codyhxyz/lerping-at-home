@@ -8,7 +8,7 @@ import { artifactResponse, headers, json, lookup, postcard, stockTarget } from "
 const POSTCARD = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const ARTIFACT = /^\/api\/v1\/artifacts\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const BLOB = /^\/api\/v1\/blobs\/([0-9a-f]{64})$/;
-const MADE = /^\/(clips|play|ios)\/([0-9a-f]{64})\.(mp4|jpg|json|lsplat|tar)$/;
+const MADE = /^\/(clips|play|ios|release)\/([0-9a-f]{64})\.(mp4|jpg|json|lsplat|tar)$/;
 const MADE_TYPES = { mp4: "video/mp4", jpg: "image/jpeg", json: "application/json", lsplat: "application/octet-stream", tar: "application/x-tar" };
 const RECEIPT = /^\/api\/v1\/receipts\/([0-9a-f]{64})$/;
 const TAGS = { motion: ["still", "slow", "moderate", "brisk"], brightness: ["dim", "balanced", "bright"], medium: ["procedural", "simulation", "splat"] };

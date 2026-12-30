@@ -838,8 +838,11 @@ test("a clip answers ranges, and its path opens nothing else in the bucket", asy
   assert.deepEqual([piece.status, piece.headers.get("Content-Type"), piece.headers.get("Cache-Control")], [200, "application/json", "public, max-age=31536000, immutable"]);
   f.contents.set(`ios/${name}`, Buffer.from("what the iPad app ships"));
   const pack = await f.call(`/ios/${name}.tar`);
+  f.contents.set(`release/${name}`, Buffer.from("a capture the Mac app ships"));
+  const [head, capture] = [await f.call(`/release/${name}.lsplat`, { method: "HEAD" }), await f.call(`/release/${name}.lsplat`)];
+  assert.deepEqual([head.status, capture.status, await capture.text()], [200, 200, "a capture the Mac app ships"]);
   assert.deepEqual([pack.status, pack.headers.get("Content-Type")], [200, "application/x-tar"]);
-  for (const path of [`/play/${secret}.lsplat`, `/clips/${secret}.json`, `/ios/${secret}.tar`]) assert.equal((await f.call(path)).status, 404, path);
+  for (const path of [`/play/${secret}.lsplat`, `/clips/${secret}.json`, `/ios/${secret}.tar`, `/release/${secret}.lsplat`]) assert.equal((await f.call(path)).status, 404, path);
 });
 
 test("review.mjs works the queue from a terminal", async (t) => {
