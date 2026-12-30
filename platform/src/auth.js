@@ -61,3 +61,16 @@ export async function isAdmin(request, env) {
   for (let i = 0; i < a.length; i++) mismatch |= a.charCodeAt(i) ^ b.charCodeAt(i);
   return mismatch === 0;
 }
+
+export function newToken() {
+  return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(32))))
+    .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+// Collections accounts. The digest is looked up, so nothing here compares the
+// token itself.
+export async function accountFor(db, request) {
+  const token = request.headers.get("Authorization")?.match(/^Bearer ([A-Za-z0-9_-]{43})$/)?.[1];
+  if (!token) return null;
+  return db.prepare("SELECT id, handle FROM accounts WHERE token_sha256 = ?").bind(await sha256(token)).first();
+}

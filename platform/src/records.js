@@ -20,6 +20,9 @@ export class HTTPError extends Error {
 export function check(condition, message, status = 400) {
   if (!condition) throw new HTTPError(status, message);
 }
+export async function rate(binding, key) {
+  if (binding) check((await binding.limit({ key })).success, "Please wait and try again", 429);
+}
 export function object(o, keys) {
   return o !== null && typeof o === "object" && !Array.isArray(o) &&
     (!keys || Object.keys(o).every((k) => keys.includes(k)));
@@ -31,10 +34,10 @@ export function reference(value, kinds = ["piece", "look", "playlist"]) {
   const match = typeof value === "string" && value.match(REFERENCE);
   return match && kinds.includes(match[1]) ? { kind: match[1], id: match[2], value } : null;
 }
-export async function requestJSON(request, limit = LIMIT) {
-  check(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() === "application/json", "Expected application/json", 415);
+export async function requestText(request, type, limit) {
+  check(request.headers.get("Content-Type")?.split(";")[0].trim().toLowerCase() === type, `Expected ${type}`, 415);
   check(!(Number(request.headers.get("Content-Length")) > limit), "Request too large", 413);
-  check(request.body, "Missing JSON body");
+  check(request.body, "Missing request body");
   const reader = request.body.getReader();
   const pieces = [];
   let size = 0;
@@ -49,11 +52,16 @@ export async function requestJSON(request, limit = LIMIT) {
     const bytes = new Uint8Array(size);
     let offset = 0;
     for (const part of pieces) { bytes.set(part, offset); offset += part.byteLength; }
-    return parseIJSON(decoder.decode(bytes));
+    return decoder.decode(bytes);
   } catch (error) {
     if (error instanceof HTTPError) throw error;
-    throw new HTTPError(400, "Invalid I-JSON request");
+    throw new HTTPError(400, "Request body must be UTF-8");
   } finally { reader.releaseLock(); }
+}
+export async function requestJSON(request, limit = LIMIT) {
+  const body = await requestText(request, "application/json", limit);
+  try { return parseIJSON(body); }
+  catch { throw new HTTPError(400, "Invalid I-JSON request"); }
 }
 
 function color(x) { return Array.isArray(x) && x.length === 4 && x.every((n) => Number.isFinite(n) && n >= 0 && n <= 1); }
@@ -94,15 +102,13 @@ export function validateRecord(record) {
   } else throw new HTTPError(400, "Unknown artifact kind");
 }
 
+export function presetNames(source) {
+  const lines = source.split("\n").map((line) => line.match(/^\s*\/\/\s*lerp-preset:\s*(?:"([^"]+)"|([^"\s]+))\s+\S/));
+  return new Set(lines.filter(Boolean).map((m) => m[1] ?? m[2]));
+}
 export function validateParameters(record, source) {
   const params = new Map(parseShader(source).params.map((p) => [p.name, p]));
-  if (record.preset !== null) {
-    const hasPreset = source.split("\n").some((line) => {
-      const m = line.match(/^\s*\/\/\s*lerp-preset:\s*(?:"([^"]+)"|([^"\s]+))\s+\S/);
-      return m && (m[1] ?? m[2]) === record.preset;
-    });
-    check(hasPreset, "Preset does not belong to this Piece");
-  }
+  check(record.preset === null || presetNames(source).has(record.preset), "Preset does not belong to this Piece");
   for (const [name, value] of Object.entries(record.tuning)) {
     const param = params.get(name);
     check(param, `Unknown parameter: ${name}`);
@@ -119,6 +125,23 @@ export function validateParameters(record, source) {
 
 function starts(bytes, ...head) { return head.every((s, i) => s === bytes[i]); }
 function asciiAt(bytes, offset, s) { return [...s].every((c, i) => c.charCodeAt(0) === bytes[offset + i]); }
+// The frame header is where a JPEG states its size, and a file without one is
+// not a picture whatever its first three bytes say.
+export function jpegSize(bytes) {
+  if (!starts(bytes, 255, 216, 255)) return null;
+  let i = 2;
+  while (i + 8 < bytes.length && bytes[i] === 255) {
+    const marker = bytes[i + 1];
+    if (marker === 255) { i++; continue; } // padding
+    if (marker === 0xd9 || marker === 0xda) return null;
+    if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
+      const height = bytes[i + 5] << 8 | bytes[i + 6], width = bytes[i + 7] << 8 | bytes[i + 8];
+      return width && height ? { width, height } : null;
+    }
+    i += 2 + (bytes[i + 2] << 8 | bytes[i + 3]);
+  }
+  return null;
+}
 function sniffImage(bytes) {
   if (starts(bytes, 137, 80, 78, 71, 13, 10, 26, 10)) return "image/png";
   if (starts(bytes, 255, 216, 255)) return "image/jpeg";
@@ -127,6 +150,17 @@ function sniffImage(bytes) {
 function sniffVideo(bytes) {
   if (asciiAt(bytes, 4, "ftyp")) return "video/mp4";
   if (starts(bytes, 26, 69, 223, 163)) return "video/webm";
+}
+
+export function decodeBase64(encoded, label) {
+  check(typeof encoded === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), `Missing or invalid upload for ${label}`);
+  try { return Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)); }
+  catch { throw new HTTPError(400, `Invalid base64 for ${label}`); }
+}
+export async function decodeUpload(encoded, digest, label) {
+  const decoded = decodeBase64(encoded, label);
+  check(decoded.length > 0 && await sha256(decoded) === digest, `Digest mismatch for ${label}`);
+  return decoded;
 }
 
 // A bounded JSON upload is deliberately the only upload protocol for Milestone
@@ -149,15 +183,7 @@ export async function prepareUpload(record, postcard, uploads) {
   const out = [];
   const attachments = new Map();
   for (const [role, digest] of wanted) {
-    if (!attachments.has(digest)) {
-      const encoded = uploads[digest];
-      check(typeof encoded === "string" && /^[A-Za-z0-9+/]+={0,2}$/.test(encoded), `Missing or invalid upload for ${role}`);
-      let decoded;
-      try { decoded = Uint8Array.from(atob(encoded), (c) => c.charCodeAt(0)); }
-      catch { throw new HTTPError(400, `Invalid base64 for ${role}`); }
-      check(decoded.length > 0 && await sha256(decoded) === digest, `Digest mismatch for ${role}`);
-      attachments.set(digest, decoded);
-    }
+    if (!attachments.has(digest)) attachments.set(digest, await decodeUpload(uploads[digest], digest, role));
     const bytes = attachments.get(digest);
     let type = nativeAssets[role];
     if (role === "source") {

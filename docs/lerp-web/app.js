@@ -2,7 +2,7 @@ import { defaultParamValues, detectPreviewCapability, playShader, transpile } fr
 
 const MAIN = document.querySelector("main");
 const HOME = new URL("../", import.meta.url);
-const PLATFORM = "https://lerping.app";
+const PLATFORM = "https://lerping.codyh.xyz";
 const hosted = location.origin === PLATFORM || document.documentElement.dataset.platform === "true";
 const API = hosted ? location.origin : PLATFORM;
 const ROUTE = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;

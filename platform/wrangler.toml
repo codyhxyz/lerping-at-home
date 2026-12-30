@@ -2,8 +2,7 @@ name = "lerping-platform"
 main = "src/index.js"
 compatibility_date = "2026-01-15"
 workers_dev = false
-# Enable after associating the account's zone:
-# routes = [{ pattern = "lerping.app", custom_domain = true }]
+routes = [{ pattern = "lerping.codyh.xyz", custom_domain = true }]
 
 [assets]
 directory = "../docs"
@@ -12,13 +11,15 @@ run_worker_first = true
 html_handling = "none"
 
 [vars]
+# Only the postcard publish routes sign in through Cloudflare Access. Until
+# these name a real application, those routes answer 401 and all else works.
 ACCESS_ISSUER = "https://YOUR-TEAM.cloudflareaccess.com"
 ACCESS_AUDIENCE = "YOUR-CLOUDFLARE-ACCESS-APPLICATION-AUD"
 
 [[d1_databases]]
 binding = "DB"
 database_name = "lerping-platform"
-database_id = "00000000-0000-0000-0000-000000000000"
+database_id = "REPLACE-WITH-D1-DATABASE-ID"
 migrations_dir = "migrations"
 
 [[r2_buckets]]
@@ -34,3 +35,14 @@ simple = { limit = 8, period = 60 }
 name = "PUBLISH_LIMIT"
 namespace_id = "1002"
 simple = { limit = 12, period = 60 }
+
+[[ratelimits]]
+name = "ACCOUNT_LIMIT"
+namespace_id = "1003"
+simple = { limit = 4, period = 60 }
+
+# Opinions made offline go out together when the app next connects.
+[[ratelimits]]
+name = "OPINION_LIMIT"
+namespace_id = "1004"
+simple = { limit = 300, period = 60 }
