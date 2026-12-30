@@ -30,6 +30,9 @@ targets:
       - { path: ../build/ios/Resources/Thumbnails, type: folder, buildPhase: resources, optional: true }
       - { path: ../LICENSE, buildPhase: resources }
       - { path: ../NOTICE.txt, buildPhase: resources }
+      # Its model is CC BY and is compiled into the program, which the App Store
+      # encrypts. This is the plain copy, with the two licences.
+      - { path: ../third_party/growing-ca, type: folder, buildPhase: resources }
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hergenroeder.lerping.ios

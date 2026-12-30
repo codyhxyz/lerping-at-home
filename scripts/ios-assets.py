@@ -54,8 +54,6 @@ def main(out, splats, images):
         shipped += 1
     for picture in images.glob("*.png"):
         shutil.copy2(picture, out / "Images")
-    for name in ("LICENSE", "NOTICE.txt"):
-        shutil.copy2(ROOT / name, out)
     print(f"OK    {shipped} screensavers -> {out}")
     if large:
         print(f"OUT   captures over {MAX_SPLATS / 1e6:.1f}M splats: {', '.join(large)}")

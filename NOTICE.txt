@@ -12,13 +12,34 @@ FITNESS FOR A PARTICULAR PURPOSE. See the GNU Affero General Public License for
 more details.
 
 
+ADDITIONAL PERMISSION FOR APPLE'S APP STORE
+-------------------------------------------
+
+This is an additional permission under section 7 of the GNU Affero General
+Public License, version 3 ("AGPLv3").
+
+Provided that you are otherwise in compliance with the AGPLv3 for each covered
+work you convey (including without limitation making the Corresponding Source
+available in compliance with section 6 of the AGPLv3), the copyright holders of
+Lerping@Home also grant you the additional permission to convey the Program, or
+a work based on it, as an app through Apple's App Store and TestFlight, under
+the terms and with the technical measures that Apple applies to apps there.
+
+A contribution to this project is made under the AGPLv3 with this permission.
+The permission covers the project's own code. The third-party work below keeps
+its own terms.
+
+
 THIRD-PARTY ATTRIBUTION
 -----------------------
 
 This project includes shaders ported from Paper Shaders
 (https://github.com/paper-design/shaders), Copyright Paper Design,
 licensed under the Apache License, Version 2.0
-(http://www.apache.org/licenses/LICENSE-2.0).
+(http://www.apache.org/licenses/LICENSE-2.0). Its NOTICE file reads:
+
+  Powered by Paper Shaders:
+  https://shaders.paper.design
 
 Ported shaders (Sources/Shaders/):
 

@@ -81,6 +81,25 @@ final class HandsTests: XCTestCase {
         shot("library-3-opened")
     }
 
+    func testCredits() {
+        launch("water")
+        app.buttons["Library"].tap()
+        app.buttons["Credits"].tap()
+        XCTAssertTrue(app.links["Creative Commons BY-SA 4.0"].waitForExistence(timeout: 3))
+        shot("credits-1")
+        for (row, phrase) in [("Screensavers, captures and code", "Powered by Paper Shaders"),
+                              ("GNU AGPL 3.0", "AFFERO GENERAL PUBLIC LICENSE"),
+                              ("Apache 2.0", "Apache License"),
+                              ("Creative Commons BY 4.0", "Attribution 4.0 International")] {
+            app.buttons[row].tap()
+            let page = app.textViews.firstMatch
+            XCTAssertTrue(page.waitForExistence(timeout: 3))
+            XCTAssertTrue((page.value as! String).contains(phrase), row)
+            shot("credits-\(row.prefix(6))")
+            app.navigationBars.buttons.firstMatch.tap()
+        }
+    }
+
     func testStepAndShuffle() {
         launch("water")
         app.buttons["Next"].tap()

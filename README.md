@@ -949,7 +949,7 @@ The screen saver does **not** set the desktop picture (`NSWorkspace.setDesktopIm
 
 ## License
 
-- AGPL-3.0-or-later. See `LICENSE`.
+- AGPL-3.0-or-later, with a permission to distribute it through Apple's App Store. See `LICENSE` and the top of `NOTICE.txt`. Contributions come in on the same terms.
 - Copyleft: derivative works and redistributed modified versions must also be released under AGPL-3.0.
 - `scripts/release-source.sh` puts a matching Corresponding Source archive beside every release DMG, and `scripts/verify-release-licenses.py` checks that the DMG carries only what it may.
 - AGPL-3.0 section 13 applies to network interaction with modified versions (relevant if deploying modified server code from `platform/`).

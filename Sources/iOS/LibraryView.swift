@@ -49,7 +49,12 @@ struct LibraryView: View {
             .navigationTitle("Library")
             .navigationBarTitleDisplayMode(.inline)
             .searchable(text: $search)
-            .toolbar { ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } } }
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) { Button("Close", systemImage: "xmark") { dismiss() } }
+                ToolbarItem(placement: .primaryAction) {
+                    NavigationLink { CreditsView() } label: { Label("Credits", systemImage: "info.circle") }
+                }
+            }
         }
     }
 

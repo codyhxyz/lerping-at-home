@@ -23,6 +23,10 @@ often paste snippets marked `License: Unknown`. Check every function, not just
 the header. Algorithms, papers and published formulas are not copyrightable:
 writing your own implementation from one is always fine.
 
+The iPad app adds one rule: no code that someone else published under the AGPL
+or GPL. This project permits distribution through the App Store for its own code
+(`NOTICE.txt`) and cannot permit it for theirs.
+
 Put the source URL, author and verbatim licence line in the `.metal` header,
 and add a paragraph to `NOTICE.txt`.
 
