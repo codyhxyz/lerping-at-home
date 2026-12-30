@@ -54,16 +54,9 @@ public protocol LerpDataProvider: AnyObject {
     func encodeCompute(into commandBuffer: MTLCommandBuffer,
                        uniforms: LerpUniforms,
                        params: LerpParameterValues?)
-
-    /// The live inputs this provider reads from `uniforms.touches` and
-    /// `uniforms.motion`, so the host runs them. Defaulted to none; what the
-    /// shader's own source reads is found without it.
-    var inputUse: LerpInputUse { get }
 }
 
 public extension LerpDataProvider {
-    var inputUse: LerpInputUse { [] }
-
     func bind(to encoder: MTLRenderCommandEncoder,
               uniforms: LerpUniforms,
               params: LerpParameterValues?) {

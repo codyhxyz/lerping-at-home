@@ -18,67 +18,14 @@ public struct LerpUniforms {
     /// `float4` at byte 48, after the audio levels. `.centered` unless a host
     /// feeds it — see `LerpViewer`.
     public var viewer: LerpViewer
-    /// Fingers and the Mac's own movement, from byte 64. `.none` and `.still`
-    /// unless a host feeds them — see `LerpTouches` and `LerpMotion`.
-    private var touchPlace: Fingers
-    private var touchMove: Fingers
-    private var gravity: SIMD4<Float>
-    private var touchCount: Int32
-    private var lid: Float
-    private var lidTurn: Float
-    private var knock: Float
-
-    typealias Finger = SIMD4<Float>
-    typealias Fingers = (Finger, Finger, Finger, Finger, Finger, Finger, Finger, Finger, Finger, Finger)
-    private static let noFingers: Fingers = (.zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero, .zero)
-
-    /// The bytes the shader's `struct LerpUniforms` puts each input at.
-    static var inputOffsetsMatchMetal: Bool {
-        MemoryLayout<Self>.offset(of: \.touchPlace) == 64 && MemoryLayout<Self>.offset(of: \.touchMove) == 224
-            && MemoryLayout<Self>.offset(of: \.gravity) == 384 && MemoryLayout<Self>.offset(of: \.touchCount) == 400
-            && MemoryLayout<Self>.offset(of: \.knock) == 412
-    }
-
-    public var touches: LerpTouches {
-        get {
-            var out = LerpTouches()
-            withUnsafeBytes(of: touchPlace) { out.place = Array($0.bindMemory(to: Finger.self)) }
-            withUnsafeBytes(of: touchMove) { out.move = Array($0.bindMemory(to: Finger.self)) }
-            out.count = Int(touchCount)
-            return out
-        }
-        set {
-            withUnsafeMutableBytes(of: &touchPlace) { to in newValue.place.withUnsafeBytes { to.copyMemory(from: $0) } }
-            withUnsafeMutableBytes(of: &touchMove) { to in newValue.move.withUnsafeBytes { to.copyMemory(from: $0) } }
-            touchCount = Int32(newValue.count)
-        }
-    }
-
-    public var motion: LerpMotion {
-        get {
-            var out = LerpMotion()
-            (out.lid, out.lidTurn, out.knock) = (lid, lidTurn, knock)
-            out.gravity = SIMD3(gravity.x, gravity.y, gravity.z)
-            return out
-        }
-        set {
-            (lid, lidTurn, knock) = (newValue.lid, newValue.lidTurn, newValue.knock)
-            gravity = SIMD4(newValue.gravity, 0)
-        }
-    }
 
     public init(resolution: SIMD2<Float>, time: Float, seed: Float,
-                audio: LerpAudioLevels = .silent, viewer: LerpViewer = .centered,
-                touches: LerpTouches = .none, motion: LerpMotion = .still) {
-        (touchPlace, touchMove, touchCount) = (Self.noFingers, Self.noFingers, 0)
-        (gravity, lid, lidTurn, knock) = (.zero, 0, 0, 0)
+                audio: LerpAudioLevels = .silent, viewer: LerpViewer = .centered) {
         self.resolution = resolution
         self.time = time
         self.seed = seed
         self.audio = audio
         self.viewer = viewer
-        if touches.count > 0 { self.touches = touches }
-        self.motion = motion
     }
 }
 
@@ -145,11 +92,7 @@ public final class LerpRenderer {
         var signals = signals
         if let audio = signals.audio { uniforms.audio = audio }
         else if uniforms.audio != .silent { signals.audio = uniforms.audio }
-        if !signals.overrides.isEmpty {
-            uniforms.audio = signals.applyingAudioOverrides(to: uniforms.audio)
-            uniforms.touches = signals.applyingTouchOverrides(to: uniforms.touches)
-            uniforms.motion = signals.applyingMotionOverrides(to: uniforms.motion)
-        }
+        if !signals.overrides.isEmpty { uniforms.audio = signals.applyingAudioOverrides(to: uniforms.audio) }
         let params = held?.resolved(time: uniforms.time, seed: uniforms.seed)
             .reacting(to: signals, at: uniforms.time, smoothing: reactionSmoothing)
         guard let commandBuffer = commandQueue.makeCommandBuffer() else { return nil }

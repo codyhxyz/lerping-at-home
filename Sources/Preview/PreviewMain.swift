@@ -10,7 +10,6 @@ import Metal
 ///   LerpPreview --nca-selftest      check neural CA replay, growth and wound response
 ///   LerpPreview --animate-selftest  check the `// lerp-animate:` contract
 ///   LerpPreview --signals-selftest  check world signals and `// lerp-react:`
-///   LerpPreview --inputs-selftest   check touch, lid, tilt and knock
 ///   LerpPreview --critter-selftest  check the critter ledger and vitals (CPU only)
 ///   LerpPreview --collections-selftest
 ///                                   check what installing and removing a
@@ -149,10 +148,6 @@ enum PreviewMain {
             return
         }
 
-        if args.contains("--inputs-selftest") {
-            InputsSelfTest.run()
-            return
-        }
         if args.contains("--signals-selftest") {
             SignalsSelfTest.run()
             return

@@ -106,28 +106,17 @@ public struct LerpSignalValues: Sendable {
         "weather.rain", "weather.snow", "weather.clouds", "weather.wind", "weather.fog", "weather.thunder", "weather.temp", "weather.precip",
         "audio.level", "audio.bass", "audio.mid", "audio.treble", "audio.beat", "music.playing",
         "pulse.focus", "pulse.scatter", "pulse.fatigue", "pulse.momentum", "pulse.energy", "idle.depth",
-        "touch.x", "touch.y", "touch.pressure", "touch.down",
-        "lid.angle", "lid.turn", "tilt.side", "tilt.back", "knock.level",
     ]
-    /// Families read from `world.json` and the clock, not fed to the view live.
-    static func isWorld(_ name: String) -> Bool {
-        !["audio.", "touch.", "lid.", "tilt.", "knock."].contains { name.hasPrefix($0) }
-    }
     public static let colorNames = ["music.palette0", "music.palette1", "music.palette2"]
     public static let names = scalarNames + colorNames
 
     public var world: LerpWorldSnapshot?
     public var clock: LerpWorldSnapshot.Clock?
     public var audio: LerpAudioLevels?
-    public var touches: LerpTouches?
-    public var motion: LerpMotion?
     public var overrides: [String: LerpParamValue]
 
     public init(world: LerpWorldSnapshot? = nil, clock: LerpWorldSnapshot.Clock? = nil,
-                audio: LerpAudioLevels? = nil, touches: LerpTouches? = nil, motion: LerpMotion? = nil,
-                overrides: [String: LerpParamValue] = [:]) {
-        self.touches = touches
-        self.motion = motion
+                audio: LerpAudioLevels? = nil, overrides: [String: LerpParamValue] = [:]) {
         self.world = world
         self.clock = clock
         self.audio = audio
@@ -148,10 +137,7 @@ public struct LerpSignalValues: Sendable {
     public static func scalarDomain(for name: String) -> ClosedRange<Double>? {
         switch name {
         case "clock.hour": return 0...24
-        case "clock.sun", "tilt.side", "tilt.back": return -1...1
-        // As far as a lid goes while somebody can still see the screen.
-        case "lid.angle": return 20...140
-        case "lid.turn": return -30...30
+        case "clock.sun": return -1...1
         default: return scalarNames.contains(name) ? 0...1 : nil
         }
     }
@@ -162,7 +148,6 @@ public struct LerpSignalValues: Sendable {
         let weather = world?.weather.flatMap {
             $0.label.caseInsensitiveCompare("Unavailable") == .orderedSame ? nil : $0
         }
-        let finger = touches.flatMap { touches in touches.first.map { touches.place[$0] } }
         let value: Double?
         if let explicit = overrides[name] { value = explicit.scalarValue }
         else {
@@ -194,17 +179,6 @@ public struct LerpSignalValues: Sendable {
             case "pulse.momentum": value = world?.pulse?.momentum
             case "pulse.energy": value = world?.pulse?.energy
             case "idle.depth": value = world?.idle?.depth
-            // Where the finger is means something only while there is one.
-            case "touch.x": value = finger.map { Double($0.x) }
-            case "touch.y": value = finger.map { 1 - Double($0.y) }
-            case "touch.pressure": value = touches.map { _ in finger.map { Double($0.z) } ?? 0 }
-            case "touch.down": value = touches.map { _ in finger == nil ? 0 : 1 }
-            // 0 is "no lid sensor", not a closed lid.
-            case "lid.angle": value = motion.flatMap { $0.lid > 0 ? Double($0.lid) : nil }
-            case "lid.turn": value = motion.flatMap { $0.lid > 0 ? Double($0.lidTurn) : nil }
-            case "tilt.side": value = motion.map { Double($0.gravity.x) }
-            case "tilt.back": value = motion.map { -Double($0.gravity.z) }
-            case "knock.level": value = motion.map { Double($0.knock) }
             default: return nil
             }
         }
@@ -226,27 +200,6 @@ public struct LerpSignalValues: Sendable {
         }
         guard (0..<4).allSatisfy({ (0...1).contains(color[$0]) }) else { return nil }
         return color
-    }
-
-    /// The same for fingers: any `touch.` fixture is one finger, held still.
-    func applyingTouchOverrides(to touches: LerpTouches) -> LerpTouches {
-        guard overrides.keys.contains(where: { $0.hasPrefix("touch.") }), overrides["touch.down"]?.scalarValue != 0
-        else { return touches }
-        return LerpTouches(at: SIMD2(Float(scalar(for: "touch.x") ?? 0.5), 1 - Float(scalar(for: "touch.y") ?? 0.5)),
-                           pressure: overrides["touch.pressure"]?.scalarValue.map(Float.init) ?? 0.3)
-    }
-
-    func applyingMotionOverrides(to motion: LerpMotion) -> LerpMotion {
-        var out = motion
-        func value(_ name: String) -> Float? { overrides[name] == nil ? nil : scalar(for: name).map(Float.init) }
-        if let lid = value("lid.angle") { out.lid = lid }
-        if let turn = value("lid.turn") { out.lidTurn = turn }
-        if let knock = value("knock.level") { out.knock = knock }
-        if value("tilt.side") != nil || value("tilt.back") != nil {
-            let (x, z) = (value("tilt.side") ?? 0, -(value("tilt.back") ?? 0))
-            out.gravity = SIMD3(x, -max(0, 1 - x * x - z * z).squareRoot(), z)
-        }
-        return out
     }
 
     /// Explicit audio fixtures also drive shaders using the direct uniforms.

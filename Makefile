@@ -309,7 +309,7 @@ playground: install-playground
 
 playground-build: $(PLAYGROUND_BIN) images
 
-$(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) Templates/inputs.metal $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/Playground/Info.plist LICENSE NOTICE.txt \
+$(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) $(MIDI_LIB) $(PLAYGROUND_ICNS) Sources/Playground/Info.plist LICENSE NOTICE.txt \
                    $(HANDS_SRC) $(MEDIAPIPE_STAMP) $(BUILD)/LerpPreview $(BUNDLED_SHADERS)
 	@$(LSREGISTER) -u $(LEGACY_PLAYGROUND_APP) 2>/dev/null || true
 	rm -rf $(LEGACY_PLAYGROUND_APP)
@@ -328,7 +328,6 @@ $(PLAYGROUND_BIN): $(CORE) $(PLAYGROUND) Templates/inputs.metal $(MIDI_LIB) $(PL
 	plutil -replace CFBundleVersion -string $(BUNDLE_VERSION) $(PLAYGROUND_APP)/Contents/Info.plist
 	plutil -replace LerpBuild -string $(LERP_BUILD) $(PLAYGROUND_APP)/Contents/Info.plist
 	cp $(PLAYGROUND_ICNS) $(PLAYGROUND_APP)/Contents/Resources/LerpPlayground.icns
-	cp Templates/inputs.metal $(PLAYGROUND_APP)/Contents/Resources/
 	cp LICENSE NOTICE.txt $(PLAYGROUND_APP)/Contents/Resources/
 	cp third_party/growing-ca/LICENSE $(PLAYGROUND_APP)/Contents/Resources/NEURAL-CA-CC-BY-4.0.txt
 	cp third_party/growing-ca/APACHE-2.0.txt $(PLAYGROUND_APP)/Contents/Resources/NEURAL-CA-APACHE-2.0.txt
@@ -533,7 +532,7 @@ saver: install $(filter pulse,$(MODULES))
 
 # LerpPulse is a per-user LaunchAgent. Keep deployment in `make pulse`; a
 # system-wide Installer should not enable it for every account on the Mac.
-PULSE_SRC   := Sources/LerpCore/CritterLedger.swift Sources/LerpCore/LerpMotion.swift $(wildcard Sources/Pulse/*.swift)
+PULSE_SRC   := Sources/LerpCore/CritterLedger.swift $(wildcard Sources/Pulse/*.swift)
 PULSE_LABEL := com.hergenroeder.lerping.pulse
 PULSE_DIR   := $(HOME)/Library/Application Support/Lerping/Pulse
 PULSE_BIN   := $(PULSE_DIR)/LerpPulse
@@ -544,10 +543,6 @@ $(BUILD)/LerpPulse: $(PULSE_SRC)
 	swiftc -O -parse-as-library -target $(TARGET) -o $@ $(PULSE_SRC) \
 		-framework AppKit -framework IOKit -framework CoreAudio
 
-# ProcessType is Interactive though it wakes once a minute: it also streams the
-# lid and accelerometer to the saver at 60 Hz (LerpMotionLink), and as Background,
-# on a busy Mac, not one reading in four seconds got there.
-#
 # The new binary is copied and signed beside the old one and renamed over it:
 # `bootout` returns before the old job has exited, and rewriting the running
 # file in place under KeepAlive can get the relaunch killed for an invalid code
@@ -567,7 +562,7 @@ pulse: $(BUILD)/LerpPulse
 		'<key>ProgramArguments</key><array><string>$(PULSE_BIN)</string></array>' \
 		'<key>RunAtLoad</key><true/>' \
 		'<key>KeepAlive</key><true/>' \
-		'<key>ProcessType</key><string>Interactive</string>' \
+		'<key>ProcessType</key><string>Background</string>' \
 		'<key>LimitLoadToSessionType</key><string>Aqua</string>' \
 		'</dict></plist>' > "$(PULSE_PLIST)"
 	@plutil -lint -s "$(PULSE_PLIST)"

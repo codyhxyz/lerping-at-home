@@ -27,8 +27,7 @@ public enum LerpPrelude {
     /// head after the original three, so a shader that never names them
     /// compiles and renders exactly as before; they read 0 whenever the host is
     /// not capturing audio or tracking a head, which is everywhere but the
-    /// playground. Touch and motion (`LerpTouch.swift`, `LerpMotion.swift`)
-    /// follow them the same way.
+    /// playground.
     public static func uniformsStruct(parameters: [LerpParam] = []) -> String {
         var text = """
         struct LerpUniforms {
@@ -41,13 +40,6 @@ public enum LerpPrelude {
             float  audioTreble; // ~4-16 kHz band, ~0..1
             float  audioBeat;   // onset envelope, ~0..1
             float4 viewer;      // watcher's head, xyz (0 = centred); see lerpViewerRay
-            float4 touch[10];     // fingers: xy where (lerpScreenUV), z pressure 0..1, w seconds down
-            float4 touchMove[10]; // xy screens/s, z strength 0..1 (fades after lifting), w 1 while down
-            float4 gravityDir;    // xyz gravity in screen axes, in g; (0,-1,0) = upright
-            int    touchCount;    // loop i < touchCount; an empty slot has strength 0
-            float  lidAngle;      // degrees between keys and screen (0 = no sensor)
-            float  lidTurn;       // degrees the lid was just moved, easing back to 0
-            float  knock;         // 0..1, jumps on a knock and rings away
         """
         if !parameters.isEmpty {
             text += "\n    // --- declared by `// lerp-param:` in the shader file ---\n"
@@ -166,7 +158,6 @@ public enum LerpPrelude {
     public static func helpers(parameters: [LerpParam]) -> String {
         header + "\n\n" + uniformsStruct(parameters: parameters) + "\n\n" + functions
             + "\n\n" + LerpViewer.metalSource + "\n\n" + LerpTurn.metalSource
-            + "\n\n" + LerpInputSource.metal
     }
 
     /// The standard prelude: helpers plus the `#line 1` marker.

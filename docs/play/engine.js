@@ -46,8 +46,6 @@ function clockNow() {
   const half = 6.05 + 1.45 * Math.cos(2 * Math.PI * (day - 172) / 365.25);
   return { hourAtZero: now.getHours() + now.getMinutes() / 60 + now.getSeconds() / 3600, sunrise: 12 - half + saving, sunset: 12 + half + saving };
 }
-/// Gravity on a screen that stands up, which a page takes its own to do.
-const UPRIGHT = [0, -1, 0, 0];
 export const EQUINOX = { hourAtZero: 0, sunrise: 6, sunset: 18 };
 
 export class Piece {
@@ -95,9 +93,9 @@ export class Piece {
   }
 
   fill(entry, source) {
-    for (const { name, type, offset, length = 1 } of entry.fields) {
+    for (const { name, type, offset } of entry.fields) {
       const value = source[name] ?? 0;
-      const list = Array.isArray(value) ? value : [value], count = length * Number(type.match(/^vec(\d)/)?.[1] ?? 1);
+      const list = Array.isArray(value) ? value : [value], count = Number(type.match(/^vec(\d)/)?.[1] ?? 1);
       for (let i = 0; i < count; i++) {
         if (type === "i32") entry.data.setInt32(offset, Math.round(value), true);
         else entry.data.setFloat32(offset + 4 * i, list[i] ?? 0, true);
@@ -120,7 +118,7 @@ export class Piece {
     const frame = { width, height, time, seed, values };
     const seen = splats?.encode(encoder, frame);
     for (const entry of this.buffers) {
-      if (entry.number === 0) this.fill(entry, { gravityDir: UPRIGHT, ...values, resolution: [width, height], time, seed });
+      if (entry.number === 0) this.fill(entry, { ...values, resolution: [width, height], time, seed });
       else if (splats) this.fill(entry, seen);
       else this.fill(entry, (values.clock ?? -1) >= 0 ? { ...EQUINOX, hourAtZero: values.clock } : this.clock);
     }

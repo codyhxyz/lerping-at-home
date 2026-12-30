@@ -44,9 +44,6 @@ test("the buffer's fields are where WGSL puts them, and shared work asks for its
   const plain = main("return half4(u.tint);");
   assert.deepEqual(plain.uniforms[0], { size: 48, fields: [{ name: "resolution", type: "vec2f", offset: 0 }, { name: "time", type: "f32", offset: 8 },
     { name: "tint", type: "vec4f", offset: 16 }, { name: "mode", type: "i32", offset: 32 }] });
-  const { wgsl, uniforms } = compile(HEAD.replace("int mode;", "float4 touch[10]; int mode;") + "fragment half4 lerpMain(float4 pos [[position]], constant LerpUniforms& u [[buffer(0)]]) { return half4(u.touch[u.mode]); }");
-  assert.ok(wgsl.includes("touch: array<vec4f, 10>"), wgsl);
-  assert.deepEqual(uniforms[0].fields.slice(3), [{ name: "touch", type: "vec4f", offset: 32, length: 10 }, { name: "mode", type: "i32", offset: 192 }]);
   assert.deepEqual([plain.features, main("return half4(quad_sum(u.time));").features], [[], ["subgroups"]]);
 });
 

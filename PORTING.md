@@ -15,9 +15,8 @@ signature above unchanged.)
 Every file gets `Sources/LerpCore/Prelude.swift`'s Metal prelude prepended
 before compilation. Read that file first — it defines `LerpUniforms`
 (`u.resolution` pixels, `u.time` seconds, `u.seed` random [0,1) per launch,
-the four audio levels described under "Audio-reactive shaders", `u.viewer`,
-described under "Head-tracked shaders", and the fields under "Touch and
-motion"), `lerpUV` (centered UV, [-1,1] short axis, y up), `lerpScreenUV` (0..1, y down),
+the four audio levels described under "Audio-reactive shaders", and
+`u.viewer`, described under "Head-tracked shaders"), `lerpUV` (centered UV, [-1,1] short axis, y up), `lerpScreenUV` (0..1, y down),
 `rotate`, `hash11/21/22`, `valueNoise`, `snoise` (2D simplex), `glmod/2/3`,
 `lerpDither`, `PI`, `TWO_PI`. **Do not redefine any prelude symbol** — name
 your file-local helpers with a shader-specific prefix (e.g. `mbShape` for
@@ -273,57 +272,6 @@ Capture is a Core Audio process tap on every process's output (macOS 14.2+),
 analysed with a 1024-point vDSP FFT on a background queue, with a fast-attack,
 slow-release envelope (~25 ms up, ~300 ms down). See
 `Sources/Playground/SystemAudio.swift`.
-
-## Touch and motion
-
-A look can be played with, and can feel the Mac being moved. There is nothing
-to declare: reading a field turns its input on.
-
-| Field | What it is | With no input |
-|---|---|---|
-| `u.touch[i]` | xy where (`lerpScreenUV`), z pressure (0.3 resting, 1 pressed), w seconds down | 0 |
-| `u.touchMove[i]` | xy screens a second, z strength 0…1 (fades over 0.4 s after lifting), w 1 while down | 0 |
-| `u.touchCount` | loop `i < u.touchCount`; an empty slot has strength 0 | 0 |
-| `u.lidAngle` | degrees between keys and screen | 0 |
-| `u.lidTurn` | degrees the lid was just moved, back to 0 over some seconds | 0 |
-| `u.gravityDir` | xyz gravity in the screen's axes, in g | (0, -1, 0), upright |
-| `u.knock` | jumps to at most 1 on a knock and rings away in half a second | 0 |
-
-The prelude has the usual uses ready: `lerpTouchUV(u, i)` and
-`lerpTouchVelocity(u, i)` in `lerpUV`'s space, `lerpTouchGlow(u, uv, radius)`
-(1 under a finger), `lerpTouchDrag(u, uv, radius)` (which way fingers drag this
-point) and `lerpDown(u)` (which way is down on the glass). `Templates/inputs.metal`
-draws all of it: **Shader › Test Inputs**.
-
-As with audio, no input must be the original look: every still, thumbnail and
-snapshot is drawn without any. A finger keeps its slot until it has faded, so
-multiply by its strength and nothing pops.
-
-Any parameter can follow one of these instead, with no shader code: right-click
-it › **React to… › Touch** or **This Mac**, or write
-`// lerp-react: speed <- lid.angle 0.2..2 smooth=0.3`. The signals are
-`touch.x`, `touch.y`, `touch.pressure`, `touch.down`, `lid.angle`, `lid.turn`,
-`tilt.side`, `tilt.back` and `knock.level`.
-
-**Where touch works.** In the playground's pane and in Desktop Mode the pointer
-is one finger, and a button is a press. In full screen, on a look that reads
-touch, the trackpad is laid over the screen: every finger lands where it would
-on the glass, and the pointer is hidden and held still until Esc. A
-touchscreen's fingers land where they are. The screensaver has no touch: Apple's
-host passes a saver no events, and any input ends it.
-
-**Where motion works.** Everywhere, the screensaver included. The lid sensor
-and accelerometer need no permission, but they are not public API, and not every
-Mac has them: an M1 has no readable lid angle (its sideways lean still works),
-and a desktop has neither. The saver's sandbox may not open them, so LerpPulse reads them
-for it, only while a look that uses them is on screen (`LerpMotionLink`).
-`~/Library/Application\ Support/Lerping/Pulse/LerpPulse --motion-probe` prints
-what the saver would get.
-
-Check a look without touching anything: `LerpPreview --snapshot DIR --shader X
---signal touch.x=0.3 --signal touch.y=0.7 --signal lid.angle=100 --signal
-tilt.side=0.4 --signal knock.level=1`. A GPU simulation reads
-`uniforms.touches` and `uniforms.motion` in Swift and says so with `inputUse`.
 
 ## Head-tracked shaders
 

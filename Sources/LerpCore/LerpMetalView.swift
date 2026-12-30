@@ -145,19 +145,6 @@ public final class LerpMetalView: NSView {
     /// which every look renders exactly as it did before the field existed.
     public var viewer: (() -> LerpViewer)?
 
-    /// Polled once per drawn frame for `u.touch…` and for `u.lidAngle` and the
-    /// rest, and only while the look on screen reads them (`inputUse`).
-    public var touches: (() -> LerpTouches)?
-    public var motion: (() -> LerpMotion)?
-    /// The live inputs the look on screen reads, and mid-crossfade the ones the
-    /// look on its way out does.
-    public var inputUse: LerpInputUse {
-        let use = sourceInputUse.union(LerpInputUse(params: parameterValues))
-        return fadingOut == nil ? use : use.union(fadingInputUse)
-    }
-    private var sourceInputUse: LerpInputUse = []
-    private var fadingInputUse: LerpInputUse = []
-
     private let renderer: LerpRenderer
     private let library: ShaderLibrary
     private var pipeline: MTLRenderPipelineState?
@@ -1081,7 +1068,6 @@ public final class LerpMetalView: NSView {
                                       pixelFormat: shaderPixelFormat) != nil
         var data = try? library.dataProvider(for: shader)    // cached by now
         if fade, let outgoing = pipeline {
-            fadingInputUse = sourceInputUse.union(LerpInputUse(params: parameterValues))
             fadingOut = Look(pipeline: outgoing, data: dataProvider, params: parameterValues,
                              reactionSmoothing: reactionSmoothing)
             fadeStart = time
@@ -1096,7 +1082,6 @@ public final class LerpMetalView: NSView {
         parameterValues = shader.parameterValues(for: entry)
         reactionSmoothing = LerpReactionSmoothing()
         currentShader = shader
-        sourceInputUse = LerpInputUse(source: shader.source).union(data?.inputUse ?? [])
         currentShaderName = shader.name
         currentEntry = entry
         lookStart = time
@@ -1453,8 +1438,7 @@ public final class LerpMetalView: NSView {
                               signals: LerpSignalValues) -> LerpUniforms {
         LerpUniforms(resolution: SIMD2<Float>(Float(width), Float(height)),
                      time: Float(time), seed: seed,
-                     audio: signals.audio ?? .silent, viewer: viewer?() ?? .centered,
-                     touches: signals.touches ?? .none, motion: signals.motion ?? .still)
+                     audio: signals.audio ?? .silent, viewer: viewer?() ?? .centered)
     }
 
     private var usesLiveSignals: Bool {
@@ -1465,7 +1449,7 @@ public final class LerpMetalView: NSView {
         guard usesLiveSignals else { return LerpSignalValues(overrides: signalOverrides) }
         func needsWorld(_ params: LerpParameterValues?) -> Bool {
             params?.parameters.contains { param in
-                param.reaction.map { LerpSignalValues.isWorld($0.signal) } == true
+                param.reaction.map { !$0.signal.hasPrefix("audio.") } == true
                     && params?.isReacting(param.name) == true
             } == true
         }
@@ -1476,20 +1460,7 @@ public final class LerpMetalView: NSView {
         var result = liveSignals
         result.overrides = signalOverrides
         result.audio = audioLevels?()
-        let use = inputUse
-        if use.contains(.touch) { result.touches = touches?() }
-        if use.contains(.motion) { result.motion = motion.map { onThisScreen($0()) } }
         return result
-    }
-
-    /// Gravity is worked out for the MacBook's own screen. An external display
-    /// stands where it stands, however the MacBook is held.
-    private func onThisScreen(_ motion: LerpMotion) -> LerpMotion {
-        guard let id = window?.screen?.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? CGDirectDisplayID,
-              CGDisplayIsBuiltin(id) == 0 else { return motion }
-        var motion = motion
-        motion.gravity = LerpMotion.still.gravity
-        return motion
     }
 
     /// Keeps a captioned look's label up while a host holds it

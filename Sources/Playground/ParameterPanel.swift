@@ -406,7 +406,7 @@ final class ParameterPanel: NSView {
             menu.addItem(item)
         }
         add("None", nil, to: menu)
-        for group in ["Clock", "Weather", "Music", "My Day", "Touch", "This Mac"] {
+        for group in ["Clock", "Weather", "Music", "My Day"] {
             let signals = ReactionBinding.Signal.all.filter { $0.group == group && $0.isColor == (row.param.type == .color) }
             guard !signals.isEmpty else { continue }
             let category = NSMenuItem(title: group, action: nil, keyEquivalent: "")
