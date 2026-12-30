@@ -281,7 +281,7 @@ ${first ? `<p class="playing"><a href="${e(first.href)}">${e(first.name)}</a><bu
 <p>LerpPlayground comes with the app and shows the program beside the picture. Change a number and the picture changes with it. Keep your version, or publish a collection for other people to install and vote on.</p></div>
 <img src="/images/playground.jpg" width="1600" height="988" loading="lazy" alt="LerpPlayground, with the source of a water screensaver on the left, the picture in the middle and its sliders on the right"></section>
 <section class="get" id="get"><h2>Get the app</h2>
-<p>Free and open source, for macOS 14 or later on Apple silicon.</p>
+<p>More than a hundred screensavers in eight collections. You choose which ones play, and how often they change. Free and open source, for macOS 14 or later on Apple silicon.</p>
 <ul class="ways">
 <li><h3>Download it</h3><p>The first download isn’t out yet. It will be on GitHub Releases.</p><a class="button" href="${SOURCE}/releases">GitHub Releases</a></li>
 <li><h3>Play some here</h3><p>Many of the screensavers play right in your browser, with nothing to install.</p><a class="button" href="/screensavers?plays=browser">Play in the browser</a></li>
