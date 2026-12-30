@@ -231,6 +231,7 @@ make preview && ./build/LerpPreview
 - `q` — quit.
 - `./build/LerpPreview --list` — print discovered shaders.
 - `./build/LerpPreview --collections-json` — print the built-in collections and screensavers as JSON.
+- `./build/LerpPreview --web-json` — print the shaders a browser could play, with their looks, as JSON. `make platform-play` compiles and checks them for the site.
 - `./build/LerpPreview --posters DIR` — render the posters the platform shows for them, except any drawn with Minecraft's textures or a photo.
 - `./build/LerpPreview --collections-snapshot strip.png` — draw Discover's strip of collections to a PNG, without a window.
   - Flags: `--size WxH`, `--posters DIR`, `--installed scenes,splats`, `--card abstract`.

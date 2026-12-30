@@ -27,14 +27,18 @@ import Metal
 ///                                   for the platform (no Metal device needed)
 ///   LerpPreview --posters DIR       their posters, for the platform: SLUG.jpg
 ///                                   for each whose picture is ours to upload
+///   LerpPreview --web-json          the shaders a browser could play, with
+///                                   their looks, for platform/scripts/play.mjs
+///                                   (no Metal device needed)
 ///   LerpPreview --collections-snapshot PATH
 ///                                   Discover's strip of collections to a PNG:
 ///                                   no window, and nothing rendered
 ///       [--size WxH] [--posters DIR] [--installed SLUG,...] [--card SLUG]
 ///                                   DIR holds SLUG.png, or stills as baked
 ///   LerpPreview --snapshot DIR      render every shader to PNG in DIR
-///       [--size WxH] [--time T] [--seed S] [--shader NAME]
+///       [--size WxH] [--time T] [--seed S] [--shader NAME[,NAME...]] [--looks]
 ///       [--preset NAME] [--param name=value ...] [--viewer x,y,z] [--signal key=value ...]
+///       [--no-captions]
 ///       [--hdr [--hdr-format exr|heic|avif|png] [--edr-peak P]]
 ///                                   extended-range stills through the EDR
 ///                                   path (default exr, peak 4× SDR white)
@@ -130,6 +134,12 @@ enum PreviewMain {
 
         if args.contains("--collections-json") {
             printCollections()
+            return
+        }
+
+        if args.contains("--web-json") {
+            do { print(String(decoding: try WebExport.json(for: platformCatalog().shaders), as: UTF8.self)) }
+            catch { fail("web JSON: \(error)") }
             return
         }
 
@@ -538,19 +548,35 @@ enum PreviewMain {
         try? FileManager.default.createDirectory(at: outURL, withIntermediateDirectories: true)
 
         var shaders = library.discover()
-        if let only { shaders = shaders.filter { $0.name == only } }
+        if let only {
+            let names = Set(only.split(separator: ",").map(String.init))
+            shaders = shaders.filter { names.contains($0.name) }
+        }
         guard !shaders.isEmpty else { fail("no shaders found\(only.map { " named \($0)" } ?? "")") }
+
+        // `--looks` draws every preset too, as NAME--0.png, NAME--1.png… after
+        // the defaults' NAME.png, in the order the file declares them.
+        let stills = shaders.flatMap { shader -> [(shader: LerpShader, file: String, params: LerpParameterValues)] in
+            let own = [(shader, shader.name, parameterValues(for: shader, args: args))]
+            guard args.contains("--looks") else { return own }
+            return own + shader.presets.enumerated().map { index, preset in
+                var values = shader.defaultParameterValues()
+                values.apply(preset)
+                return (shader, "\(shader.name)--\(index)", values)
+            }
+        }
 
         GPUTrace.start(device: renderer.device)
         var failed = false
-        for shader in shaders {
-            let url = outURL.appendingPathComponent(shader.name + "." + ext)
+        for (shader, file, params) in stills {
+            let url = outURL.appendingPathComponent(file + "." + ext)
             let result = LerpSnapshot.render(shader: shader, library: library, renderer: renderer,
                                             width: width, height: height,
                                             time: time, seed: seed,
-                                            params: parameterValues(for: shader, args: args),
+                                            params: params,
                                             hdrPeak: hdrPeak,
                                             viewer: viewer,
+                                            captions: !args.contains("--no-captions"),
                                             signalOverrides: signals,
                                             to: url)
             if let error = result.error {

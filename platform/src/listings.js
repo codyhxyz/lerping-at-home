@@ -77,7 +77,19 @@ function readCursor(sort, cursor) {
 const writeCursor = (sort, row) => btoa(JSON.stringify([sort, ...SORTS[sort].map((column) => row[column])]))
   .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-export async function browse(ctx, { kind, sort, q, cursor }) {
+const MATCHES = "instr(lower(p.title || ' ' || p.summary || ' ' || p.owner || '/' || p.slug || ' ' || COALESCE(s.title, '') || ' ' || c.presets), lower(?)) > 0";
+
+/// The shipped screensavers with `q` in their name, credit, collection or
+/// looks, in the order their collections come, each with its collection.
+export async function searchShipped(ctx, q) {
+  const { results } = await ctx.db.prepare(`SELECT p.*, s.title AS shelf_title, s.kind AS shelf_kind, s.owner AS shelf_owner, s.slug AS shelf_slug
+    FROM catalogue c JOIN public_listings p ON p.id = c.listing_id LEFT JOIN public_listings s ON s.id = c.collection_id
+    ${q ? `WHERE ${MATCHES}` : ""} ORDER BY s.position IS NULL, s.position, p.position`).bind(...(q ? [q] : [])).all();
+  return results;
+}
+
+/// `shaders`, when given, leaves only screensavers that are one of these as shipped.
+export async function browse(ctx, { kind, sort, q, cursor, shaders = null }) {
   check(!kind || ["collection", "screensaver"].includes(kind), "Unknown kind");
   check(Object.hasOwn(ORDER, sort), "Unknown sort");
   check(q.length <= 80, "Search is too long");
@@ -86,6 +98,10 @@ export async function browse(ctx, { kind, sort, q, cursor }) {
   if (q.trim()) {
     where.push("instr(lower(title || ' ' || summary || ' ' || owner || '/' || slug), lower(?)) > 0");
     values.push(q.trim());
+  }
+  if (shaders) {
+    where.push("items ->> '$[0].source' IS NULL AND items ->> '$[0].shader' IN (SELECT value FROM json_each(?))");
+    values.push(JSON.stringify(shaders));
   }
   if (cursor) {
     where.push(`(${columns}) < (${columns.map(() => "?")})`);

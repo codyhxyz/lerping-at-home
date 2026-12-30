@@ -9,6 +9,7 @@ import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
 import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
 import clips from "../src/clips.json" with { type: "json" };
+import play from "../src/play.json" with { type: "json" };
 
 const ORIGIN = "https://lerping.codyh.xyz";
 const COUNTS = { likes: 0, favorites: 0, installs: 0 };
@@ -605,7 +606,7 @@ test("the queue comes in pages, oldest first, and one handle can be shut out of 
 
   // Full, for everyone; but what is already in it can still be corrected.
   f.sqlite.exec(`WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 449)
-    INSERT INTO listings (id, kind, owner, slug, account_id) SELECT 'collection/flood/s-' || i, 'collection', 'flood', 's-' || i, (SELECT id FROM accounts LIMIT 1) FROM n;
+    INSERT INTO listings (id, kind, owner, slug, account_id) SELECT 'collection/flood/s-' || i, 'collection', 'flood', 's-' || i, (SELECT id FROM accounts WHERE handle = 'user-0') FROM n;
     INSERT INTO listing_versions (listing_id, version, state, title, summary, items, created_at) SELECT id, 1, 'pending', 'x', '', '[]', '2026-01-01' FROM listings WHERE owner = 'flood'`);
   await refused(await f.submit(users[3], { ...BUILT_IN_ONLY, slug: "one-more" }), 429, /full/);
   assert.equal((await f.submit(users[3], BUILT_IN_ONLY)).status, 202);
@@ -707,7 +708,7 @@ test("a shared page unfurls, opens in the app, and survives hostile text", async
   assert.equal(html.match(/class="button primary"/g).length, 1);
   assert.ok(html.includes(`<a class="button primary" href="lerp://collection/ada/neon-nights">Open in Lerping</a>`));
   assert.match(html, /href="\/#get">Get the app/);
-  assert.ok(html.includes(`<li><a href="/s/lerping/water"><img class="poster"`));
+  assert.ok(html.includes(`<li><a href="/s/lerping/water"><span class="art"><img class="poster"`));
   assert.match(html, /<ul class="names" aria-label="Screensavers"><li>&quot;&gt;&lt;script/);
 
   // Reported from the page itself, which has no script to send JSON with.
@@ -740,7 +741,7 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
   assert.match(await robots.text(), new RegExp(`Sitemap: ${ORIGIN}/sitemap.xml`));
   const xml = await (await f.call("/sitemap.xml")).text();
   assert.deepEqual([...xml.matchAll(/<loc>([^<]*)<\/loc>/g)].map((m) => m[1].slice(ORIGIN.length)).sort(),
-    ["/", "/c/ada/neon-nights", "/c/lerping/fractals", "/c/lerping/scenes", "/collections", "/s/lerping/mandelbulb", "/s/lerping/overworld", "/s/lerping/water"]);
+    ["/", "/c/ada/neon-nights", "/c/lerping/fractals", "/c/lerping/scenes", "/collections", "/s/lerping/mandelbulb", "/s/lerping/overworld", "/s/lerping/water", "/screensavers"]);
   for (const path of ["/c/ada/waiting", "/c/ada/nothing", "/c/ADA/x", "/s/lerping/scenes", "/c/%3Cscript%3E/x"]) {
     const missing = await f.call(path);
     assert.deepEqual([missing.status, missing.headers.get("X-Robots-Tag")], [404, "noindex, nofollow"], path);
@@ -770,6 +771,46 @@ test("the homepage plays a clip for each collection, says which are extras, and 
   assert.equal((await f.call("/lerp-web/app.js")).status, 404);
 });
 
+const NEEDS_APP = /<span class="needs"[^>]*><svg.*?<\/svg><span>Needs the app<\/span>/;
+
+test("what a browser can draw has a Play button; everything else says it needs the app", async (t) => {
+  const f = platform(t), ada = await f.account("ada");
+  const page = async (path) => { const response = await f.call(path); return { html: await response.text(), policy: response.headers.get("Content-Security-Policy") }; };
+  const water = await page("/s/lerping/water");
+  assert.ok(water.html.includes(`<button class="primary" hidden data-play="/play/${play.water.piece}.json" data-title="Water">Play</button>`));
+  assert.ok(water.html.includes(`<script type="module" src="/play/player.js"></script>`));
+  assert.match(water.policy, /script-src 'self'; connect-src 'self'; worker-src 'self'/);
+  assert.doesNotMatch(water.html, NEEDS_APP);
+  assert.equal((await f.call("/play/player.js")).status, 200);
+
+  // Overworld has no poster, and mandelbulb no reason to be flagged beside it.
+  const without = await page("/s/lerping/overworld");
+  assert.doesNotMatch(without.html, /<script|data-play/);
+  assert.doesNotMatch(without.policy, /script-src/);
+
+  // One look of a shipped shader opens on that look. A shader of their own is for the app.
+  await f.approve(ada, { ...BUILT_IN_ONLY, kind: "screensaver", slug: "deep-water", title: "Deep Water" });
+  assert.match((await page("/s/ada/deep-water")).html, /data-look="Deep"/);
+  await f.approve(ada, { ...NIGHTS, kind: "screensaver", slug: "my-water", title: "My Water", items: [{ ...NIGHTS.items[1], shader: "water" }] });
+  const own = await page("/s/ada/my-water");
+  assert.match(own.html, NEEDS_APP);
+  assert.doesNotMatch(own.html, /data-play/);
+  // A set is flagged when nothing in it plays.
+  assert.doesNotMatch((await page("/c/lerping/scenes")).html.match(/<article.*?<\/article>/s)[0], NEEDS_APP);
+
+  const found = async (query) => [...(await page(`/screensavers${query}`)).html.matchAll(/<li><a href="([^"]*)"/g)].map((m) => m[1]);
+  assert.deepEqual(await found(""), ["/s/lerping/water", "/s/lerping/overworld", "/s/lerping/mandelbulb", "/s/ada/my-water", "/s/ada/deep-water"], "the app's by collection, then the community's");
+  assert.deepEqual(await found("?plays=browser"), ["/s/lerping/water", "/s/lerping/mandelbulb", "/s/ada/deep-water"]);
+  assert.deepEqual(await found("?q=it%27s+late"), ["/s/lerping/water"], "by the name of a look");
+  assert.deepEqual(await found("?q=scenes&plays=browser"), ["/s/lerping/water"], "by collection, and only what plays");
+  assert.deepEqual(await found("?q=daniel"), ["/s/lerping/mandelbulb"], "by whose it is");
+  const nothing = await page(`/screensavers?q=${encodeURIComponent('"><script>')}`);
+  assert.match(nothing.html, /Nothing found/);
+  assert.ok(nothing.html.includes(`value="&quot;&gt;&lt;script&gt;"`) && !nothing.html.includes("<script"));
+  assert.match(nothing.html, /noindex/);
+  assert.match((await page("/screensavers")).html, new RegExp(`rel="canonical" href="${ORIGIN}/screensavers"`));
+});
+
 test("a clip answers ranges, and its path opens nothing else in the bucket", async (t) => {
   const f = platform(t), name = digest("clip"), secret = digest("secret");
   f.contents.set(`clips/${name}`, Buffer.from("a video"));
@@ -779,6 +820,10 @@ test("a clip answers ranges, and its path opens nothing else in the bucket", asy
   const whole = await f.call(`/clips/${name}.mp4`);
   assert.deepEqual([whole.status, whole.headers.get("Cache-Control")], [200, "public, max-age=31536000, immutable"]);
   assert.equal((await f.call(`/clips/${secret}.mp4`)).status, 404);
+  f.contents.set(`play/${name}`, Buffer.from("{}"));
+  const piece = await f.call(`/play/${name}.json`);
+  assert.deepEqual([piece.status, piece.headers.get("Content-Type"), piece.headers.get("Cache-Control")], [200, "application/json", "public, max-age=31536000, immutable"]);
+  for (const path of [`/play/${secret}.lsplat`, `/clips/${secret}.json`]) assert.equal((await f.call(path)).status, 404, path);
 });
 
 test("review.mjs works the queue from a terminal", async (t) => {

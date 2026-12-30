@@ -1,6 +1,7 @@
-import { blobPath, browse, coverOf, findListing, pagePath, shipped } from "./listings.js";
+import { blobPath, browse, coverOf, findListing, pagePath, searchShipped, shipped } from "./listings.js";
 import { ORIGIN, escapeHTML as e, headers } from "./postcards.js";
 import CLIPS from "./clips.json" with { type: "json" };
+import PLAY from "./play.json" with { type: "json" };
 
 // The pages people share. They work with no script: the poster, what is in the
 // set, and one button that opens it on the Mac.
@@ -29,26 +30,34 @@ const CSS = `
   .dim { color:var(--dim) }
   .button, button { display:inline-block; padding:.5rem 1.05rem; border:0; border-radius:8px; color:#fff; background:#ffffff2e; font:inherit; font-weight:600; text-decoration:none; cursor:pointer }
   .button:hover, button:hover { background:#ffffff47 }
-  .button.primary { color:#000; background:#fff }
-  .button.primary:hover { background:#dcdce0 }
-  .masthead { position:relative; z-index:2; display:flex; justify-content:space-between; gap:1rem; padding:1.1rem var(--gutter) }
+  .primary { color:#000; background:#fff }
+  .primary:hover { background:#dcdce0 }
+  .masthead { position:relative; z-index:2; display:flex; flex-wrap:wrap; justify-content:space-between; gap:.4rem 1rem; padding:1.1rem var(--gutter) }
   .masthead a { font-weight:600; text-decoration:none }
+  .masthead nav { display:flex; gap:clamp(.8rem,3vw,1.6rem) }
   main { padding:clamp(1.5rem,4vw,3.5rem) var(--gutter) clamp(4rem,9vw,8rem) }
   main > * + * { margin-top:clamp(3rem,7vw,6rem) }
   footer { display:flex; flex-wrap:wrap; gap:.4rem 1.6rem; padding:1.6rem var(--gutter); color:var(--dim); font-size:.9375rem }
 
   .poster { display:block; width:100%; aspect-ratio:2 / 3; object-fit:cover; border-radius:10px; outline:1px solid var(--edge); outline-offset:-1px; background:#1c1c1e }
   .blank { display:grid; align-content:end; padding:.8em; color:var(--dim); line-height:1.3 }
+  .art { position:relative; display:block }
+  .needs { position:absolute; top:.45rem; right:.45rem; display:grid; place-items:center; width:1.7rem; height:1.7rem; border-radius:50%; color:#fff; background:#000000b3 }
+  .needs svg { width:1.05rem; height:1.05rem; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round }
+  .needs span { position:absolute; top:calc(100% + .3rem); right:0; padding:.12rem .5rem; border-radius:6px; background:#000000d9; font-size:.8125rem; font-weight:400; line-height:1.4; white-space:nowrap; opacity:0; pointer-events:none }
+  .needs:hover span, .needs:focus-visible span, a:focus-visible .needs span { opacity:1 }
   .posters { display:grid; grid-template-columns:repeat(auto-fill,minmax(min(44%,190px),1fr)); gap:1.8rem 1.2rem }
   .posters a, .strip a { display:block; text-decoration:none }
   .posters strong, .strip strong { display:block; margin-top:.55rem; font-weight:600; line-height:1.3 }
   .posters a:hover strong { text-decoration:underline }
-  .posters span { color:var(--dim); font-size:.9375rem }
+  .posters .note { color:var(--dim); font-size:.9375rem }
   section h2 + * { margin-top:1.3rem }
+  .posters + .names { margin-top:1.6rem }
   .about > p + p { margin-top:.9rem }
 
   .share { display:grid; grid-template-columns:minmax(0,5fr) minmax(0,7fr); gap:clamp(1.5rem,5vw,5rem); align-items:end }
-  .share .poster { width:auto; max-width:100%; max-height:76vh; margin-left:auto }
+  .share .art { width:fit-content; margin-left:auto }
+  .share .poster { width:auto; max-width:100%; max-height:76vh }
   .facts > * + * { margin-top:1rem }
   .facts h1 + p { margin-top:.5rem }
   .actions { display:flex; flex-wrap:wrap; gap:.7rem; margin-top:1.6rem }
@@ -57,7 +66,19 @@ const CSS = `
   form { display:grid; gap:.7rem; max-width:24rem; margin-top:.7rem; justify-items:start }
   form label { display:grid; gap:.4rem; width:100% }
   form input[type=text] { font:inherit; padding:.45rem .7rem; border:1px solid var(--edge); border-radius:8px; background:#1c1c1e }
-  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .poster { margin:0; max-height:62vh } }`;
+  .names a { display:inline-block }
+  .names .needs { position:relative; top:auto; right:auto; display:inline-grid; margin-left:.35rem; vertical-align:-.16em; background:#1c1c1e }
+  .needs:hover { z-index:1 }
+  @media (max-width:420px) { .masthead { font-size:.9375rem } }
+  @media (max-width:720px) { .share { grid-template-columns:1fr } .share .art { margin:0 } .share .poster { max-height:62vh } }`;
+
+const SEARCH_CSS = `
+  .search { display:flex; flex-wrap:wrap; gap:.7rem; max-width:none; margin-top:1.6rem }
+  .search input[type=search] { flex:1 1 14rem; max-width:26rem; font:inherit; padding:.45rem .8rem; border:1px solid var(--edge); border-radius:8px; color:inherit; background:#1c1c1e }
+  .choice { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.9rem }
+  .choice .button { padding:.2rem .8rem; font-size:.9375rem }
+  .found > * + * { margin-top:clamp(2.2rem,5vw,3.6rem) }
+  .found h2 a { text-decoration:none } .found h2 a:hover { text-decoration:underline }`;
 
 const HOME_CSS = `
   .stage { position:relative; isolation:isolate; display:flex; flex-direction:column; justify-content:space-between; min-height:100vh; min-height:100svh; overflow:hidden }
@@ -109,7 +130,7 @@ function render({ title, description, path, picture = SHOWCASE, main, above = ""
 <meta name="twitter:description" content="${e(description)}">
 <meta name="twitter:image" content="${e(image)}">` : `
 <meta name="robots" content="noindex, nofollow">`;
-  const masthead = `<header class="masthead"><a href="/">Lerping@Home</a><a href="/collections">Collections</a></header>`;
+  const masthead = `<header class="masthead"><a href="/">Lerping@Home</a><nav><a href="/screensavers">Screensavers</a><a href="/collections">Collections</a></nav></header>`;
   return new Response(`<!doctype html>
 <html lang="en">
 <head>
@@ -123,7 +144,7 @@ function render({ title, description, path, picture = SHOWCASE, main, above = ""
 <body>
 ${above ? above(masthead) : masthead}
 <main>${main}</main>
-<footer><a href="/collections">Collections</a><a href="${SOURCE}">Source and credits</a></footer>
+<footer><a href="/screensavers">Screensavers</a><a href="/collections">Collections</a><a href="${SOURCE}">Source and credits</a></footer>
 </body>
 </html>`, { status, headers: h });
 }
@@ -138,7 +159,17 @@ function blurb(row) {
 
 const poster = (digest, alt, lazy) => `<img class="poster" src="${blobPath(digest)}" alt="${e(alt)}"${lazy ? ' loading="lazy"' : ""}>`;
 const tile = ({ image, title, note, href }) =>
-  `<li><a href="${e(href)}">${image}<strong>${e(title)}</strong>${note ? `<span>${e(note)}</span>` : ""}</a></li>`;
+  `<li><a href="${e(href)}">${image}<strong>${e(title)}</strong>${note ? `<span class="note">${e(note)}</span>` : ""}</a></li>`;
+
+// What scripts/play.mjs found to look the same in a browser as in the app.
+const playable = ({ shader, source }) => !source && Object.hasOwn(PLAY, shader);
+const NEEDS_APP = `<svg viewBox="0 0 20 20" aria-hidden="true"><rect x="4" y="4" width="12" height="8.5" rx="1.3"/><path d="M2 15.5h16"/></svg><span>Needs the app</span>`;
+/// An icon for what nothing in `items` plays in a browser.
+const flag = (items, alone) => items.some(playable) ? "" : `<span class="needs"${alone ? ' tabindex="0"' : ""}>${NEEDS_APP}</span>`;
+const art = (image, items, alone) => `<span class="art">${image}${flag(items, alone)}</span>`;
+/// Posters, and by name whatever has no picture the site may show.
+const gallery = (tiles, names) => `${tiles.length ? `<ul class="posters">${tiles.join("\n")}</ul>` : ""}${
+  names.length ? `<ul class="names" aria-label="Screensavers">${names.join("")}</ul>` : ""}`;
 
 // What a collection holds, one entry to a screensaver. Only shipped ones have a
 // public picture; the rest are named.
@@ -149,11 +180,10 @@ function contents(row, catalogue) {
     const known = source ? null : catalogue.get(shader);
     const name = known?.title ?? (preset && title.endsWith(` · ${preset}`) ? title.slice(0, -` · ${preset}`.length) : title);
     const note = items.map((item) => item.preset).filter((look) => look && look !== "*").join(", ");
-    if (known?.poster) tiles.push(tile({ image: poster(known.poster, name, true), title: name, note, href: pagePath(known) }));
-    else names.push(`<li>${known ? `<a href="${e(pagePath(known))}">${e(name)}</a>` : e(name)}</li>`);
+    if (known?.poster) tiles.push(tile({ image: art(poster(known.poster, name, true), items), title: name, note, href: pagePath(known) }));
+    else names.push(`<li>${known ? `<a href="${e(pagePath(known))}">${e(name)}${flag(items)}</a>` : `${e(name)}${flag(items, true)}`}</li>`);
   }
-  return `<section>${tiles.length ? `<ul class="posters">${tiles.join("\n")}</ul>` : ""}${
-    names.length ? `<ul class="names" aria-label="Screensavers">${names.join("")}</ul>` : ""}</section>`;
+  return `<section>${gallery(tiles, names)}</section>`;
 }
 
 function looks(row, catalogue) {
@@ -170,12 +200,16 @@ async function listingPage(ctx, row) {
   const shelf = known?.shelf_slug ? known : null;
   const totals = [["like", row.likes], ["favorite", row.favorites], ["install", row.installs]]
     .filter(([, n]) => n).map(([word, n]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ");
-  const alt = `Poster for ${row.title}`;
-  const main = `<article${cover ? ` class="share"><div>${poster(cover, alt)}</div>` : ">"}<div class="facts">
+  const alt = `Poster for ${row.title}`, items = JSON.parse(row.items);
+  const given = row.kind === "screensaver" && playable(items[0]) ? PLAY[items[0].shader] : null;
+  const play = given ? `<button class="primary" hidden data-play="/play/${given.piece}.json" data-title="${e(row.title)}"${
+    items[0].preset && items[0].preset !== "*" ? ` data-look="${e(items[0].preset)}"` : ""}${
+    given.features ? ` data-features="${given.features.join(" ")}"` : ""}>Play${given.bytes ? ` · ${Math.round(given.bytes / 1e6)} MB` : ""}</button>` : "";
+  const main = `<article${cover ? ` class="share"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
 ${shelf ? `<p><a href="${e(pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }))}">${e(shelf.shelf_title)}</a></p>
 ` : ""}<h1>${e(row.title)}</h1><p class="dim">By ${e(by(row))}</p>
 ${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="dim">${totals}</p>` : ""}
-<div class="actions"><a class="button primary" href="lerp://${e(row.id)}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
+<div class="actions">${play}<a class="button${given ? "" : " primary"}" href="lerp://${e(row.id)}">Open in Lerping</a><a class="button" href="/#get">Get the app</a></div>
 ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built_in ? "" : `<details class="dim"><summary>Report</summary>
 <form method="post" action="/api/v1/reports"><input type="hidden" name="target" value="${e(row.id)}">
 <label>What is wrong? <input type="text" name="reason" required maxlength="1000"></label><button>Send</button></form></details>`}
@@ -184,14 +218,15 @@ ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built
   // portrait poster, so they get the card made from it when it was reviewed.
   const picture = row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
     : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
-  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture, main });
+  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture, main,
+    ...(given && { script: `\n<script type="module" src="/play/player.js"></script>`, policy: "; script-src 'self'; connect-src 'self'; worker-src 'self'" }) });
 }
 
 const builtIn = async (ctx) => (await ctx.db.prepare(`SELECT * FROM public_listings
   WHERE built_in = 1 AND kind = 'collection' ORDER BY position`).all()).results;
 const cover = (row, catalogue, lazy) => {
   const digest = coverOf(row, catalogue);
-  return digest ? poster(digest, "", lazy) : `<div class="poster blank">${e(row.summary)}</div>`;
+  return art(digest ? poster(digest, "", lazy) : `<span class="poster blank">${e(row.summary)}</span>`, JSON.parse(row.items));
 };
 const shelf = (title, rows, catalogue) => rows.length ? `<section><h2>${title}</h2><ul class="posters">${rows.map((row) => tile({
   image: cover(row, catalogue, true), title: row.title, note: coverOf(row, catalogue) ? row.summary : "", href: pagePath(row) })).join("\n")}</ul></section>` : "";
@@ -253,6 +288,37 @@ async function collectionsPage(ctx, cursor) {
   });
 }
 
+/// Every screensaver, or the ones that match, by collection.
+async function searchPage(ctx, query) {
+  const q = (query.get("q") ?? "").trim(), here = query.get("plays") === "browser", cursor = query.get("cursor");
+  const { rows, next } = await browse(ctx, { kind: "screensaver", sort: "top", q, cursor, shaders: here ? Object.keys(PLAY) : null });
+  const ours = cursor ? [] : (await searchShipped(ctx, q)).filter((row) => !here || JSON.parse(row.items).some(playable));
+  const catalogue = await shipped(ctx, rows);
+  const link = (more) => {
+    const text = new URLSearchParams(Object.entries({ q, plays: here ? "browser" : "", ...more }).filter(([, value]) => value)).toString();
+    return e(`/screensavers${text && `?${text}`}`);
+  };
+  const tiles = (list, credited) => {
+    const [pictured, bare] = [true, false].map((want) => list.filter((row) => Boolean(coverOf(row, catalogue)) === want));
+    return gallery(pictured.map((row) => tile({ image: cover(row, catalogue, true), title: row.title, note: credited ? `By ${row.owner}` : "", href: pagePath(row) })),
+      bare.map((row) => `<li><a href="${e(pagePath(row))}">${e(row.title)}${flag(JSON.parse(row.items))}</a></li>`));
+  };
+  const groups = [...Map.groupBy(ours, (row) => row.shelf_slug)].map(([, list]) => {
+    const [{ shelf_title, shelf_kind, shelf_owner, shelf_slug }] = list;
+    return `<section><h2>${shelf_slug ? `<a href="${e(pagePath({ kind: shelf_kind, owner: shelf_owner, slug: shelf_slug }))}">${e(shelf_title)}</a>` : "More"}</h2>${tiles(list)}</section>`;
+  });
+  if (rows.length) groups.push(`<section><h2>Community</h2>${tiles(rows, true)}</section>`);
+  return render({
+    title: "Screensavers", path: "/screensavers", listed: !q && !here && !cursor, css: SEARCH_CSS,
+    description: "Every Lerping@Home screensaver for Mac: landscapes, 3D captures, simulations, fractals, gradients and patterns. Many play right in the browser.",
+    main: `<div><h1>Screensavers</h1>
+<form class="search" action="/screensavers"><input type="search" name="q" value="${e(q)}" maxlength="80" aria-label="Search">${here ? `<input type="hidden" name="plays" value="browser">` : ""}<button>Search</button></form>
+<nav class="choice" aria-label="Show">${[["All", ""], ["Plays in the browser", "browser"]].map(([name, plays]) =>
+      `<a class="button${here === Boolean(plays) ? ` primary" aria-current="true` : ""}" href="${link({ plays })}">${name}</a>`).join("")}</nav></div>
+<div class="found">${groups.join("") || `<p>Nothing found.</p>`}${next ? `<p><a class="button" href="${link({ cursor: next })}">More</a></p>` : ""}</div>`,
+  });
+}
+
 const note = (title, status, extra = "") => render({ status, listed: false, title, path: "",
   main: `<div class="facts"><h1>${title}</h1>${extra}<p><a href="/collections">Collections</a></p></div>` });
 const unavailable = (status) => note(status === 410 ? "Withdrawn" : "Not found", status);
@@ -283,7 +349,7 @@ function plainText(body, type) {
 async function sitemap(ctx) {
   const { results } = await ctx.db.prepare(`SELECT kind, owner, slug, updated_at FROM public_listings
     ORDER BY built_in DESC, approved_at, id LIMIT 49000`).all();
-  const pages = [{ path: "/" }, { path: "/collections" }, ...results.map((row) => ({ path: pagePath(row), changed: row.updated_at.slice(0, 10) }))];
+  const pages = [{ path: "/" }, { path: "/screensavers" }, { path: "/collections" }, ...results.map((row) => ({ path: pagePath(row), changed: row.updated_at.slice(0, 10) }))];
   return plainText(`<?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
 ${pages.map(({ path, changed }) => `<url><loc>${e(ORIGIN + path)}</loc>${changed ? `<lastmod>${changed}</lastmod>` : ""}</url>`).join("\n")}
@@ -295,6 +361,7 @@ ${pages.map(({ path, changed }) => `<url><loc>${e(ORIGIN + path)}</loc>${changed
 export async function listingPages(ctx, url) {
   if (url.pathname === "/") return homePage(ctx);
   if (url.pathname === "/collections") return collectionsPage(ctx, url.searchParams.get("cursor"));
+  if (url.pathname === "/screensavers") return searchPage(ctx, url.searchParams);
   // Pictures live under /api/, and a link preview obeys robots.txt.
   if (url.pathname === "/robots.txt") return plainText(`User-agent: *\nAllow: /\n\nSitemap: ${ORIGIN}/sitemap.xml\n`, "text/plain");
   if (url.pathname === "/sitemap.xml") return sitemap(ctx);

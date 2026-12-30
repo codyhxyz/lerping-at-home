@@ -254,7 +254,7 @@ define STAGE_DMG
 endef
 
 .PHONY: splats images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
-        verify-rotation community-test platform-seed pulse uninstall-pulse \
+        verify-rotation community-test platform-seed platform-play pulse uninstall-pulse \
         install install-example install-playground uninstall-playground package dmg release clean \
         FORCE
 
@@ -292,6 +292,13 @@ community-test: $(BUILD)/collections.json
 platform-seed: $(BUILD)/collections.json
 	$(BUILD)/LerpPreview --posters $(BUILD)/posters
 	node platform/scripts/seed.mjs $< --posters $(BUILD)/posters $(if $(REMOTE),--remote)
+
+# Which screensavers play on the site, and what the browser gets for each: what
+# to run after changing a shader, its presets, docs/play or a capture. Draws
+# every look in the app and in headless Chrome and keeps the ones that match.
+# With REMOTE=1 uploads them; the site shows them once the Worker is deployed.
+platform-play: $(BUILD)/LerpPreview splats
+	node platform/scripts/play.mjs $(BUILD)/LerpPreview $(BUILD)/splats $(if $(REMOTE),--remote)
 
 # Live shader playground: source editor + hot-reloading Metal view.
 # The build-tree bundle is staging only. The normal target installs it, asks any

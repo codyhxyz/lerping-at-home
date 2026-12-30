@@ -58,6 +58,23 @@ The clips are recordings of the real screensavers. `scripts/clips.mjs` says whic
 
 `docs/index.html` is not the homepage. It sends visitors of the old GitHub Pages address to the site.
 
+### Playing in the browser
+
+A screensaver's page has a Play button when a browser can draw it. Nothing for it is downloaded until the button is pressed. It is not a video: `docs/play/` runs the shader itself with WebGPU, at the window's full resolution and the screen's own rate, and stops when it is closed or its tab is hidden. When the graphics chip cannot keep up it shows every second or third frame, down to 30 a second, and only below that draws fewer pixels.
+
+`make platform-play`, from the repository root, decides which ones those are and makes what they need:
+
+1. `LerpPreview --web-json` prints each shader with everything the app would compile, its looks and its camera.
+2. `scripts/msl.mjs` compiles it from Metal to WGSL. The `.metal` file stays the only copy.
+3. The app and headless Chrome (`scripts/play-check.mjs`) each draw every look at two moments, one landscape and one portrait. A look more than 0.5 out of 255 from the app's, on average, puts its shader out.
+4. What passes goes in `src/play.json`. With `REMOTE=1` the files go to `play/` in the bucket, which `/play/<sha256>.json` and `.lsplat` serve to anyone.
+
+Run it after changing a shader, a preset, a capture or `docs/play/`, then deploy. It stops if something that used to play no longer does.
+
+Everything not in `src/play.json` gets the "Needs the app" icon, and `/screensavers` can leave those out. That is anything with a data provider other than `splat` or `clock`, anything with a `lerp-requires` line, captures the release may not ship, captures over 40 MB, and every shader someone publishes with source of its own. Captures are the ones the app ships, whole.
+
+`Sources/LerpCore/SplatData.swift` and `docs/play/splat.js` draw the same splats in two languages. Change them together; step 3 notices if they part.
+
 ### Link previews
 
 X, Slack, LinkedIn and most other unfurlers crop to about 1.91:1, which takes the middle out of a portrait poster. So a shared page's `og:image` is a 1200 by 630 card: the whole poster at one side, the title, author and summary beside it. `scripts/card.mjs` draws it once on the maintainer's Mac with the canvas in `sips`, when a listing is seeded or approved, and it is stored like any other picture. The Worker never draws anything. A listing approved without a card (a bare `curl` to the review route) uses its poster, with the poster's own size declared.

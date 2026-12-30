@@ -54,12 +54,14 @@ static float2 seaDWave(float t, float a, float w, float p) {
     return float2(1.0, a * w * cos(t * w + p));
 }
 
+// tanh's argument stops at 12, where tanh is already 1: fast-math tanh returns
+// 0 for the large ones here, and a wave of frequency 0 stands still.
 static float seaGravityW(float k, float h, float g) {
-    return sqrt(g * k * tanh(k * h));
+    return sqrt(g * k * tanh(min(k * h, 12.0)));
 }
 
 static float seaCapillaryW(float k, float h, float g, float tension) {
-    return sqrt((g * k + tension * k * k * k) * tanh(k * h));
+    return sqrt((g * k + tension * k * k * k) * tanh(min(k * h, 12.0)));
 }
 
 static float2 seaRot(float2 p, float a) {

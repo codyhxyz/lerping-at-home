@@ -1,0 +1,257 @@
+{
+  "agate": {
+    "piece": "ae67acaef0be7da191ad0471f5af7b200ed8ef336b132e196e3966174f396328"
+  },
+  "aurora": {
+    "piece": "c53ea3a656bd0f1eedb07876bfde26fe78213461969ced05e8b8689522ed42f4"
+  },
+  "axes": {
+    "piece": "492513a802aac1f8c825c4ce0a3f16cc2ce4408b5186ddd42e062aefdbf659c7"
+  },
+  "castle-to-castle": {
+    "piece": "fcca68a8e306d0301f1d00f8f1f134e8ee65b203819c60bcddb480c413ccd745"
+  },
+  "color-panels": {
+    "piece": "8d6d9a1669292183f2f3bc3a3ab54833be71b4c098210f6093852ebf213b6959"
+  },
+  "curl-flow": {
+    "piece": "09a50f39f7ea7583b12c4b9ef3d5df02acf1e3e6e33b230516d6ede365d16014"
+  },
+  "cutout-shadows": {
+    "piece": "91de34df8154b9eb8c1f59f868d408b7d4c80356e184fea3e27242137ba36a8a"
+  },
+  "diffraction-foil": {
+    "piece": "637f30cd9215b93c569e53cc747197f53f68271c1d393848ea1588f5587bf49d"
+  },
+  "dithering": {
+    "piece": "c8cb1b117416db78aa72af474d9faa38d2af91d83e7f470e5d6c4fd83035dbc2"
+  },
+  "dot-grid": {
+    "piece": "89b3c3acb7372fd881d7218528f4a4657fb6a49b117d295ec5ee1cb1a34ceb6a"
+  },
+  "dot-orbit": {
+    "piece": "a49b57343e211001c4394ce35bbd7077c35dc5b98c1b7d3aec54a0f52c92f4c3"
+  },
+  "dusk-terrain": {
+    "piece": "a739f75ea72c3ce4f753827aa1710c8da7936d3d4d1dbd2925c0c593f347be9f",
+    "features": [
+      "subgroups"
+    ]
+  },
+  "fluted-glass": {
+    "piece": "31f60b1d6e3094340256bb261ad44e9db7fd5c6edb26bbd4c8dd0076197634c8"
+  },
+  "fractal-d": {
+    "piece": "966f47038a52d5a454b9f447eb97a44424a35009d5a060346691789f3818ac4f"
+  },
+  "fractal-multiverse": {
+    "piece": "571c1691ea6f76e4457c139e903c5a8940e7985a261f42308f8043c60d9a98a1"
+  },
+  "gem-smoke": {
+    "piece": "180b9d5a1375a8935ff6286b45fac10bcbfc64b6945ceb15d0edc1a0d656474f"
+  },
+  "god-rays": {
+    "piece": "1b44cd0241221a1f6dc25a5fd8eb7716e1cdfe25293ccf2c1c9573cf3183dd99"
+  },
+  "grain-gradient": {
+    "piece": "329d5f3d39c830d4b07e5b9e5c7c5c3c202296b00635b4110e341dd4ac388fb6"
+  },
+  "halftone-cmyk": {
+    "piece": "805e76b0fdf369cd7d1ed19045e106ed8ec7d75d263823a38cf29e0c5db71f32"
+  },
+  "halftone-dots": {
+    "piece": "749cf44cd458c79d3fd4e895b5a60b9c8ad130bb5f46d761fe785ac5b5146af4"
+  },
+  "halo": {
+    "piece": "93fb6995da8aa779aeaf986ccafe014d10ff3478499ad85bebf9f50ccd892fe5"
+  },
+  "image-dithering": {
+    "piece": "4213e42ee03666f543320ea8e2edcf9ad8db35bf28f1118ca09a7eff1f0a345d"
+  },
+  "kleinian": {
+    "piece": "fa1c8b4beb8ebc609d71280a2ab82428509f416a4f4c6e5131c7d5b16ab0828b",
+    "features": [
+      "subgroups"
+    ]
+  },
+  "laser-interferometer": {
+    "piece": "77ea283d6ea07f9eb8917285264e531c81a7f9bfb81bae7e99c5d0b4110f1f59"
+  },
+  "lens-distortion": {
+    "piece": "8724eeab1c1a09df62dd6a20bad90169b1f6d79101021686a9fa31ca0bb8bec9"
+  },
+  "liquid-metal": {
+    "piece": "6843e4822a058f322d63a87c221a18726d3b52f9f546d036bad4522dc68e050b"
+  },
+  "mandelbox": {
+    "piece": "3fe4dc671766efb3b1b8538f8a7b7fc7f62cc632ad1223c05242e71b50d81829",
+    "features": [
+      "subgroups"
+    ]
+  },
+  "mandelbulb": {
+    "piece": "962ea75e8780ef85af2aa93241d007908cd5cc4f86e2bd3f67c04f336b636644"
+  },
+  "menger-sponge": {
+    "piece": "3df3a890712715637fba190124e1592b92222338eac284717ca588c4ba2e0a75"
+  },
+  "mesh-gradient": {
+    "piece": "5752b9f42a2ac923bf7644ca7eff41cdd82dd4525cc379b02f4ec91fc4708a22"
+  },
+  "metaballs": {
+    "piece": "d568bc7de3572d0d7b6699a2b59cba4082fe98bb5169aa0dfdb2f5602e1f1732"
+  },
+  "mystify-cavity": {
+    "piece": "b3d4621d859bfdc82d26fa595eda6373c889c84a919d960c3960616dda1b08a8"
+  },
+  "neuro-noise": {
+    "piece": "140741195ed0222d842d0aa0ba43e31fdc8b142655f99ea9b14cfce2f26a0850"
+  },
+  "paper-texture": {
+    "piece": "68cba6d0e06951104da22a4ddc3f5cdda68617d398949be4c5486b0aed957ece"
+  },
+  "peek": {
+    "piece": "9840f4e2cd30755c21768b67dd6c4319a25139cfac2f13db4a914043ee3ab8f4"
+  },
+  "perlin-noise": {
+    "piece": "2ae7dda936ea663479098793e8b221bbee5a47c12d79460716d28cff006d918a"
+  },
+  "prism-caustics": {
+    "piece": "4037dae4c9af64e7c7cee55e399042d25e6872353ad253fa45e17894b12222b0"
+  },
+  "pulse-rings": {
+    "piece": "d567ec21d80646448befcba556951da8bde91ffbaac4aa2d4dabe0a72a6654eb"
+  },
+  "pulsing-border": {
+    "piece": "c2e9828d36c21376116d24aa0f77b810b27bbe81f7779f3181ccf9cee93553b8"
+  },
+  "quaternion-julia": {
+    "piece": "93dff0831a0846d6298d02f241cfec4d9bb8d1c9d44a92d9a9a91a21d3479a1a"
+  },
+  "sea-and-moon": {
+    "piece": "a95bb3a7f29e67ccb7970cda7d0055dc2225397519323e3e43ec1e122a6856b9"
+  },
+  "sierpinski-pyramid": {
+    "piece": "27cf8121cdeb55448e11270406ec9572b139fdcc4c9bebf9d543dcbf00d643b4",
+    "features": [
+      "subgroups"
+    ]
+  },
+  "simplex-noise": {
+    "piece": "06a853465ea53746490530980ae0a5beec8905781695d8bf0c20c58c0e26bd59"
+  },
+  "simulated-reality": {
+    "piece": "dfbc0ffb733e950feb75ac1877cb5f17ccf5bf288485b74a4da7503425db2396"
+  },
+  "smoke-ring": {
+    "piece": "29b2ed9fa22ae975653f3c1925aca37f13936ae720fa6466975fb8f8e90867e1"
+  },
+  "spiral": {
+    "piece": "f999e5868f8c70aa0befdea2de0c9d8ac255fed0099f95321233303713af86a4"
+  },
+  "splat-bonsai-globe": {
+    "piece": "c65b2539822eea04369fce78cd86eda0c3ec4bfef6eb6b0f91b8cb1a2ca7358e",
+    "bytes": 4289589,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-castle": {
+    "piece": "0199e71aa8dfe56fddb9d996b493d0fa00a86112f2241665b3e7958da31443e0",
+    "bytes": 10952709,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-fruit-bowl": {
+    "piece": "1e02f666f88239e99d68ff63775ee19db69bf5aefb39c36cb51e0e47a3093852",
+    "bytes": 17104906,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-grape-print": {
+    "piece": "c0cc5935fcc4717e1d3d8fe842ab612581ab32a1c38d09e9b872381b1547e093",
+    "bytes": 7051066,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-owl": {
+    "piece": "6cdb870f2247dfd1bd33618d57775ced21e72f4ba4a5cd08d928d3a841e26758",
+    "bytes": 15334829,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-sefer-torah": {
+    "piece": "b718da2a8afbdae41e38878e847bc16dc38950e64349a6e8df8950b0b89567ea",
+    "bytes": 23094131,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-strawberry": {
+    "piece": "ec91029f79d3eed4d2d90d4669c36f5fb202a65a6e7a5ad83795cd01ccb19f5b",
+    "bytes": 32636538,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-triceratops": {
+    "piece": "6ded44122f9bcc4cd60890e85e7e3dc25d995b270f7460c0d28ff63277186a5e",
+    "bytes": 12553888,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "splat-vanadinite": {
+    "piece": "52db81ce9e970a823798f2014687b2efd59a5d03cb7f4b02f0794afed55b6f80",
+    "bytes": 20813181,
+    "features": [
+      "shader-f16"
+    ]
+  },
+  "star-nest": {
+    "piece": "5d380ccf8c79c968ff5b120380caca2f4a7292e83a436dc4f948c05bd87662f8"
+  },
+  "static-mesh-gradient": {
+    "piece": "9c9ad8d95df4dd87a18e79632dfaa8ba95743b30dd21aa1cd583d115c0d64c41"
+  },
+  "static-radial-gradient": {
+    "piece": "dd7db73a746e7870ca684dd0597f5c925b04b1f31d23f4f7a91441ab804cf0d4"
+  },
+  "swirl": {
+    "piece": "aa57b21d5d89e2d4b948b882736dabc995d459659f5bcf39ce3d3ffb17fb05ed"
+  },
+  "topologica": {
+    "piece": "6ffd52a9bcbda53ce28cd277929cc8299401cdb119a79d2ac87cb9703170f39a"
+  },
+  "torque": {
+    "piece": "650d3e1453fac249c5227a8b258cd8d2487c18a09c67fd0a538ac36043d8f1fc"
+  },
+  "vector-scope": {
+    "piece": "838f1bba0b915a8566d32699c6d7a6b287218005ea0abb576ff0ee9db61af36e"
+  },
+  "voronoi": {
+    "piece": "c8f5513e6940c31de5a4cf8d1f638fe3f4a87419710a8700ee35b9506729e9e8"
+  },
+  "warp": {
+    "piece": "4739e63eb77119100469d4f67b383c5c383135b4910ceb584ad509a76d84453b"
+  },
+  "water": {
+    "piece": "04929ba5e1a3136da06d8b2c5b4aa15347c33de30ca2babbefd944d06fa07dc2"
+  },
+  "waves": {
+    "piece": "0ab8ec9668401d4ae5d2a26517f2e016a193ad44159b890a71763cf8cc7d31ed"
+  },
+  "weather-window": {
+    "piece": "793d699f1959237b65c5e31653a0beba7bfacd1c0e8bd1c76643790593deb950"
+  },
+  "window-room": {
+    "piece": "419b2e037235a00fd8d9593b1b8225aac34b296b923319cc1452a1103537c829"
+  },
+  "xdr-starfield": {
+    "piece": "0970ad73df7ce600046b9c492be8b035e8b86139882b7b8b5be48174117cad4c"
+  }
+}

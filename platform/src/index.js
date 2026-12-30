@@ -8,7 +8,8 @@ import { artifactResponse, headers, json, lookup, postcard, stockTarget } from "
 const POSTCARD = /^\/p\/v1\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const ARTIFACT = /^\/api\/v1\/artifacts\/(piece|look|playlist)\/([0-9a-f]{64})$/;
 const BLOB = /^\/api\/v1\/blobs\/([0-9a-f]{64})$/;
-const CLIP = /^\/clips\/([0-9a-f]{64})\.(mp4|jpg)$/;
+const MADE = /^\/(clips|play)\/([0-9a-f]{64})\.(mp4|jpg|json|lsplat)$/;
+const MADE_TYPES = { mp4: "video/mp4", jpg: "image/jpeg", json: "application/json", lsplat: "application/octet-stream" };
 const RECEIPT = /^\/api\/v1\/receipts\/([0-9a-f]{64})$/;
 const TAGS = { motion: ["still", "slow", "moderate", "brisk"], brightness: ["dim", "balanced", "bright"], medium: ["procedural", "simulation", "splat"] };
 const FORM = "application/x-www-form-urlencoded";
@@ -184,14 +185,14 @@ async function blobResponse(ctx, request, digest) {
   return file(ctx, request, digest, row.size, h);
 }
 
-/// What the homepage plays, put there by scripts/clips.mjs under a prefix no
-/// blob has. The name is the digest, so a copy never goes stale. Safari plays
-/// nothing from a server that cannot answer a range.
-async function clipResponse(ctx, request, digest, type) {
-  const key = `clips/${digest}`, found = await ctx.env.MEDIA.head(key);
-  if (!found) return json({ error: "Clip not found" }, 404, PUBLIC_ERROR);
+/// What the site itself plays, put there by scripts/clips.mjs and play.mjs
+/// under prefixes no blob has. The name is the digest, so a copy never goes
+/// stale. Safari plays no video from a server that cannot answer a range.
+async function madeResponse(ctx, request, folder, digest, type) {
+  const key = `${folder}/${digest}`, found = await ctx.env.MEDIA.head(key);
+  if (!found) return json({ error: "File not found" }, 404, PUBLIC_ERROR);
   const h = headers();
-  h.set("Content-Type", type === "mp4" ? "video/mp4" : "image/jpeg");
+  h.set("Content-Type", MADE_TYPES[type]);
   h.set("Cache-Control", "public, max-age=31536000, immutable");
   return file(ctx, request, key, found.size, h);
 }
@@ -278,8 +279,8 @@ async function handle(request, env, fetcher) {
   }
   const blob = path.match(BLOB);
   if (safe && blob) return blobResponse(ctx, request, blob[1]);
-  const clip = path.match(CLIP);
-  if (safe && clip) return clipResponse(ctx, request, ...clip.slice(1));
+  const made = path.match(MADE);
+  if (safe && made) return madeResponse(ctx, request, ...made.slice(1));
   if (method === "POST" && path === "/api/v1/reports") return handleReport(ctx, request);
   if (method === "POST" && path === "/api/v1/admin/revocations") return revoke(ctx, request);
   const getReceipt = safe && path.match(RECEIPT);
