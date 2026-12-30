@@ -171,6 +171,9 @@ enum Community {
     /// `userInfo[changedIDs]` is the `Set<ListingID>` it happened to.
     static let changed = Notification.Name("LerpCommunityChanged")
     static let changedIDs = "ids"
+    /// And `userInfo[changedError]` is the `Error` when an opinion was refused.
+    /// It is still the user's opinion, and still unsent. Being offline is not one.
+    static let changedError = "error"
 }
 
 /// Community listings, opinions and publishing, as the interface sees them.
@@ -212,6 +215,9 @@ protocol CommunityService: AnyObject {
     /// the workspace and the rotation. `progress` runs from 0 to 1. On any
     /// failure nothing is installed.
     func install(_ listing: Community.Listing, progress: @escaping @MainActor (Double) -> Void) async throws
+    /// What the last install of this collection left out, because this app has
+    /// no such built-in screensaver or preset.
+    func leftOut(of id: LerpCollectionID) -> [Community.Item]
     /// Takes a downloaded collection out of the rotation and deletes its files.
     func remove(_ id: LerpCollectionID) throws
 
@@ -224,4 +230,8 @@ protocol CommunityService: AnyObject {
     /// Sends a listing for review and returns its id.
     func submit(_ submission: Community.Submission) async throws -> Community.ListingID
     func mySubmissions() async throws -> [Community.Submitted]
+}
+
+extension CommunityService {
+    func leftOut(of id: LerpCollectionID) -> [Community.Item] { [] }
 }

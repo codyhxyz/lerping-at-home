@@ -13,6 +13,9 @@ import Metal
 ///   LerpPreview --collections-selftest
 ///                                   check what installing and removing a
 ///                                   collection does to the rotation (CPU only)
+///   LerpPreview --community-selftest
+///                                   check downloads, votes and accounts against
+///                                   a stand-in for the platform (CPU only)
 ///   LerpPreview --collections-json  the built-in collections and screensavers,
 ///                                   for the platform (no Metal device needed)
 ///   LerpPreview --snapshot DIR      render every shader to PNG in DIR
@@ -76,6 +79,14 @@ enum PreviewMain {
                 fail("--collections-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
             }
             CollectionsSelfTest.run()
+            return
+        }
+
+        if args.contains("--community-selftest") {
+            guard !LerpDefaults.isProduction else {
+                fail("--community-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
+            }
+            CommunitySelfTest.run()
             return
         }
 

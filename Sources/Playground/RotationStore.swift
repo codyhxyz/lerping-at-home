@@ -61,6 +61,9 @@ enum RotationStore {
 
     /// Refresh the picker after a write made outside the gallery.
     static let changedElsewhere = Notification.Name("LerpRotationChangedElsewhere")
+    /// `object` of a `changedElsewhere` that is about shader files on disk, which
+    /// can change without the record: an update, or a removed download's folder.
+    static let filesChanged = "files"
 
     private static func update<Result>(_ defaults: UserDefaults?,
                                        _ change: (inout LerpRotationState) throws -> Result) throws -> Result {
@@ -134,10 +137,12 @@ enum RotationStore {
     // MARK: - Collections
 
     /// Puts a collection of `catalog` — `ShaderLibrary.catalog()`, read after a
-    /// download's files are in place — in the workspace and the rotation.
+    /// download's files are in place — in the workspace and the rotation. For a
+    /// newer version of an installed one, `previous` is the catalog from before.
     static func install(_ id: LerpCollectionID, catalog: LerpCollectionCatalog,
+                        replacing previous: LerpCollectionCatalog? = nil,
                         defaults: UserDefaults? = saverDefaults()) throws {
-        try update(defaults) { try $0.installCollection(id, catalog: catalog) }
+        try update(defaults) { try $0.installCollection(id, catalog: catalog, replacing: previous) }
     }
 
     /// Takes one out, or throws and changes nothing when the rotation would be

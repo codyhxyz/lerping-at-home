@@ -231,6 +231,10 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         else { return nil }
         let defaults = RotationStore.saverDefaults()
         view.shaderLibrary.installed = RotationStore.installed(from: defaults)
+        // Before the first look at the disk. A capture changes nothing.
+        if !hidden {
+            CommunityInstaller.settle(in: CommunityWorkspace.liveFolder, installed: view.shaderLibrary.installed)
+        }
         return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults)
     }
 
@@ -1572,7 +1576,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     @objc private func rotationChangedElsewhere(_ note: Notification) {
         let library = metalView.shaderLibrary
         let installed = RotationStore.installed(from: rotationDefaults)
-        if installed != library.installed {
+        if installed != library.installed || note.object as? String == RotationStore.filesChanged {
             library.installed = installed
             refreshList(library.discover())
         }
