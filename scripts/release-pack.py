@@ -2,10 +2,12 @@
 """What the Mac release needs and Xcode Cloud cannot make: the captures, which
 are not in git, and the stills, which need a GPU.
 
-Packs build/release, where `make mac-pack` stages it, and pins every hash in
-Packaging/release-resources.sha256. A capture is a file of its own, so a release
-that changes no capture uploads none; the rest is tars, with the SimReady objects
-and their textures in their own, and the same files always make the same ones. --remote uploads what the platform does not have yet.
+Packs build/release, where `make mac-pack` stages it, and pins what the build
+needs in Packaging/release-resources.sha256. What the app downloads when it is
+asked to goes in Packaging/packs.json, which it carries: a capture is a file of
+its own, so a release that changes no capture uploads none, and the rest is tars.
+The same files always make the same ones. --remote uploads what the platform
+does not have yet.
 --fetch is the other direction, for ci_scripts/ci_post_clone.sh, and stops if
 git has moved on from what was packed. Xcode Cloud runs that with the Python 3.9
 in Xcode.
@@ -13,6 +15,7 @@ in Xcode.
 
 from concurrent.futures import ThreadPoolExecutor
 import hashlib
+import json
 from pathlib import Path
 import subprocess
 import sys
@@ -23,11 +26,14 @@ STAGE = ROOT / "build/release"
 PINS = ROOT / "Packaging/release-resources.sha256"
 SITE = "https://lerping.codyh.xyz/release"
 RESOURCES = "Lerping@Home.saver/Contents/Resources"
-# A file goes in the first of these its path belongs to. R2 takes 300 MiB at a time.
-TARS = {"textures.tar": f"{RESOURCES}/SimReady/textures/", "simready.tar": f"{RESOURCES}/SimReady/", "resources.tar": ""}
+PACKS = STAGE / "packs"
+CATALOG = ROOT / "Packaging/packs.json"
+TAR = "resources.tar"
+# By collection. A file goes in the first of these its path in the pack belongs to.
+PACK_TARS = {"splats": {"paths.tar": ""}, "simready": {"textures.tar": "textures/", "objects.tar": ""}}
 # What the pack holds a copy of, and where git has the original.
 IN_GIT = {f"{RESOURCES}/Shaders": "Sources/Shaders", f"{RESOURCES}/Critter": "Sources/Critter",
-          f"{RESOURCES}/NOTICE.txt": "NOTICE.txt", f"{RESOURCES}/LICENSE": "LICENSE", "app/NOTICE.txt": "NOTICE.txt"}
+          f"{RESOURCES}/NOTICE.txt": "NOTICE.txt", f"{RESOURCES}/packs.json": "Packaging/packs.json", f"{RESOURCES}/LICENSE": "LICENSE", "app/NOTICE.txt": "NOTICE.txt"}
 
 
 def sha256(path):
@@ -49,32 +55,60 @@ def url(digest, name):
     return f"{SITE}/{digest}{Path(name).suffix}"
 
 
+def tar(path, root, files):
+    with tarfile.open(path, "w", format=tarfile.USTAR_FORMAT) as archive:
+        for file in files:
+            archive.add(file, file.relative_to(root).as_posix(), filter=plain)
+    assert path.stat().st_size < 300 << 20, f"{path.name} is over what R2 takes in one upload"
+
+
+def inside(root):
+    return sorted(path for path in root.rglob("*") if path.is_file() and not path.name.startswith("."))
+
+
 def pack():
-    files = sorted(path for path in STAGE.rglob("*") if path.is_file() and path.name not in {".DS_Store", *TARS})
-    captures = [path for path in files if path.suffix == ".lsplat"]
-    assert captures, "build/release holds no captures: run `make mac-pack`"
-    left = [path.relative_to(STAGE).as_posix() for path in files if path not in captures]
-    for name, prefix in TARS.items():
-        inside = [path for path in left if path.startswith(prefix)]
-        left = [path for path in left if not path.startswith(prefix)]
-        with tarfile.open(STAGE / name, "w", format=tarfile.USTAR_FORMAT) as tar:
-            for path in inside:
-                tar.add(STAGE / path, path, filter=plain)
-        assert (STAGE / name).stat().st_size < 300 << 20, f"{name} is over what R2 takes in one upload"
-    pins = [(sha256(path), path.relative_to(STAGE).as_posix()) for path in [*(STAGE / name for name in TARS), *captures]]
-    PINS.write_text("".join(f"{digest}  {name}\n" for digest, name in pins))
-    size = sum((STAGE / name).stat().st_size for _, name in pins)
-    print(f"OK    {len(pins)} files, {size / 1e6:.0f} MB")
-    return pins
+    """What to upload: a digest and a file for each."""
+    catalog, uploads = {}, []
+
+    def entry(path, **more):
+        digest = sha256(path)
+        uploads.append((digest, path))
+        return {"name": path.name, "sha256": digest, "bytes": path.stat().st_size, **more}
+
+    for slug, tars in PACK_TARS.items():
+        root = PACKS / slug
+        for name in tars:
+            (root / name).unlink(missing_ok=True)
+        left = inside(root)
+        singles = [path for path in left if path.suffix == ".lsplat"]
+        left = [path for path in left if path not in singles]
+        entries = [entry(path) for path in singles]
+        for name, prefix in tars.items():
+            members = [path for path in left if path.relative_to(root).as_posix().startswith(prefix)]
+            assert members, f"nothing for {name}: run `make mac-pack`"
+            left = [path for path in left if path not in members]
+            tar(root / name, root, members)
+            entries.append(entry(root / name, unpacked=sum(path.stat().st_size for path in members)))
+        catalog[slug] = {"files": entries}
+        print(f"OK    {slug}: {len(entries)} files, {sum(item['bytes'] for item in entries) / 1e6:.0f} MB")
+    CATALOG.write_text(json.dumps(catalog, indent=1) + "\n")
+    (STAGE / RESOURCES / "packs.json").write_bytes(CATALOG.read_bytes())
+
+    (STAGE / TAR).unlink(missing_ok=True)
+    tar(STAGE / TAR, STAGE, [path for path in inside(STAGE) if PACKS not in path.parents])
+    digest = sha256(STAGE / TAR)
+    PINS.write_text(f"{digest}  {TAR}\n")
+    print(f"OK    {TAR}, {(STAGE / TAR).stat().st_size / 1e6:.0f} MB")
+    return [(digest, STAGE / TAR), *uploads]
 
 
 def upload(pin):
-    digest, name = pin
-    if subprocess.run(["curl", "-fsSI", "-o", "/dev/null", url(digest, name)], capture_output=True).returncode == 0:
-        return f"      have {name}"
-    subprocess.run(["wrangler", "r2", "object", "put", f"lerping-private-media/release/{digest}", "--file", STAGE / name,
+    digest, path = pin
+    if subprocess.run(["curl", "-fsSI", "-o", "/dev/null", url(digest, path.name)], capture_output=True).returncode == 0:
+        return f"      have {path.name}"
+    subprocess.run(["wrangler", "r2", "object", "put", f"lerping-private-media/release/{digest}", "--file", path,
                     "--content-type", "application/octet-stream", "--remote"], cwd=ROOT / "platform", check=True, capture_output=True)
-    return f"      sent {name}"
+    return f"      sent {path.name}"
 
 
 def fetch(pin):
@@ -99,18 +133,17 @@ def main(mode):
     with ThreadPoolExecutor(4) as pool:
         if mode == "--fetch":
             list(pool.map(fetch, [line.split("  ", 1) for line in PINS.read_text().splitlines()]))
-            for name in TARS:
-                with tarfile.open(STAGE / name) as tar:
-                    tar.extractall(STAGE)
-                (STAGE / name).unlink()
+            with tarfile.open(STAGE / TAR) as archive:
+                archive.extractall(STAGE)
+            (STAGE / TAR).unlink()
             changed = list(stale())
             if changed:
                 sys.exit(f"error: changed since the resources were packed: {', '.join(changed)}. Run: make mac-pack REMOTE=1")
             print("OK    resources match git")
             return
-        pins = pack()
+        uploads = pack()
         if mode == "--remote":
-            for line in pool.map(upload, pins):
+            for line in pool.map(upload, uploads):
                 print(line, flush=True)
 
 

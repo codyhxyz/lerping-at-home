@@ -141,7 +141,7 @@ class Policy:
                 or name.endswith(".metal") and name[:-6] in self.excluded_shaders
                 or name.endswith((".heic", ".png")) and name.startswith(self.blocked_still_prefixes))
 
-    def audit_bundle(self, bundle, remove_restricted=False):
+    def audit_bundle(self, bundle, remove_restricted=False, packed=False):
         require(bundle.name == SAVER and bundle.is_dir() and not bundle.is_symlink(), f"not a release bundle: {bundle}")
         resources = bundle / "Contents/Resources"
         require(resources.is_dir(), f"missing bundle resources: {resources}")
@@ -176,6 +176,13 @@ class Policy:
                         and path.name.startswith(self.allowed_still_prefixes) and path.suffix == ".heic",
                         f"unexpected gallery still in release: {path}")
         require(shaders == self.shaders.keys(), f"{bundle.name}: missing shaders: {', '.join(sorted(self.shaders.keys() - shaders))}")
+        if packed:
+            # What is downloaded was audited here before it was packed, and is pinned by digest.
+            require(not captures and not objects, f"{bundle.name}: carries what it should download: {', '.join(sorted(captures | objects))}")
+            catalog = (resources / "packs.json").read_bytes()
+            require(catalog == (ROOT / "Packaging/packs.json").read_bytes(), f"{bundle.name}: packs.json is stale")
+            captures = {file["name"][:-7] for file in json.loads(catalog)["splats"]["files"] if file["name"].endswith(".lsplat")}
+            objects = self.objects
         require(captures == self.capture_ids, f"{bundle.name}: missing captures: {', '.join(sorted(self.capture_ids - captures))}")
         require(objects == self.objects, f"{bundle.name}: missing SimReady objects: {', '.join(sorted(self.objects - objects))}")
         require((resources / "NOTICE.txt").read_bytes() == self.notice, f"{bundle.name}: staged NOTICE.txt is stale")
@@ -185,12 +192,15 @@ class Policy:
     def audit_app(self, app):
         require(app.name == PLAYGROUND and app.is_dir() and not app.is_symlink(), f"not the release app: {app}")
         saver = app / "Contents/PlugIns" / SAVER
-        self.audit_bundle(saver)
+        self.audit_bundle(saver, packed=True)
         for path in sorted(app.rglob("*")):
             if saver in path.parents or not path.is_file():
                 continue
             require(not self.restricted_asset(path) and path.suffix.lower() not in {".metal", ".lsplat", ".heic"},
                     f"unexpected asset outside the screensaver: {path}")
+            if path.suffix == ".mp4":
+                require(path.parent.name == "Showcase" and path.stem in self.shaders.keys() - self.still_exclusions,
+                        f"unexpected clip in release: {path}")
         require((app / "Contents/Resources/NOTICE.txt").read_bytes() == self.notice, f"{app.name}: NOTICE.txt is stale")
 
 

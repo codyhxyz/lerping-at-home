@@ -15,14 +15,28 @@ enum SaverInstall {
         // Off the main thread: opened straight from the disk image, it is a
         // copy of several hundred megabytes and not a clone.
         Task.detached(priority: .userInitiated) {
-            let result = Result { try install(carried, into: folder) }
+            let result = Result {
+                try adoptPacks(from: folder.appendingPathComponent(carried.lastPathComponent))
+                return try install(carried, into: folder)
+            }
             await MainActor.run {
+                controller.resumePacks()
                 switch result {
-                case .success(.first): controller.afterFirstLaunch { offerSettings(over: controller.window) }
+                case .success(.first): controller.afterWelcome { offerSettings(over: controller.window) }
                 case .success: break
                 case .failure(let error): NSApp.presentError(error)
                 }
             }
+        }
+    }
+
+    /// A version from before there were packs carried what they hold. It is
+    /// kept, and not downloaded again.
+    private static func adoptPacks(from old: URL) throws {
+        for (slug, name) in [("splats", "Splats"), ("simready", LerpSimReady.bundledFolder)] {
+            let carried = old.appendingPathComponent("Contents/Resources").appendingPathComponent(name)
+            guard let pack = LerpPacks.catalog[slug], FileManager.default.fileExists(atPath: carried.path) else { continue }
+            try LerpPackStore.live.adopt(pack, for: slug, from: carried)
         }
     }
 

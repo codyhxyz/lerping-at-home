@@ -7,17 +7,11 @@ import Metal
 extension CommunityClient {
     /// The service over the user's own files, `library` and rotation.
     static func live(library: ShaderLibrary) -> CommunityClient {
-        var origin = PortableLinks.origin
-        var folder = LerpFileLocations.homeDirectories(appending: "Library/Application Support/Lerping")[0]
-        if let text = ProcessInfo.processInfo.environment[CommunityHTTP.originVariable] {
-            guard let test = CommunityHTTP.testOrigin(text) else {
-                fatalError("\(CommunityHTTP.originVariable) is not an https origin or one on this Mac: \(text)")
-            }
-            origin = test
-            // Another server's account would lock the user out of this one's.
-            folder = FileManager.default.temporaryDirectory
-                .appendingPathComponent("lerp-community-\(test.host!)-\(test.port ?? 443)")
-        }
+        let origin = CommunityHTTP.liveOrigin
+        // Another server's account would lock the user out of this one's.
+        let folder = origin == PortableLinks.origin
+            ? LerpFileLocations.homeDirectories(appending: "Library/Application Support/Lerping")[0]
+            : FileManager.default.temporaryDirectory.appendingPathComponent("lerp-community-\(origin.host!)-\(origin.port ?? 443)")
         return CommunityClient(http: CommunityHTTP(origin: origin), folder: folder, workspace: .live(library: library))
     }
 }

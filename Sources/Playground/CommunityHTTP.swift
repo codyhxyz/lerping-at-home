@@ -43,6 +43,14 @@ enum CommunityError: LocalizedError, Equatable {
 final class CommunityHTTP: Sendable {
     /// Points a test at another server. HTTPS, or plain HTTP to this Mac.
     static let originVariable = "LERP_COMMUNITY_ORIGIN"
+    /// The platform's, or the one a test names.
+    static let liveOrigin: URL = {
+        guard let text = ProcessInfo.processInfo.environment[originVariable] else { return PortableLinks.origin }
+        guard let test = testOrigin(text) else {
+            fatalError("\(originVariable) is not an https origin or one on this Mac: \(text)")
+        }
+        return test
+    }()
 
     static let maxSourceBytes = 512 * 1024
     static let maxPosterBytes = 1024 * 1024

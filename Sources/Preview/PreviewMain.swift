@@ -17,6 +17,9 @@ import Metal
 ///   LerpPreview --community-selftest
 ///                                   check downloads, votes and accounts against
 ///                                   a stand-in for the platform (CPU only)
+///   LerpPreview --packs-selftest    check what the app downloads for a built-in
+///                                   collection, against a server on this Mac
+///                                   (CPU only)
 ///   LerpPreview --publish-selftest  check what a listing sends and refuses to
 ///                                   (CPU only)
 ///   LerpPreview --community-contract-test ORIGIN
@@ -110,6 +113,11 @@ enum PreviewMain {
                 fail("--community-selftest requires \(LerpDefaults.moduleOverrideVariable) set to a scratch domain")
             }
             CommunitySelfTest.run()
+            return
+        }
+
+        if args.contains("--packs-selftest") {
+            PacksSelfTest.run()
             return
         }
 

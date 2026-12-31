@@ -70,7 +70,7 @@ extension Community.ListingID {
     }
 }
 
-/// What Discover and the first-launch window know, and the two things they do:
+/// What Discover and Welcome know, and the two things they do:
 /// which collections there are, which are installed, installing and removing.
 @MainActor
 final class DiscoverModel {
@@ -345,6 +345,8 @@ final class DiscoverModel {
 
     private var recommended: [DiscoverItem] { collections.filter { $0.collection.tier == .recommended } }
 
+    var isFetching: Bool { !fetches.isEmpty }
+
     var hasInstalledAny: Bool { collections.contains(where: isInstalled) }
 
     /// The first-launch window was closed. If nothing was installed from it,
@@ -354,7 +356,8 @@ final class DiscoverModel {
         catch { NSApp.presentError(error) }
     }
 
-    func installRecommended() { recommended.filter { !isInstalled($0) }.forEach(press) }
+    /// Those that are here already: a download is only ever asked for by name.
+    func installRecommended() { recommended.filter { !isInstalled($0) && !catalog.awaits($0.id.path) }.forEach(press) }
 }
 
 /// Finds a collection's picture: the image it supplies, or else the still of a

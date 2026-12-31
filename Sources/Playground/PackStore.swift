@@ -21,8 +21,7 @@ struct LerpPackStore: Sendable {
     let root: URL
     let origin: URL
 
-    static let live = LerpPackStore(root: LerpPacks.directories().last!,
-                                    origin: URL(string: "https://lerping.codyh.xyz")!)
+    static let live = LerpPackStore(root: LerpPacks.directories().last!, origin: CommunityHTTP.liveOrigin)
 
     private func incoming(_ slug: String) -> URL { root.appendingPathComponent(".incoming").appendingPathComponent(slug) }
 

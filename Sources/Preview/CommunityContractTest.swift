@@ -103,7 +103,7 @@ final class CommunityContractTest {
         let collections = catalog.collections.map { ID(.collection, $0.id) }
         let screensavers = catalog.shaders.compactMap(ID.init(builtIn:))
         let all = collections + screensavers
-        check(collections.count == 8 && screensavers.count > 100, "the app's own: \(collections.count), \(screensavers.count)")
+        check(collections.count == 9 && screensavers.count > 100, "the app's own: \(collections.count), \(screensavers.count)")
 
         let nobody = (100..<200).map { ID(.screensaver, LerpCollectionID("lerping/nothing-\($0)")!) }
         let counts = try await ada.app.counts(for: all + nobody)

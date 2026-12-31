@@ -11,7 +11,7 @@ SAVER_SRC  := Sources/Saver/LerpSaverView.swift
 # and no app in them. CommunityLive.swift is the one that ties the client to it.
 COMMUNITY  := $(filter-out %/CommunityLive.swift,$(wildcard Sources/Playground/Community*.swift))
 PREVIEW    := $(wildcard Sources/Preview/*.swift) $(COMMUNITY) \
-	Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift \
+	Sources/Playground/PackStore.swift Sources/Playground/PublishDraft.swift Sources/Playground/PublishPoster.swift \
 	Sources/Playground/ImportReview.swift
 PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
@@ -233,7 +233,7 @@ VERSION := $(shell sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
 
 .PHONY: splats simready images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
         verify-rotation community-test platform-seed platform-hover platform-play pulse uninstall-pulse \
-        install install-example install-playground uninstall-playground mac-pack mac-project clean \
+        install install-example install-playground uninstall-playground showcase mac-pack mac-project clean \
         FORCE
 
 # Did the screensaver put a switched-off look on screen? Asked of the unified
@@ -768,6 +768,9 @@ $(MIDI_SWIFT_STAMP): FORCE
 
 FORCE:
 
+showcase: $(BUILD)/LerpRecord splats simready
+	scripts/showcase.sh $< $(BUILD)/showcase
+
 # The Mac app people download. Xcode Cloud compiles it from project.yml; it has
 # no captures and no GPU for the stills, so those are staged here, less what a
 # release may not carry, and pinned in Packaging/release-resources.sha256.
@@ -775,12 +778,17 @@ FORCE:
 # before a release when a shader, a capture or a notice has changed.
 RELEASE_DIR   := $(BUILD)/release
 RELEASE_SAVER := $(RELEASE_DIR)/Lerping@Home.saver
-mac-pack: saver-build $(MEDIAPIPE_STAMP)
+mac-pack: saver-build showcase $(MEDIAPIPE_STAMP)
 	rm -rf $(RELEASE_DIR)
-	mkdir -p $(RELEASE_SAVER)/Contents $(RELEASE_DIR)/app/Hands
+	mkdir -p $(RELEASE_SAVER)/Contents $(RELEASE_DIR)/app/Hands $(RELEASE_DIR)/app/Showcase $(RELEASE_DIR)/packs
 	cp -Rc $(SAVER_DIR)/Contents/Resources $(RELEASE_SAVER)/Contents/Resources
 	cp PORTING.md $(RELEASE_SAVER)/Contents/Resources/
 	python3 -I scripts/verify-release-licenses.py --filter-staged $(RELEASE_SAVER)
+	# What the app downloads (docs/collections.md, "Packs"), and clips to show for it.
+	mv $(RELEASE_SAVER)/Contents/Resources/Splats $(RELEASE_DIR)/packs/splats
+	mv $(RELEASE_SAVER)/Contents/Resources/SimReady $(RELEASE_DIR)/packs/simready
+	for clip in $(BUILD)/showcase/*.mp4; do \
+		if [ -f "$(RELEASE_SAVER)/Contents/Resources/Shaders/$$(basename "$$clip" .mp4).metal" ]; then cp "$$clip" $(RELEASE_DIR)/app/Showcase/; fi; done
 	cp -R Sources/Playground/Hands/ $(MEDIAPIPE)/vendor $(MEDIAPIPE)/models $(RELEASE_DIR)/app/Hands/
 	cp LICENSE NOTICE.txt $(RELEASE_DIR)/app/
 	python3 -I scripts/release-pack.py $(if $(REMOTE),--remote)

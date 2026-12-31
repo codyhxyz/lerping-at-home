@@ -448,6 +448,9 @@ enum MainMenu {
             item("Minimize", #selector(NSWindow.performMiniaturize(_:)), "m"),
             item("Zoom", #selector(NSWindow.performZoom(_:)), ""),
         ]))
+        main.addItem(submenu("Help", [
+            item("Welcome to Lerping@Home", #selector(PlaygroundWindowController.showWelcome(_:)), ""),
+        ]))
 
         return main
     }

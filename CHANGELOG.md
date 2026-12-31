@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.0
+
+- **A smaller download.** Splats and SimReady are downloaded when you choose them. If you already have them, they are kept.
+- **A new welcome.** See every screensaver play before you choose its collection. Open it again from **Help › Welcome to Lerping@Home**.
+- **SimReady:**
+  - Weightless blurs by distance, the way a camera does.
+  - The floor no longer hides the view from below.
+- **The player:**
+  - Double-click the picture for full screen.
+  - Choose **Pointer** or **Head Tracking** from a menu.
+  - Graphics quality has names: Sharpest, Balanced and Fastest.
+  - The frame rate is in the corner of the picture.
+- **Large captures of your own play again.** Ones with more than a million splats had stopped loading.
+
+Needs macOS 14 or later and Apple silicon.
+
 ## 0.2.0
 
 - **SimReady, a new collection.** Five screensavers made from the 3D objects NVIDIA builds to train robots:

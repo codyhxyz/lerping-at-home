@@ -76,7 +76,7 @@ single assignment:
 - The value lists the shaders a downloaded collection brings, by name. It is
   empty for a built-in collection, whose shaders say so themselves.
 - **Absent means never chosen**: everything on disk is installed. That is every
-  user from before this feature, everyone who closed the first-launch window
+  user from before this feature, everyone who closed the Welcome window
   without installing anything, and a saver installed without the playground.
 - Once present, a shader is installed when any of these holds: it is in the
   user's personal `Shaders` folder; it is built in and its category's collection
@@ -115,7 +115,7 @@ Rules for changing it (`RotationStore`, one locked read-modify-write each):
    longer installed stay in the record through any number of later writes, and
    apply again when it returns.
 4. **Removing may not empty the rotation.** It throws; nothing changes.
-5. **First choice.** Until the first-launch window is answered there is no
+5. **First choice.** Until the Welcome window is answered there is no
    record, nothing is installed, and installing X leaves only X. Closing the
    window without installing anything is an answer: the record is stored as it
    stands, without `collections`. So is a launch with no record on a Mac where
@@ -127,6 +127,31 @@ Rules for changing it (`RotationStore`, one locked read-modify-write each):
 
 `scripts/verify-rotation.py` treats a look from a collection that is not
 installed as a violation, like any other switched-off look.
+
+## Packs
+
+Splats and SimReady are nine tenths of what the app would weigh, so the app
+people download leaves out what they are drawn from. `packs.json`, among the
+saver's resources, names it: for each collection's slug the files, their digests
+and their sizes. `scripts/release-pack.py` writes it and uploads the files; the
+Worker serves them at `/release/<sha256>.<ext>`. A build without `packs.json`,
+which is what `make saver` and `make playground` make, carries everything.
+
+- Installing such a collection downloads its pack first. The collection counts
+  as installed, and its shaders are discovered, once the pack is here.
+- A pack is gathered in `~/Library/Application Support/Lerping/Packs/.incoming/<slug>`,
+  each file under its digest, and moved to `Packs/<slug>` whole. The screensaver
+  reads it there. A file whose bytes are not the ones named is thrown away.
+- `.incoming/<slug>` is the note that a download is wanted. A launch that finds
+  one carries on, and keeps every file that had finished. **Stop** deletes it.
+- Installing a community collection that borrows a look from a pack downloads
+  the pack too. Removing a collection deletes its pack, unless something else in
+  the workspace is drawn from it.
+- An update whose pack differs fetches the files that changed. The old pack
+  plays until then.
+- The first version with packs takes them out of the screensaver it replaces.
+- `Showcase/<shader>.mp4` in the app shows each of them before it is downloaded
+  (`make showcase`).
 
 ## Downloads
 
@@ -251,7 +276,9 @@ Open in Tune and Add to Rotation.
   it, in a space of its own, are the title, the summary and the button. Nothing
   is drawn over the poster.
 - Recommended and Extras are separate, labelled runs of the strip.
-- The button says **Install** or **Remove**, and shows progress in between.
+- The button says **Install** or **Remove**, and shows progress in between. For a
+  collection with a pack that is not here it says **Download** and how much, and
+  the progress has a stop button.
 - Clicking a poster opens the collection: its screensavers as tiles that play on
   hover, each with its own like, dislike and favorite, and **Copy Link**. A tile
   opens its screensaver in the editor, or that screensaver's page when it is not
@@ -260,8 +287,16 @@ Open in Tune and Add to Rotation.
   live has **Copy Link**, whatever became of its newest version.
 - An import of a look whose collection is not installed says which collection it
   is in, and opens it.
-- First launch, with no rotation stored, shows the same strip in a small window
-  titled **Install Collections**, which can be as narrow as one card. Its one
-  button is **Install Recommended** until something is installed, then **Done**.
-  Closing it without installing anything keeps everything.
+- First launch, with no rotation stored, shows **Welcome to Lerping@Home**, which
+  Help opens again. Its sidebar lists **Originals**, the built-in collections, and
+  then **Community**, by Top or New. The rest is one collection: its name, its
+  summary, its button, and one screensaver at a time, playing, with arrows and a
+  strip of the others.
+- **Continue** goes to the next collection, Originals first, so going through them
+  all is pressing one button. One button at a time is the blue one: the
+  collection's, or Continue once that is dealt with. Return presses it. Left and
+  right go through the screensavers, up and down through the collections.
+- **Done** is there from the first community collection on. With nothing chosen
+  the last button is **Install Recommended**, which never downloads a pack.
+  Closing the window without installing anything keeps everything that is here.
 - Labels state the fact and stop. No explanatory clauses.

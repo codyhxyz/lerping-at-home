@@ -21,16 +21,18 @@ public struct LerpPack: Codable, Equatable, Sendable {
 }
 
 public enum LerpPacks {
+    static let splats = LerpCollection.builtInID(shelf: "Splats"), simReady = LerpCollection.builtInID(shelf: "SimReady")
     /// Written by `scripts/release-pack.py`. A build that carries everything,
     /// which is any that was not released, has none.
-    static let splats = LerpCollection.builtInID(shelf: "Splats"), simReady = LerpCollection.builtInID(shelf: "SimReady")
     static let catalogFile = "packs.json"
+    /// Keeps a test's packs apart from the user's, and may hold a catalog of its own.
+    static let folderVariable = "LERP_PACKS"
     static let manifestFile = "pack.json"
 
     /// By the collection's slug.
     public static let catalog: [String: LerpPack] = {
-        let resources = LerpBundleResources.bundles.compactMap(\.resourceURL)
-        for folder in resources {
+        let test = ProcessInfo.processInfo.environment[folderVariable].map { URL(fileURLWithPath: $0) }
+        for folder in [test].compactMap({ $0 }) + LerpBundleResources.bundles.compactMap(\.resourceURL) {
             guard let data = try? Data(contentsOf: folder.appendingPathComponent(catalogFile)) else { continue }
             do { return try JSONDecoder().decode([String: LerpPack].self, from: data) }
             catch { fatalError("\(catalogFile) does not read: \(error)") }
@@ -41,7 +43,8 @@ public enum LerpPacks {
     /// `~/Library/Application Support/Lerping/Packs`, sandbox home first. The
     /// screensaver reads what the app put there.
     public static func directories() -> [URL] {
-        LerpFileLocations.homeDirectories(appending: "Library/Application Support/Lerping/Packs")
+        if let test = ProcessInfo.processInfo.environment[folderVariable] { return [URL(fileURLWithPath: test)] }
+        return LerpFileLocations.homeDirectories(appending: "Library/Application Support/Lerping/Packs")
     }
 
     /// What a collection's pack is, whether or not it is here. Nil when it came with the app.

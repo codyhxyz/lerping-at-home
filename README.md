@@ -19,7 +19,7 @@
 ## Install
 
 1. [Download LerpPlayground.dmg](https://github.com/codyhxyz/lerping-at-home/releases/latest/download/LerpPlayground.dmg) and open it.
-2. Drag **LerpPlayground** to **Applications** and open it. It installs the screensaver, and asks which collections you want.
+2. Drag **LerpPlayground** to **Applications** and open it. It installs the screensaver, and shows you the collections to choose from. Splats and SimReady are downloaded when you choose them.
 3. In System Settings, choose **Lerping@Home** as your screensaver.
 
 The app carries the screensaver and puts it in `~/Library/Screen Savers`, so it needs no administrator password. A newer app replaces it when you open it. It leaves alone a screensaver built from a checkout.
@@ -155,12 +155,12 @@ make install-playground PLAYGROUND_REPO=/path/to/lerping-at-home
 
 ### Release the Mac app
 
-Xcode Cloud compiles a release from `project.yml`; this Mac signs, notarizes and publishes it. The project builds the app with the screensaver in its `Contents/PlugIns`, so the shaders, captures and stills are in the download once.
+Xcode Cloud compiles a release from `project.yml`; this Mac signs, notarizes and publishes it. The project builds the app with the screensaver in its `Contents/PlugIns`, so the shaders and stills are in the download once. The captures and objects of Splats and SimReady are [packs](docs/collections.md#packs), which the app downloads.
 
 1. Set `MARKETING_VERSION` in `project.yml`, run `make mac-project`, and add a section for it to `CHANGELOG.md`.
 2. If a shader, a capture, a 3D model or a notice changed, run `make mac-pack REMOTE=1`. It stages what Xcode Cloud cannot make, leaves out what `Packaging/release-allowlist.json` does not let a release carry, and pins every file in `Packaging/release-resources.sha256`. The cloud build stops if git has moved on from what was packed.
 3. Commit and push. Then `mac-ship ship` builds in the cloud, signs with Developer ID, notarizes, and publishes `LerpPlayground.dmg`.
-4. `python3 -I scripts/verify-release-licenses.py LerpPlayground.dmg` checks what the published DMG carries, and `scripts/release-source.sh v0.2.0` adds the AGPL Corresponding Source.
+4. `python3 -I scripts/verify-release-licenses.py LerpPlayground.dmg` checks what the published DMG carries, and `scripts/release-source.sh v0.3.0` adds the AGPL Corresponding Source.
 
 ## Live shader development
 
@@ -186,6 +186,7 @@ make preview && ./build/LerpPreview
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --rotation-selftest` — checks v3 named playlists, v2 migration, `automatic`/`closed` admission, schedule airtime, and Library shelves.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --collections-selftest` — checks that installing and removing collections keeps your picks, and that downloads cannot replace built-in shaders.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --community-selftest` — checks downloading, updating and removing community collections, votes, and accounts against a stand-in for the platform.
+  - `./build/LerpPreview --packs-selftest` — checks downloading, stopping, carrying on, updating and removing what Splats and SimReady are drawn from, against a server on this Mac.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --publish-selftest` — checks the submission a listing makes, every limit it is held to, and that posters carry no metadata.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --artifacts-selftest` — checks metadata directives, RFC 8785 canonical JSON / SHA-256 refs, strict Look validation, lineage bounds, `lerp://` URL parsing, and asset safety limits.
   - `LERP_DEFAULTS_MODULE=com.hergenroeder.lerping.selftest ./build/LerpPreview --export-selftest` — renders and decodes a 300-frame, 10.0s H.264 Rec.709 MP4 loop.
@@ -248,7 +249,7 @@ make playground
 - Two workspace modes over one shared document (switching preserves unsaved text, parameter values, undo, clock, and seed):
   - **Tune** (default, **View → Tune**): canvas-first with tactile parameter sliders, the Look switcher, **Save as Look…** (`⇧⌘S`), **Copy Share Link**, **Export Look File…**, and **Export 10-Second Loop…**.
   - **Studio** (**View → Studio**, `⇧⌘E`, or **View → Show Code**, `⌥⌘C`): reveals the live `.metal` editor on the left, compile diagnostics, MIDI banks, and authoring menus.
-- **Discover** (**View → Discover…**) has three tabs. The first launch shows the first of them by itself, in a small window called **Install Collections**.
+- **Discover** (**View → Discover…**) has three tabs. The first launch shows the collections one by one, in **Welcome to Lerping@Home** (**Help** opens it again).
   - **Collections**: install or remove the built-in collections and the ones you downloaded. Click a poster for the screensavers inside.
   - **Community**: collections and screensavers from other people. A `lerp://collection/<owner>/<slug>` or `lerp://screensaver/<owner>/<slug>` link opens its page, and installs nothing.
   - **Picks**: curated shelves with mood, motion, and brightness filters, a single debounced hover live preview, and one-click **Open in Tune** or **Add to Rotation**.

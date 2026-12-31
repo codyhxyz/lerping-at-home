@@ -107,7 +107,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private lazy var discoverModel = DiscoverModel(library: metalView.shaderLibrary, defaults: rotationDefaults,
                                                    community: community)
     private var discover: DiscoverController?
-    private var firstLaunch: FirstLaunchCollections?
+    private var welcome: Welcome?
     /// Likes for the open screensaver.
     private let opinion: OpinionControl
     private var importQueue: [URL] = []
@@ -239,7 +239,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         if !hidden {
             CommunityInstaller.settle(in: CommunityWorkspace.liveFolder, installed: view.shaderLibrary.installed)
             // And before a look is opened, which is remembered.
-            FirstLaunchCollections.settle(defaults, library: view.shaderLibrary)
+            Welcome.settle(defaults, library: view.shaderLibrary)
         }
         return PlaygroundWindowController(metalView: view, hidden: hidden, rotationDefaults: defaults,
                                           community: CommunityClient.live(library: view.shaderLibrary))
@@ -2650,7 +2650,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         terminationApproved = !asksBeforeClosing || confirmDiscardIfDirty(includingLook: true)
         if terminationApproved {
             discover?.close()
-            firstLaunch?.close()
+            welcome?.close()
         }
         return terminationApproved
     }
@@ -2672,9 +2672,29 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         window?.makeKeyAndOrderFront(nil)
     }
 
-    /// Now, or once Install Collections has closed.
-    func afterFirstLaunch(_ action: @escaping () -> Void) {
-        if let firstLaunch, firstLaunch.window?.isVisible == true { firstLaunch.onClose = action } else { action() }
+    /// Now, or once Welcome has closed.
+    func afterWelcome(_ action: @escaping () -> Void) {
+        if let welcome, welcome.window?.isVisible == true {
+            let then = welcome.onClose
+            welcome.onClose = { then?(); action() }
+        } else { action() }
+    }
+
+    func resumePacks() {
+        RotationStore.filesDidChange()
+        discoverModel.resumePacks()
+    }
+
+    @objc func showWelcome(_ sender: Any?) {
+        guard let window else { return }
+        raise()
+        let welcome = welcome ?? Welcome(model: discoverModel, over: window)
+        self.welcome = welcome
+        guard welcome.window?.isVisible != true else { welcome.window?.makeKeyAndOrderFront(nil); return }
+        // One of them draws at a time.
+        metalView.stop()
+        welcome.onClose = { [weak self] in self?.metalView.start() }
+        welcome.present(over: window)
     }
 
     func showAndStart() {
@@ -2688,9 +2708,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             guard let self else { return }
             editorItem.isCollapsed = workspace != .studio
         }
-        if !hidden, let window, FirstLaunchCollections.isDue(rotationDefaults) {
-            firstLaunch = FirstLaunchCollections(model: discoverModel, over: window)
-        }
+        if !hidden, Welcome.isDue(rotationDefaults) { showWelcome(nil) }
         // Editor / render / inspector, but never fight a divider the user has
         // already dragged (NSSplitView autosaves that).
         guard UserDefaults.standard
