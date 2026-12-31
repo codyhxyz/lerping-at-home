@@ -7,9 +7,9 @@ import AppKit
 /// The strip used to be a stock push button reading "Pause", a line of
 /// readout text (fps, pixel size, EDR headroom), a stock popup reading
 /// "Full", a blue checkbox and a borderless icon — five controls in four
-/// visual languages. These replace them with a round play button, a frame
-/// rate, a resolution button that opens a menu, an HDR pill and a round
-/// full-screen button.
+/// visual languages. These replace them with a round play button, a button that
+/// opens a menu of graphics qualities, an HDR pill, one that opens a menu of
+/// what moves the view, and a round full-screen button.
 enum PlayerStyle {
     static let height: CGFloat = 26
     static let fill = NSColor(white: 1, alpha: 0.07)
@@ -37,12 +37,15 @@ class PlayerPill: NSButton {
         bezelStyle = .regularSquare
         wantsLayer = true
         layer?.cornerRadius = PlayerStyle.height / 2
-        focusRingType = .none
         setContentHuggingPriority(.required, for: .horizontal)
         heightAnchor.constraint(equalToConstant: PlayerStyle.height).isActive = true
     }
 
     required init?(coder: NSCoder) { nil }
+
+    /// The pill is the whole view: with a button's own insets a round one comes
+    /// out taller than it is wide.
+    override var alignmentRectInsets: NSEdgeInsets { NSEdgeInsets() }
 
     override func updateTrackingAreas() {
         super.updateTrackingAreas()
@@ -74,6 +77,11 @@ class PlayerPill: NSButton {
         layer?.backgroundColor = (pressed ? PlayerStyle.fillPressed
             : hovered ? PlayerStyle.fillHover : PlayerStyle.fill).cgColor
     }
+
+    override var focusRingMaskBounds: NSRect { bounds }
+    override func drawFocusRingMask() {
+        NSBezierPath(roundedRect: bounds, xRadius: PlayerStyle.height / 2, yRadius: PlayerStyle.height / 2).fill()
+    }
 }
 
 /// A round button holding one SF Symbol: play / pause, full screen.
@@ -98,6 +106,11 @@ final class PlayerIconButton: PlayerPill {
             .withSymbolConfiguration(.init(pointSize: pointSize, weight: .bold))
         setAccessibilityLabel(accessibility)
         restyle()
+    }
+
+    /// Play / Pause: the icon is what a click does.
+    func showPlaying(_ playing: Bool) {
+        setSymbol(playing ? "pause.fill" : "play.fill", accessibility: playing ? "Pause" : "Play")
     }
 
     override func restyle() {
@@ -141,60 +154,87 @@ final class PlayerToggle: PlayerPill {
 
 /// One choice out of a few, as a round icon button that opens a menu of the
 /// choices with the current one checked. At the usual choice it is only the
-/// icon; any other choice is spelled out beside it ("Low"), because that is
-/// the one time the setting is worth seeing.
+/// icon; any other choice is spelled out beside it ("Fastest"), because that is
+/// the one time the setting is worth seeing. In a bar too narrow for the word
+/// it is the icon again.
 final class PlayerChoice: PlayerPill {
     private(set) var selectedIndex = 0
-    private let symbol: String
-    private let titles: [String]
+    /// What is being chosen: the menu's heading, and what VoiceOver says.
+    private let name: String
+    private let choices: [(title: String, symbol: String)]
     /// The choice that needs no label.
     private let usual: Int
-    weak var choiceTarget: AnyObject?
-    var choiceAction: Selector?
+    /// The colour of a choice other than the usual one.
+    private let accent: NSColor?
+    /// What each choice comes to right now, after its title in the menu.
+    var details: (() -> [String])?
+    /// Another choice was picked from the menu.
+    var onChoose: ((Int) -> Void)?
 
-    init(symbol: String, accessibility: String, choices titles: [String], usual: Int) {
-        self.symbol = symbol
-        self.titles = titles
+    init(_ name: String, choices: [(title: String, symbol: String)], usual: Int, accent: NSColor? = nil) {
+        self.name = name
+        self.choices = choices
         self.usual = usual
+        self.accent = accent
         super.init(frame: .zero)
+        // The press opens the menu, whether it comes from the mouse, the space
+        // bar or VoiceOver.
+        target = self
+        action = #selector(openMenu)
+        sendAction(on: .leftMouseDown)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        widthAnchor.constraint(greaterThanOrEqualToConstant: PlayerStyle.height).isActive = true
         setAccessibilityRole(.popUpButton)
-        setAccessibilityLabel(accessibility)
-        select(usual)
+        setAccessibilityLabel(name)
+        show(usual)
     }
 
     required init?(coder: NSCoder) { nil }
 
     func select(_ index: Int) {
-        selectedIndex = max(0, min(index, titles.count - 1))
-        setAccessibilityValue(titles[selectedIndex])
+        if index != selectedIndex { show(index) }
+    }
+
+    private func show(_ index: Int) {
+        selectedIndex = index
+        toolTip = "\(name): \(choices[index].title)"
+        setAccessibilityValue(choices[index].title)
         invalidateIntrinsicContentSize()
         restyle()
     }
 
+    private var ink: NSColor {
+        if hovered { return EditorTheme.text }
+        return selectedIndex == usual ? EditorTheme.text.withAlphaComponent(0.85)
+            : accent ?? EditorTheme.text.withAlphaComponent(0.88)
+    }
+
     private var label: NSAttributedString? {
         guard selectedIndex != usual else { return nil }
-        return NSAttributedString(string: titles[selectedIndex], attributes: [
-            .font: NSFont.systemFont(ofSize: 11, weight: .semibold),
-            .foregroundColor: hovered ? EditorTheme.text : EditorTheme.text.withAlphaComponent(0.88)])
+        return NSAttributedString(string: choices[selectedIndex].title, attributes: [
+            .font: NSFont.systemFont(ofSize: 11, weight: .semibold), .foregroundColor: ink])
     }
 
     override var intrinsicContentSize: NSSize {
         guard let label else { return NSSize(width: PlayerStyle.height, height: PlayerStyle.height) }
-        return NSSize(width: (label.size().width + 34).rounded(), height: PlayerStyle.height)
+        return NSSize(width: (label.size().width + 40).rounded(.up), height: PlayerStyle.height)
     }
 
     override func restyle() {
         super.restyle()
+        if let accent, selectedIndex != usual {
+            layer?.backgroundColor = accent.withAlphaComponent(pressed ? 0.30 : hovered ? 0.24 : 0.15).cgColor
+        }
         title = ""
         needsDisplay = true
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        let color = hovered ? EditorTheme.text : EditorTheme.text.withAlphaComponent(0.85)
-        let configuration = NSImage.SymbolConfiguration(pointSize: 11, weight: .semibold)
-            .applying(.init(paletteColors: [color]))
-        guard let icon = NSImage(systemSymbolName: symbol, accessibilityDescription: nil)?
+        let configuration = NSImage.SymbolConfiguration(pointSize: 13, weight: .semibold)
+            .applying(.init(paletteColors: [ink]))
+        guard let icon = NSImage(systemSymbolName: choices[selectedIndex].symbol, accessibilityDescription: nil)?
             .withSymbolConfiguration(configuration) else { return }
+        let label = bounds.width < intrinsicContentSize.width ? nil : label
         let iconX = label == nil ? (bounds.width - icon.size.width) / 2 : 9
         icon.draw(in: NSRect(x: iconX, y: (bounds.height - icon.size.height) / 2,
                              width: icon.size.width, height: icon.size.height),
@@ -205,30 +245,35 @@ final class PlayerChoice: PlayerPill {
         }
     }
 
-    override func mouseDown(with event: NSEvent) {
-        pressed = true
+    func choicesMenu() -> NSMenu {
         let menu = NSMenu()
         menu.autoenablesItems = false
         menu.font = .systemFont(ofSize: 12)
-        for (index, title) in titles.enumerated() {
-            let item = NSMenuItem(title: title, action: #selector(picked(_:)), keyEquivalent: "")
+        menu.addItem(.sectionHeader(title: name))
+        let details = details?()
+        for (index, choice) in choices.enumerated() {
+            let title = choice.title + (details.map { " · " + $0[index] } ?? "")
+            let item = menu.addItem(withTitle: title, action: #selector(picked(_:)), keyEquivalent: "")
             item.target = self
             item.tag = index
             item.state = index == selectedIndex ? .on : .off
-            menu.addItem(item)
         }
-        // Like a popup button: the chosen item opens over the pill.
-        menu.popUp(positioning: menu.item(at: selectedIndex),
+        return menu
+    }
+
+    /// Like a popup button's, the chosen item opens over the pill.
+    @objc private func openMenu() {
+        let menu = choicesMenu()
+        menu.popUp(positioning: menu.items.first { $0.state == .on },
                    at: NSPoint(x: 6, y: bounds.height - 4), in: self)
-        pressed = false
         hovered = bounds.contains(convert(window?.mouseLocationOutsideOfEventStream ?? .zero, from: nil))
     }
 
     @objc private func picked(_ sender: NSMenuItem) {
         guard sender.tag != selectedIndex else { return }
-        select(sender.tag)
+        show(sender.tag)
         displayIfNeeded()       // the choice shows before a paused frame is redrawn
-        if let choiceAction { NSApp.sendAction(choiceAction, to: choiceTarget, from: self) }
+        onChoose?(sender.tag)
     }
 }
 

@@ -124,8 +124,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
                                                      target: self, action: #selector(revertShader))
     private lazy var playButton = PlayerIconButton(symbol: "pause.fill", accessibility: "Pause",
                                                    target: self, action: #selector(togglePlayPause))
-    /// What is feeding the render besides the parameters: audio, head, hands,
-    /// MIDI. One pill each on the player bar, only while it is live.
+    /// What is feeding the render besides the parameters: audio, hands, MIDI.
+    /// One pill each on the player bar, only while it is live.
     private let inputChips = InputChips()
     /// Whether the buffer compiles, the passing notes, and the error rows —
     /// see `StatusStrip`.
@@ -135,13 +135,14 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     private let photoStatus = Chrome.label("", size: 11)
     private lazy var photoBanner = Chrome.bar([photoStatus, Chrome.flexible()])
     private var isImportingPhoto = false
-    private let fpsLabel = NSTextField(labelWithString: "— fps")
-    /// Playback resolution: a round button that opens Low / Med / High. Only
-    /// the icon at High; a lowered resolution says so beside it.
-    private let resolutionControl = PlayerChoice(
-        symbol: "slider.horizontal.below.rectangle", accessibility: "Resolution",
-        choices: PlaygroundWindowController.renderScales.map(\.title),
-        usual: PlaygroundWindowController.renderScales.firstIndex { $0.scale == 1 } ?? 0)
+    private lazy var frameRate = FrameRateLabel(over: metalView)
+    private let graphicsControl = PlayerChoice(
+        "Graphics", choices: PlaygroundWindowController.graphics.map { ($0.title, "gauge.with.dots.needle.67percent") }, usual: 0)
+    /// What moves the view. On the bar only for a look the view moves in, and
+    /// in the live inputs' violet while that is the camera.
+    private let viewControl = PlayerChoice(
+        ViewInput.heading, choices: ViewInput.allCases.map { ($0.title, $0.symbol) }, usual: 0,
+        accent: InspectorStyle.drift)
     /// Matches the saver: on by default, at the saver's own peak, and engaged
     /// only where `LerpEDR.blocker` allows, so what you tune here is what the
     /// screensaver will show. A toggle and nothing more — there was a peak
@@ -201,15 +202,11 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// Off at every launch and never persisted: listening to what the Mac is
     /// playing is something you turn on, each time.
     private var audioTap: AnyObject?
-    /// The camera feeding `u.viewer`: running while Track Head is on and the
-    /// open look declares `parallax`, and let go for every other look.
+    /// The camera feeding `u.viewer`: running while the view moves with the
+    /// head and the open look declares `parallax`, and let go for every other look.
     private var headTracker: HeadTracker?
-    /// Steers `u.viewer` while there is no camera to follow the head.
+    /// Steers `u.viewer` while the view moves with the pointer.
     private let pointerViewer = PointerViewer()
-    /// Why the camera cannot follow the head — refused, missing, failed — once
-    /// that is known. The pointer steers instead; turning Track Head off and on
-    /// tries the camera again.
-    private var cameraUnavailable: String?
     /// The camera question is out: do not ask twice.
     private var askingForCamera = false
     /// The camera, while Shader › MIDI › Control with Hands is on. Off at every
@@ -217,7 +214,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// through `receive`, exactly like a knob's.
     private var hands: HandControl?
     /// Drag, pinch and scroll on the render, for looks that declare
-    /// `yaw`/`pitch`/`magnify`.
+    /// `yaw`/`pitch`/`magnify`, and the double-click that fills the screen.
     private var gestures: RenderGestures!
     private var captionReveal: CaptionReveal!
 
@@ -404,7 +401,6 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
         statusStrip.showsCompileTime = studio
         inspector.showsMIDIControls = studio && midi.isAvailable
-        fpsLabel.isHidden = !studio
         refreshInputs()
         MainMenu.showStudioCommands(studio)
         updateChrome()
@@ -431,11 +427,15 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         return pane
     }
 
-    /// The picture, then one strip under it: play / pause and the frame rate on
-    /// the left; resolution, HDR and full screen on the right. Every control in
-    /// it is one family (`PlayerBar.swift`) — round or pill, the same height,
-    /// the same fill — and the pixel size and EDR headroom readouts are gone:
-    /// the frame rate is the one number worth watching while you work.
+    /// The picture, with its frame rate in the corner, then one strip under it:
+    /// what is drawn on the left (play / pause, graphics, HDR), how it is looked
+    /// at on the right (what moves the view, full screen). Every control in it
+    /// is one family (`PlayerBar.swift`) — round or pill, the same height, the
+    /// same fill.
+    ///
+    /// The controls stay here rather than showing over the picture under the
+    /// pointer: the pointer is an input to these looks, so it is over the
+    /// picture most of the time.
     ///
     /// There used to be a strip above the picture holding a Seed button, an
     /// unlabelled 100/75/50/25% menu, the HDR box and an HDR peak slider. Seed
@@ -443,18 +443,14 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// values it changes; the peak slider is gone; the menu came down here,
     /// reading Full / 1/2 / 1/4 like Premiere's rather than 100% / 75%.
     private func renderPane() -> NSView {
-        fpsLabel.font = .monospacedDigitSystemFont(ofSize: 11, weight: .medium)
-        fpsLabel.textColor = InspectorStyle.heading
-        fpsLabel.toolTip = "Frame rate"
-        fpsLabel.lineBreakMode = .byTruncatingTail
-        fpsLabel.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-
-        resolutionControl.choiceTarget = self
-        resolutionControl.choiceAction = #selector(resolutionChanged)
-        resolutionControl.toolTip = "Resolution"
+        graphicsControl.setAccessibilityIdentifier("graphics")
+        graphicsControl.details = { [weak self] in self?.graphicsSizes ?? [] }
+        graphicsControl.onChoose = { [weak self] in self?.setGraphics(Self.graphics[$0].scale) }
+        viewControl.setAccessibilityIdentifier("view-input")
+        viewControl.onChoose = { [weak self] in self?.choose(ViewInput.allCases[$0]) }
 
         edrToggle.state = .on
-        edrToggle.toolTip = "Brighter highlights on an HDR screen, as the screensaver shows them"
+        edrToggle.toolTip = "Brighter highlights on an HDR screen"
 
         metalView.config = LerpMetalView.Config(shaderName: nil, renderScale: 1.0,
                                                 shuffleInterval: .infinity)
@@ -464,6 +460,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
         preview = FullScreenPreview(view: metalView)
         preview.onStep = { [weak self] offset in self?.step(offset) }
+        preview.onPlayPause = { [weak self] in self?.togglePlayPause(nil) }
         if !hidden { preview.stage.onPhoto = { [weak self] in self?.importPhoto($0) } }
         photoStatus.lineBreakMode = .byTruncatingTail
         gestures = RenderGestures(view: metalView)
@@ -472,6 +469,10 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             return LerpTurn.parameter(name, in: shownParameters) != nil
         }
         gestures.onMove = { [weak self] moves in self?.nudge(moves) }
+        gestures.onDoubleClick = { [weak self] in
+            guard let self, window?.attachedSheet == nil else { return }
+            togglePreview(nil)
+        }
         captionReveal = CaptionReveal(view: metalView)
         preview.stage.setContentHuggingPriority(.init(1), for: .vertical)
         preview.onChange = { [weak self] in
@@ -479,7 +480,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
             metalView.renderOnce()
         }
         let fullScreen = PlayerIconButton(symbol: "arrow.up.left.and.arrow.down.right",
-                                          accessibility: "Preview Full Screen", pointSize: 10,
+                                          accessibility: "Full Screen", pointSize: 10,
                                           target: self, action: #selector(togglePreview(_:)))
         fullScreen.toolTip = "Full screen (⌃⌘F)"
         playButton.toolTip = "Play / Pause (⌘\\)"
@@ -494,10 +495,14 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         playerStatus.alignment = .centerY
         playerStatus.setHuggingPriority(.init(1), for: .horizontal)
         playerStatus.setContentCompressionResistancePriority(.init(1), for: .horizontal)
-        let player = playerBar([playButton, gap(4), fpsLabel, gap(4), inputChips, playerStatus,
-                                opinion, resolutionControl, gap(2), edrToggle, fullScreen])
-        // The first to go when the pane is dragged too thin for all of them.
-        (player as? NSStackView)?.setVisibilityPriority(.detachOnlyIfNecessary, for: opinion)
+        let player = playerBar([playButton, graphicsControl, edrToggle, inputChips, playerStatus,
+                                opinion, viewControl, fullScreen])
+        player.setCustomSpacing(14, after: edrToggle)
+        player.setCustomSpacing(14, after: opinion)
+        // In a pane too thin for all of them the words go first (at
+        // `.defaultLow`), then this. Below required, or the pane widens instead.
+        player.setVisibilityPriority(.detachOnlyIfNecessary, for: opinion)
+        player.setClippingResistancePriority(.init(300), for: .horizontal)
         let pane = Chrome.pane([preview.stage, photoBanner, player])
         pane.detachesHiddenViews = true
         return pane
@@ -2129,8 +2134,8 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
     /// has drawn its paused frame.
     @objc func togglePlayPause(_ sender: Any?) {
         let pausing = !isPaused
-        playButton.setSymbol(pausing ? "play.fill" : "pause.fill",
-                             accessibility: pausing ? "Play" : "Pause")
+        playButton.showPlaying(!pausing)
+        preview.showPlaying(!pausing)
         playButton.displayIfNeeded()
         if pausing {
             metalView.stop()
@@ -2148,38 +2153,35 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         refreshReadout()
     }
 
-    /// Fraction of native. ¼ is lower than the saver offers: a useful thing
-    /// to edit an expensive shader against, not a thing anybody wants left on
-    /// their screen all night.
-    private static let renderScales: [(title: String, scale: Double)] =
-        [("Low", 0.25), ("Med", 0.5), ("High", 1.0)]
+    /// `scale` is a fraction of the screen's own pixels, each way. ¼ is lower
+    /// than the saver offers: a useful thing to edit an expensive shader
+    /// against, not a thing anybody wants left on their screen all night.
+    private static let graphics: [(title: String, scale: Double)] =
+        [("Sharpest", 1), ("Balanced", 0.5), ("Fastest", 0.25)]
 
-    @objc private func resolutionChanged() {
-        let index = max(0, min(resolutionControl.selectedIndex, Self.renderScales.count - 1))
-        metalView.config.renderScale = Self.renderScales[index].scale
+    /// The pixels each of `graphics` draws the picture with, at its size now.
+    private var graphicsSizes: [String] {
+        let full = metalView.convertToBacking(metalView.bounds).size
+        return Self.graphics.map { "\(Int(full.width * $0.scale)) × \(Int(full.height * $0.scale)) pixels" }
+    }
+
+    private func setGraphics(_ scale: Double) {
+        metalView.config.renderScale = scale
         if isPaused { metalView.renderOnce() }
         refreshReadout()
     }
 
     /// "60 fps", or "Paused".
     private func refreshReadout() {
-        let text = metalView.isRunning ? metalView.statusText : "Paused"
-        if fpsLabel.stringValue != text { fpsLabel.stringValue = text }
+        frameRate.show(metalView.isRunning ? metalView.statusText : "Paused")
     }
 
     /// The strip under the picture: a little taller than a toolbar so the
     /// round controls have room, with the same edge insets as the bars above.
-    private func playerBar(_ views: [NSView]) -> NSView {
-        let bar = Chrome.bar(views, height: 42)
-        (bar as? NSStackView)?.spacing = 6
+    private func playerBar(_ views: [NSView]) -> NSStackView {
+        let bar = Chrome.bar(views, height: 42) as! NSStackView
+        bar.spacing = 6
         return bar
-    }
-
-    /// Extra room between two groups in a stack, on top of its spacing.
-    private func gap(_ width: CGFloat) -> NSView {
-        let view = NSView()
-        view.widthAnchor.constraint(equalToConstant: width).isActive = true
-        return view
     }
 
     // MARK: - System audio
@@ -2224,7 +2226,7 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
 
     /// The start of hand control's camera: ask once, and say where the switch
     /// is when the answer was no. Head tracking asks in `startCamera`, which
-    /// falls back to the pointer instead of stopping.
+    /// goes back to the pointer instead of stopping.
     private func withCamera(_ start: @escaping () -> Void) {
         HeadTracker.requestAccess { [weak self] granted in
             guard granted else {
@@ -2236,28 +2238,29 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
     }
 
-    // MARK: - Head tracking
+    // MARK: - What moves the view
 
-    /// Shader › Track Head with Camera. On until turned off, and remembered:
-    /// the window looks (Window Room, Depth Window, Peek, the splats) are flat
-    /// without it. It only *allows* the camera — see `updateViewer`.
-    private static let trackHeadKey = "TrackHead"
-    private var tracksHead: Bool {
-        get { UserDefaults.standard.object(forKey: Self.trackHeadKey) as? Bool ?? true }
-        set { UserDefaults.standard.set(newValue, forKey: Self.trackHeadKey) }
+    /// Head Tracking until another is chosen, and remembered: the window looks
+    /// (Window Room, Depth Window, Peek, the splats) are at their best with it.
+    /// Always what is in use: a camera that cannot be had puts it back to
+    /// Pointer.
+    private var viewInput: ViewInput {
+        get { ViewInput.remembered }
+        set { ViewInput.remembered = newValue }
     }
 
-    /// Puts `u.viewer` in step with Track Head and the look on screen. A look
-    /// that declares `parallax` gets the camera (its light on), or the pointer
-    /// when there is no camera to have; any other look ignores the viewer,
-    /// so the camera is let go and nothing is polled. Called after every
-    /// compile, so switching looks switches the camera.
-    private func updateViewer() {
-        let wanted = tracksHead && !hidden && LerpViewer.isUsed(by: metalView.parameterValues)
-        guard wanted else {
-            guard metalView.viewer != nil || headTracker != nil else { return }
-            headTracker?.stop()
-            headTracker = nil
+    /// Whether the look on screen has a view to move.
+    private var viewMoves: Bool { LerpViewer.isUsed(by: metalView.parameterValues) }
+
+    /// Puts `u.viewer` in step with the choice and the look on screen. A look
+    /// that declares `parallax` gets the camera (its light on) or the pointer;
+    /// any other look ignores the viewer, so the camera is let go and nothing
+    /// is polled. Called after every compile, so switching looks switches the
+    /// camera. `chosen` when the user has just picked it.
+    private func updateViewer(chosen: Bool = false) {
+        guard !hidden, viewMoves else {
+            guard metalView.viewer != nil else { return refreshInputs() }
+            releaseCamera()
             metalView.viewer = nil
             if isPaused { metalView.renderOnce() }
             return refreshInputs()
@@ -2275,69 +2278,77 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
                                                    head: tracker.pose.sample())
             }
         }
-        if headTracker == nil, cameraUnavailable == nil, !askingForCamera { startCamera() }
+        switch viewInput {
+        case .pointer: releaseCamera()
+        case .head: if headTracker == nil, !askingForCamera { startCamera(chosen: chosen) }
+        }
+        if chosen, isPaused { metalView.renderOnce() }
         refreshInputs()
     }
 
-    private func startCamera() {
+    private func releaseCamera() {
+        guard let headTracker else { return }
+        headTracker.stop()
+        self.headTracker = nil
+        pointerViewer.takeOver()
+    }
+
+    private func startCamera(chosen: Bool) {
         FaceLandmarks.log.notice("head: starting for \(self.current.name, privacy: .public)")
         askingForCamera = true
         HeadTracker.requestAccess { [weak self] granted in
             guard let self else { return }
             self.askingForCamera = false
             FaceLandmarks.log.notice("head: camera access \(granted ? "granted" : "refused", privacy: .public)")
+            // The look or the choice may have changed while the question was up.
+            guard self.metalView.viewer != nil, self.viewInput == .head else { return }
             guard granted else {
-                return self.cameraFailed("Camera access is off for LerpPlayground (System Settings › "
-                                         + "Privacy & Security › Camera)")
+                return self.cameraFailed("Camera access is off for LerpPlayground: System Settings › "
+                                         + "Privacy & Security › Camera", chosen: chosen)
             }
-            // The look may have changed while the question was up.
-            guard self.metalView.viewer != nil, self.headTracker == nil else { return }
             let tracker = HeadTracker()
-            tracker.onStarted = { [weak self] in self?.refreshInputs() }
             tracker.onFailure = { [weak self, weak tracker] why in
                 guard let self, let tracker, self.headTracker === tracker else { return }
-                self.headTracker = nil
-                self.cameraFailed("No head tracking: \(why)")
+                self.cameraFailed(why, chosen: chosen && !tracker.isStreaming)
             }
+            self.headTracker = tracker
             do {
                 try tracker.start()
             } catch {
-                return self.cameraFailed("No head tracking: \(error)")
+                self.cameraFailed("\(error)", chosen: chosen)
             }
-            self.headTracker = tracker
-            self.refreshInputs()
         }
     }
 
-    private func cameraFailed(_ why: String) {
-        FaceLandmarks.log.error("head: \(why, privacy: .public); the pointer steers")
-        cameraUnavailable = why
-        refreshInputs()
-        setStatus("\(why). The pointer steers the view instead", .error)
-    }
-
-    @objc func toggleHeadTracking(_ sender: Any?) {
-        if tracksHead { return stopHeadTracking(nil) }
-        tracksHead = true
-        cameraUnavailable = nil
+    /// Back to the pointer, saying why: in an alert when the user has just
+    /// asked for the camera, on the status line when nobody did.
+    private func cameraFailed(_ why: String, chosen: Bool) {
+        FaceLandmarks.log.error("head: \(why, privacy: .public)")
+        viewInput = .pointer
         updateViewer()
-        if !LerpViewer.isUsed(by: metalView.parameterValues) {
-            setStatus("Head tracking on for looks with a `\(LerpViewer.gainParameter)` parameter")
+        if chosen {
+            presentError("Head tracking isn’t available", why)
+        } else {
+            setStatus("No head tracking: \(why)", .error)
         }
+    }
+
+    /// Shader › Move View With.
+    @objc func chooseViewInput(_ sender: NSMenuItem) {
+        guard let input = sender.representedObject as? ViewInput else { return }
+        choose(input)
+    }
+
+    private func choose(_ input: ViewInput) {
+        guard input != viewInput else { return }
+        viewInput = input
+        updateViewer(chosen: true)
     }
 
     @objc func recenterHead(_ sender: Any?) {
         guard let headTracker else { return }
         headTracker.recenter()
         setStatus("Head recentred: where you are now is straight on")
-    }
-
-    private func stopHeadTracking(_ reason: String?) {
-        tracksHead = false
-        headTracker?.stop()
-        headTracker = nil
-        metalView.viewer = nil
-        liveInputStopped("Head tracking", reason: reason)
     }
 
     // MARK: - Desktop mode
@@ -2439,26 +2450,14 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
 
     // MARK: - Live inputs
 
-    /// The chips on the player bar, from what is actually running. Called on
+    /// The chips on the player bar, from what is actually running, and the
+    /// control for what moves the view. Called on
     /// every change, and by the readout timer for what changes on its own
     /// (a MIDI device plugged in, a bank chosen from the menu).
     private func refreshInputs() {
         var live: [InputChips.Input: (label: String, tip: String)] = [:]
         if audioTap != nil {
             live[.audio] = ("Audio", "System audio — click to stop")
-        }
-        if let headTracker {
-            let camera = headTracker.cameraName.isEmpty ? "the camera (starting)" : headTracker.cameraName
-            live[.head] = ("Head", "Head tracking with \(camera) — click to stop")
-        } else if metalView.viewer != nil {
-            let why = cameraUnavailable ?? "Waiting for the camera"
-            live[.head] = ("Pointer", "\(why); the pointer steers the view — click to stop")
-        } else {
-            // Always present: a chip that vanishes on looks without parallax
-            // (or after one click stops it) leaves no way back except a menu.
-            live[.head] = tracksHead
-                ? ("Head", "Head tracking on — this look has no parallax; click to stop")
-                : ("Head off", "Head tracking off — click to turn on")
         }
         if workspace == .studio, hands != nil {
             live[.hands] = ("Hands", "Hand control — click to stop")
@@ -2469,12 +2468,13 @@ final class PlaygroundWindowController: NSWindowController, NSWindowDelegate {
         }
         inputChips.audioLevels = metalView.audioLevels
         inputChips.show(live)
+        viewControl.select(ViewInput.allCases.firstIndex(of: viewInput)!)
+        if viewControl.isHidden == viewMoves { viewControl.isHidden = !viewMoves }
     }
 
     private func inputChipClicked(_ input: InputChips.Input, _ chip: NSView) {
         switch input {
         case .audio: stopSystemAudio(nil)
-        case .head: tracksHead ? stopHeadTracking(nil) : toggleHeadTracking(nil)
         case .hands: stopHandControl(nil)
         case .midi:
             // The same menu as Shader › MIDI, so banks are chosen in one place.
@@ -2737,9 +2737,9 @@ extension PlaygroundWindowController: NSMenuItemValidation {
         case #selector(toggleSystemAudio(_:)):
             item.state = audioTap == nil ? .off : .on
             if #available(macOS 14.2, *) { return true } else { return false }
-        case #selector(toggleHeadTracking(_:)):
-            item.state = tracksHead ? .on : .off
-            return true
+        case #selector(chooseViewInput(_:)):
+            item.state = item.representedObject as? ViewInput == viewInput ? .on : .off
+            return viewMoves
         case #selector(recenterHead(_:)): return headTracker != nil
         case #selector(toggleDesktopMode(_:)):
             item.state = isDesktopModeOn ? .on : .off

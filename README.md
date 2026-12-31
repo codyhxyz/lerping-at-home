@@ -362,7 +362,7 @@ make playground
     double quote or tab, and `Defaults` are still refused, because `Defaults` is what every
     shader's un-preset look is already called.
 - An externally modified open file reloads if there are no unsaved edits.
-- Under the render, one strip: a round play / pause button (the only control over time) and the frame rate on the left; on the right a **Resolution** button that opens a menu of Low / Med / High — just an icon at High, with the choice beside it otherwise (a quarter, half or all of the pixels, to trade sharpness for frame rate on an expensive shader), an **HDR** pill at the saver's own peak, and full screen. While system audio, head tracking, hands or a MIDI device is live, a violet chip for it sits beside the frame rate — audio with its levels, MIDI flashing on each message; click one to switch that input off (MIDI's opens its banks). Full screen shows the look's name and preset for a moment on entry and whenever the mouse moves. They map onto `LerpUniforms` and `LerpMetalView.Config`.
+- Under the render, one strip: on the left a round play / pause button (the only control over time), a **Graphics** button that opens a menu of Sharpest / Balanced / Fastest with the pixels each draws — just an icon at Sharpest, with the choice beside it otherwise (all, half or a quarter of the screen's pixels each way, to trade sharpness for frame rate on an expensive shader) — and an **HDR** pill at the saver's own peak; on the right **Move View With** (Pointer or Head Tracking, only for a look whose view moves) and full screen. The frame rate floats in the picture's bottom-left corner. While system audio, hands or a MIDI device is live, a violet chip for it sits beside the left group — audio with its levels, MIDI flashing on each message; click one to switch that input off (MIDI's opens its banks). Double-clicking the picture goes full screen and back. Full screen shows the look's name and preset, with pause and exit, for a moment on entry and whenever the mouse moves. They map onto `LerpUniforms` and `LerpMetalView.Config`.
 - **Randomize** on the inspector's Parameters heading moves every held parameter to a random value in its declared range; drifting parameters keep drifting.
 - Editor is a plain `NSTextView` with soft tabs, auto-indent, undo, and find. No syntax highlighting and no line-number gutter.
 
@@ -370,7 +370,7 @@ Keys:
 
 - `⌘O` — open the Library selector; type to filter, ⏎ opens the first match.
 - `⇧⌘E` — switch to Studio Mode (`⌥⌘C` toggles the code pane; `⌘I` toggles the inspector).
-- `⌃⌘F` — preview full screen (`Esc` returns).
+- `⌃⌘F`, or a double-click on the picture — preview full screen (`Esc` or another double-click returns).
 - `⌘N` — scaffold a new starter shader into `Sources/Shaders/` (Studio Mode), as the picker's **+** card does.
 - `⌘S` — save the `.metal` file (Studio Mode): the text, and the look on screen back into the preset (or the declared defaults) it came from.
 - `⇧⌘S` — **File → Save as Look…**: save the look on screen under a name, as a new preset or over an existing one.
@@ -724,7 +724,7 @@ MPS). `splat-convert.py photo` takes that from SHARP's OpenCV
 axes (y down, the scene at +z, metres) into the `splat:window:` frame, whole,
 and the look stands its camera where the photo was taken, with the photo
 covering the screen: a centred viewer sees the photo as it was, and with
-Shader › Track Head a moving head looks round the depth in it. One plane
+Shader › Move View With › Head Tracking a moving head looks round the depth in it. One plane
 through the scene sits on the glass (`GLASS=median`, the default, or `near`,
 `far`, or a distance in metres): it stays put while nearer things swing
 against the head and farther ones follow. With nobody tracked — the saver, a
@@ -751,7 +751,7 @@ taken).
 ### Depth window: a photo you can look round
 
 - `depth-window` puts a picture on the glass and its depth behind it. With
-  Shader › Track Head on, the near things swing against your head and the far
+  Shader › Move View With › Head Tracking, the near things swing against your head and the far
   ones follow it, and leaning sideways looks round the pines at the lake.
   Centred — the saver, every still, `--snapshot` without `--viewer` — it is the
   picture, pixel for pixel. `sway` (the Drifting preset) moves an imagined head

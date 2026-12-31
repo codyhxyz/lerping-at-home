@@ -11,9 +11,10 @@ import AppKit
 /// exactly as if nothing were listening.
 ///
 /// - **Drag.** A press only becomes a drag once the pointer has travelled a
-///   few points, so a click stays a click and a double-click still leaves
-///   full screen; from then on the pointer is a closed hand until the button
-///   comes up.
+///   few points, so a click stays a click; from then on the pointer is a closed
+///   hand until the button comes up.
+/// - **Double-click**: two clicks, neither of them a drag. It acts as the
+///   second one ends, so a press that goes on to turn the look only turns it.
 /// - **Pinch** on a trackpad: fingers apart brings the scene nearer, at the
 ///   rate the pinch itself scales — spread to twice the span, twice the size.
 /// - **Scroll**: the way a web 3D viewer reads it, so Natural Scrolling means
@@ -33,6 +34,7 @@ final class RenderGestures {
     var accepts: (_ parameter: String) -> Bool = { _ in false }
     /// Parameters to move, each by a delta in its own units.
     var onMove: ((_ moves: [(parameter: String, delta: Double)]) -> Void)?
+    var onDoubleClick: (() -> Void)?
 
     /// Points the pointer travels before a press on the render is a drag.
     private static let slop: CGFloat = 3
@@ -47,7 +49,11 @@ final class RenderGestures {
     /// in the view's own coordinates; nil while no press began on it.
     private var pressed: NSPoint?
     private var last = NSPoint.zero
+    /// This press has gone further than a click does.
+    private var travelled = false
     private var turning = false
+    /// The last press on the render was a click.
+    private var clicked = false
 
     init(view: NSView) {
         self.view = view
@@ -65,13 +71,17 @@ final class RenderGestures {
         switch event.type {
         case .leftMouseDown:
             release()
-            guard isOverView(event) else { return }
+            guard isOverView(event) else { return clicked = false }
             pressed = view.convert(event.locationInWindow, from: nil)
             last = pressed!
         case .leftMouseDragged:
             drag(event)
         case .leftMouseUp:
+            let click = pressed != nil && !travelled
+            let double = click && clicked && event.clickCount == 2
+            clicked = click
             release()
+            if double { onDoubleClick?() }
         case .scrollWheel, .magnify:
             guard let stops = Self.zoomStops(event), stops != 0, isOverView(event),
                   accepts(LerpTurn.magnifyParameter) else { return }
@@ -85,8 +95,9 @@ final class RenderGestures {
         guard let pressed, event.window === view.window else { return }
         let here = view.convert(event.locationInWindow, from: nil)
         if !turning {
-            guard hypot(here.x - pressed.x, here.y - pressed.y) >= Self.slop,
-                  accepts(LerpTurn.yawParameter) || accepts(LerpTurn.pitchParameter) else { return }
+            guard hypot(here.x - pressed.x, here.y - pressed.y) >= Self.slop else { return }
+            travelled = true
+            guard accepts(LerpTurn.yawParameter) || accepts(LerpTurn.pitchParameter) else { return }
             turning = true
             NSCursor.closedHand.push()
         }
@@ -123,6 +134,7 @@ final class RenderGestures {
 
     private func release() {
         pressed = nil
+        travelled = false
         if turning { NSCursor.pop() }
         turning = false
     }

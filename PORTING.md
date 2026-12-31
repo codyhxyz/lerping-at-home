@@ -275,18 +275,18 @@ slow-release envelope (~25 ms up, ~300 ms down). See
 
 ## Head-tracked shaders
 
-With **Shader › Track Head with Camera** on, the playground follows the
+With **Shader › Move View With › Head Tracking**, the playground follows the
 watcher's face with the Mac's camera and the screen becomes a window: it
 stays put, the eye moves, and each pixel's ray runs from the eye through that
 pixel's own spot on the glass. Nearer things swing against the head, farther
-things follow it, and leaning in widens the view. It is on unless you turn it
-off (the choice is remembered), and the camera runs only while the open look
+things follow it, and leaning in widens the view. It is the choice until you
+pick **Pointer** there or on the player bar (the choice is remembered), and the camera runs only while the open look
 declares `parallax`. The pose stage is a port of this year's MediaPipe +
 Kooima + 1€ head-coupled pipeline (`HeadPoseFilter`): depth smoothed harder
 than x and y, prediction only while the head is moving, render-rate smoothing
 between camera frames, and on losing the face a 0.6 s hold, then a 1.2 s
-glide to centre. With no camera to use (none, or access refused) the pointer
-stands in for the head: over the
+glide to centre. With **Pointer** — which is also what a camera that is
+missing or refused leaves it on — the pointer stands in for the head: over the
 render, or anywhere with Desktop Mode on, moving it moves the eye, and off the
 render the view eases back to straight on. With the camera running, moving
 the pointer over the render (or over the bare desktop, with Desktop Mode on)
@@ -297,7 +297,7 @@ exactly 0 — the screensaver, `--snapshot`, the gallery stills.
 **Shader › Desktop Mode** puts the open look, with its current values, behind
 the desktop icons on every screen, and the head tracker steers it there too.
 They are the playground's own windows, gone when it quits: nothing writes the
-desktop picture. While Track Head is on, the camera is let go whenever neither
+desktop picture. With Head Tracking, the camera is let go whenever neither
 the desktop nor the playground's view can be seen, and taken back when one
 can. See `Sources/Playground/DesktopMode.swift`.
 

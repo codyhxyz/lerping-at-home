@@ -2,10 +2,9 @@ import AppKit
 import QuartzCore
 import simd
 
-/// `u.viewer` from the pointer, for when there is no camera to follow the
-/// head: none attached, access refused, or one that would not start. The
-/// pointer stands in for the head — move it right and the eye moves right — so
-/// a window look still looks round its depth instead of sitting flat.
+/// `u.viewer` from the pointer: `ViewInput.pointer`. The pointer stands in for
+/// the head — move it right and the eye moves right — so a window look looks
+/// round its depth instead of sitting flat.
 ///
 /// Over the playground's render (pane or full-screen preview) the pointer is
 /// measured from that view's centre; with Desktop Mode on, anywhere else it is
@@ -119,6 +118,12 @@ final class PointerViewer {
                   let rect = CGRect(dictionaryRepresentation: bounds) else { return false }
             return rect.contains(flipped)
         }
+    }
+
+    /// The camera has stopped following the head: go on from where the view is.
+    func takeOver() {
+        value = shown
+        stamp = CACurrentMediaTime()
     }
 
     func current(over view: NSView, desktop: Bool) -> LerpViewer {

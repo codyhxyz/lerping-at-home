@@ -40,7 +40,7 @@ class DesktopMode {
 
     /// The playground's own view: what the desktop mirrors.
     private let source: LerpMetalView
-    /// The head tracker, if Track Head is on. Asked rather than told, so the
+    /// The head tracker, if the view moves with the head. Asked rather than told, so the
     /// window controller's start and stop stay the only place one is made.
     var headTracker: () -> HeadTracker? = { nil }
     /// A passing note on the playground's status line.
@@ -212,8 +212,8 @@ class DesktopMode {
         view.onCompileError = { name, message in
             FileHandle.standardError.write(Data("desktop mode: compile error in \(name):\n\(message)\n".utf8))
         }
-        // Read through the playground's view, so turning Track Head or system
-        // audio on or off there reaches the desktop with no wiring of its own.
+        // Read through the playground's view, so what moves the view there,
+        // and system audio, reaches the desktop with no wiring of its own.
         view.viewer = { [weak source] in source?.viewer?() ?? .centered }
         view.audioLevels = { [weak source] in source?.audioLevels?() ?? .silent }
         // In step with the views already up, or with the playground's.
@@ -375,7 +375,7 @@ class DesktopMode {
     /// desktop window, or the playground's own view (in its pane or the
     /// full-screen preview). Under a full-screen app, on a locked or sleeping
     /// screen, it is let go — the green light goes off — and taken back when
-    /// either comes into view again. The playground's own Track Head start
+    /// either comes into view again. The playground's own start
     /// and stop are untouched; this only pauses the tracker they made.
     private func updateInputs() {
         let editor = source.window
@@ -390,7 +390,7 @@ class DesktopMode {
             pausedTracker = nil
             return
         }
-        // Track Head was turned off and on again: that tracker is running
+        // Head Tracking was left and chosen again: that tracker is running
         // because the user just asked, and the old one is not ours to resume.
         if let paused = pausedTracker, paused !== tracker { pausedTracker = nil }
         if !wanted, pausedTracker == nil {

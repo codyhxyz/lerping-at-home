@@ -24,9 +24,9 @@ final class FullScreenPreview {
     private var observers: [NSObjectProtocol] = []
     private var keyMonitor: Any?
     private var mouseMonitor: Any?
-    /// The look's name, preset and "Esc to return" over the picture: shown on
+    /// The look's name, preset, pause and exit over the picture: shown on
     /// entering, on changing look, and when the mouse moves — then gone, like
-    /// a video player's title.
+    /// a video player's controls.
     private let hud = PreviewHUD()
     private lazy var hudReveal = TransientOverlay(view: hud, linger: 2.4)
     /// The look's still behind the stage's note, so the empty pane left behind
@@ -43,9 +43,17 @@ final class FullScreenPreview {
     /// ← / → while full screen: step to the previous / next shader, the way
     /// the toolbar arrows do. The host owns what "next" means.
     var onStep: ((Int) -> Void)?
+    var onPlayPause: (() -> Void)?
 
     init(view: NSView) {
         self.view = view
+        hud.onExit = { [weak self] in self?.hide() }
+        hud.onPlayPause = { [weak self] in self?.onPlayPause?() }
+        // They stay while the pointer rests on them.
+        hud.onHover = { [weak self] inside in
+            if inside { self?.hudReveal.flash() }
+            self?.hudReveal.setPaused(inside)
+        }
         Self.pin(backdrop, in: stage)
 
         let pill = NSView()
@@ -77,7 +85,6 @@ final class FullScreenPreview {
         preview.setFrame(screen.frame, display: false)
         preview.backgroundColor = .black
         preview.isReleasedWhenClosed = false
-        preview.onExit = { [weak self] in self?.hide() }
         preview.contentView = NSView()
         preview.contentView?.wantsLayer = true
         preview.acceptsMouseMovedEvents = true
@@ -116,8 +123,7 @@ final class FullScreenPreview {
             }
             return event.modifierFlags.contains(.command) ? event : nil
         }
-        // Moving the mouse brings the title back, the way it brings back the
-        // controls in a video player.
+        // Moving the mouse brings them back, the way it does in a video player.
         mouseMonitor = NSEvent.addLocalMonitorForEvents(matching: .mouseMoved) { [weak self] event in
             if self?.isShown == true { self?.flashHUD() }
             return event
@@ -136,6 +142,7 @@ final class FullScreenPreview {
         mouseMonitor.map(NSEvent.removeMonitor)
         mouseMonitor = nil
         hudReveal.reset()
+        hudReveal.setPaused(false)
         hud.removeFromSuperview()
 
         view.removeFromSuperview()
@@ -159,6 +166,8 @@ final class FullScreenPreview {
         if changed, isShown { flashHUD() }
     }
 
+    func showPlaying(_ playing: Bool) { hud.play.showPlaying(playing) }
+
     private func flashHUD() { hudReveal.flash() }
 
     private static func pin(_ view: NSView, in host: NSView) {
@@ -178,20 +187,22 @@ final class FullScreenPreview {
 /// menu commands with no target still find the window controller, so ⇧⌘[ / ]
 /// change shader and ⌘\ pauses while the preview is up.
 private final class PreviewWindow: NSWindow {
-    var onExit: (() -> Void)?
-
     override var canBecomeKey: Bool { true }
     override var canBecomeMain: Bool { false }
-
-    /// Double-click leaves full screen in every video player.
-    override func mouseDown(with event: NSEvent) {
-        if event.clickCount == 2 { onExit?() } else { super.mouseDown(with: event) }
-    }
 }
 
-/// The title card over the full-screen picture: the look's still, its name,
-/// its preset, and how to get out.
+/// The card over the full-screen picture: the look's still, its name, its
+/// preset, and pause and exit.
 private final class PreviewHUD: NSView {
+    var onPlayPause: (() -> Void)?
+    var onExit: (() -> Void)?
+    var onHover: ((Bool) -> Void)?
+
+    private(set) lazy var play = PlayerIconButton(symbol: "pause.fill", accessibility: "Pause",
+                                                  target: self, action: #selector(playPause))
+    private lazy var exit = PlayerIconButton(symbol: "arrow.down.right.and.arrow.up.left",
+                                             accessibility: "Exit Full Screen", pointSize: 10,
+                                             target: self, action: #selector(exitFullScreen))
     private let image = NSImageView()
     private let name = NSTextField(labelWithString: "")
     private let detail = NSTextField(labelWithString: "")
@@ -218,10 +229,17 @@ private final class PreviewHUD: NSView {
         text.orientation = .vertical
         text.alignment = .leading
         text.spacing = 2
-        let row = NSStackView(views: [image, text])
+        play.toolTip = "Play / Pause (⌘\\)"
+        exit.toolTip = "Exit full screen (Esc)"
+        let buttons = NSStackView(views: [play, exit])
+        buttons.spacing = 6
+        buttons.addTrackingArea(NSTrackingArea(rect: .zero, options: [.mouseEnteredAndExited, .activeInKeyWindow,
+                                                                      .inVisibleRect], owner: self))
+        let row = NSStackView(views: [image, text, buttons])
         row.spacing = 12
+        row.setCustomSpacing(20, after: text)
         row.alignment = .centerY
-        row.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 18)
+        row.edgeInsets = NSEdgeInsets(top: 10, left: 10, bottom: 10, right: 14)
         row.translatesAutoresizingMaskIntoConstraints = false
         addSubview(row)
         NSLayoutConstraint.activate([
@@ -241,6 +259,19 @@ private final class PreviewHUD: NSView {
         detail.stringValue = (preset.map { "\($0)  ·  " } ?? "") + "← → switch  ·  Esc to return"
         image.image = still
         image.isHidden = still == nil
+    }
+
+    @objc private func playPause() { onPlayPause?() }
+    @objc private func exitFullScreen() { onExit?() }
+
+    override func mouseEntered(with event: NSEvent) { onHover?(true) }
+    override func mouseExited(with event: NSEvent) { onHover?(false) }
+
+    /// Only the buttons, and only while they can be seen: anywhere else on the
+    /// card is the render, to drag and double-click.
+    override func hitTest(_ point: NSPoint) -> NSView? {
+        guard alphaValue > 0, let hit = super.hitTest(point) as? PlayerIconButton else { return nil }
+        return hit
     }
 
     /// Bottom left, clear of the picture's middle, where a player puts its title.

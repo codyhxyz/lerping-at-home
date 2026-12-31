@@ -426,12 +426,9 @@ enum MainMenu {
             // Off at launch. Feeds u.audioLevel/Bass/Mid/Treble; see PORTING.md.
             item("React to System Audio",
                  #selector(PlaygroundWindowController.toggleSystemAudio(_:)), ""),
-            // On unless turned off (remembered). Feeds u.viewer from the
-            // camera — the pointer when no face is seen — for looks that
-            // declare a `parallax` parameter; see PORTING.md.
-            item("Track Head with Camera",
-                 #selector(PlaygroundWindowController.toggleHeadTracking(_:)), ""),
-            item("Recentre Head", #selector(PlaygroundWindowController.recenterHead(_:)), ""),
+            // Remembered. Feeds u.viewer from the pointer or the camera, for
+            // looks that declare a `parallax` parameter; see PORTING.md.
+            submenu(ViewInput.heading, ViewInput.menuItems()),
             .separator(),
             // Shaders on ⇧⌘, presets of the open shader on ⌥⌘: the toolbar's
             // ‹ › and the inspector's Presets list, from the keyboard.

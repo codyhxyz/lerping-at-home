@@ -215,7 +215,7 @@ MEDIAPIPE_TGZ      := https://registry.npmjs.org/@mediapipe/tasks-vision/-/tasks
 MEDIAPIPE_TGZ_SHA  := 84597a25e13d123b5f4cbe768bb72e97a2c28c7a465f0ace287d8cbe5246bff0
 HAND_MODEL         := https://storage.googleapis.com/mediapipe-models/hand_landmarker/hand_landmarker/float16/1/hand_landmarker.task
 HAND_MODEL_SHA     := fbc2a30080c3c557093b5ddfc334698132eb341044ccee322ccf8bcf3607cde1
-# Shader › Track Head with Camera: MediaPipe Face Landmarker (478 points, the
+# Shader › Move View With › Head Tracking: MediaPipe Face Landmarker (478 points, the
 # irises among them), the detector this year's head-coupled demos share. Same
 # runtime, same page server; see Sources/Playground/FaceLandmarks.swift.
 FACE_MODEL         := https://storage.googleapis.com/mediapipe-models/face_landmarker/face_landmarker/float16/1/face_landmarker.task
