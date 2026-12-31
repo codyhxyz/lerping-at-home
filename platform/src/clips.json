@@ -40,5 +40,11 @@
     "look": "Tangled up",
     "video": "7c4ce3f8c19c0c9a81299631a047ccb70694f73948e9d16577f45814716f9400",
     "still": "f1bf06a1fb4ff0a55748986efbb160a6bb529c2effc17588182f22e1f1318374"
+  },
+  "simready": {
+    "shader": "simready-spill",
+    "look": "Bakery",
+    "video": "976cd6bd5492ff8a450b718d3e58f8e7bc2bb70e108da00a4cb43d45b0a10fc6",
+    "still": "115c892097820e917b65ed41930ee20f9fc97da2ad61cebdce2d529c6820604d"
   }
 }
