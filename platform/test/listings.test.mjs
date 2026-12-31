@@ -1,13 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFile } from "node:child_process";
-import { existsSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, rmSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { buildSeed, barred, credit } from "../scripts/seed.mjs";
 import { address, metalSource } from "../src/listings.js";
 import { jpegSize } from "../src/records.js";
 import { SECRET, blobPath, digest, fixture, listen } from "./harness.mjs";
+import about from "../src/about.json" with { type: "json" };
 import clips from "../src/clips.json" with { type: "json" };
 import hover from "../src/hover.json" with { type: "json" };
 import play from "../src/play.json" with { type: "json" };
@@ -741,7 +742,7 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
   assert.ok(screensaver.includes("lerp://screensaver/lerping/water") && screensaver.includes("<li>It&#39;s Late</li>"));
   assert.ok(screensaver.includes(`<a href="/c/lerping/scenes">Scenes</a>`) && !screensaver.includes("Report"));
   // Neither has a picture of its own, so both show the first work that does.
-  for (const path of ["/c/lerping/scenes", "/c/ada/neon-nights"]) assert.ok((await (await f.call(path)).text()).includes(`class="poster" src="${blobPath(digest(WATER))}" alt="Poster for`));
+  for (const path of ["/c/lerping/scenes", "/c/ada/neon-nights"]) assert.ok((await (await f.call(path)).text()).includes(`class="poster" src="${blobPath(digest(WATER))}" alt="Bright lines of light rippling`));
   const robots = await f.call("/robots.txt");
   assert.match(robots.headers.get("Content-Type"), /^text\/plain/);
   assert.match(await robots.text(), new RegExp(`Sitemap: ${ORIGIN}/sitemap.xml`));
@@ -754,6 +755,58 @@ test("built-in pages, the collections page, robots and the sitemap list only wha
     assert.doesNotMatch(await missing.text(), /<script|og:image/);
   }
   assert.equal((await f.call("/c/lerping/scenes", { method: "HEAD" })).status, 200);
+});
+
+test("every built-in screensaver and collection says something, and no two say the same", () => {
+  const repo = new URL("../../", import.meta.url);
+  const shaders = readdirSync(new URL("Sources/Shaders/", repo)).filter((name) => name.endsWith(".metal")).map((name) => name.slice(0, -6));
+  // The table of built-in collections: ("Fractals", .extra, "Endless detail, slowly explored.", [
+  const declared = [...readFileSync(new URL("Sources/LerpCore/Collections.swift", repo), "utf8").matchAll(/^\s*\("([^"]+)", \.(?:recommended|extra), "/gm)].map((m) => m[1].toLowerCase());
+  assert.ok(shaders.length > 100 && declared.length > 5, "read the source wrong");
+  assert.deepEqual(Object.keys(about.screensavers).sort(), shaders.sort());
+  assert.deepEqual(Object.keys(about.collections).sort(), declared.sort());
+  const all = [...Object.entries(about.collections), ...Object.entries(about.screensavers)];
+  for (const [slug, entry] of all) {
+    const sentences = entry.about.split(/(?<=[.!?])\s+/);
+    assert.ok(sentences.length >= 2 && sentences.every((said) => /[.!?]$/.test(said)), `${slug}: two sentences or more`);
+    assert.ok(sentences[0].length <= 160, `${slug}: the first sentence is what a search result shows`);
+    assert.doesNotMatch(entry.about + (entry.alt ?? ""), /[\u2013\u2014]|\s\s|^\s|\s$/, slug);
+  }
+  for (const texts of [all.map(([, entry]) => entry.about), all.map(([, entry]) => entry.about.split(/(?<=[.!?])\s/)[0]), all.map(([, entry]) => entry.alt).filter(Boolean)]) {
+    assert.deepEqual(texts.filter((text, i) => texts.indexOf(text) !== i), []);
+  }
+  // What the download leaves out says so, and nothing else does.
+  const why = { "drawn with Minecraft's textures": "minecraft", "capture not licensed for release": "capture" };
+  for (const slug of shaders) assert.equal(about.screensavers[slug].note, why[barred(slug)], slug);
+});
+
+test("a page says what it shows: ours from about.json, anyone else's from its author", async (t) => {
+  const f = platform(t), ada = await f.account("ada");
+  await f.approve(ada, { ...BUILT_IN_ONLY, summary: "" });
+  await f.approve(ada, { ...BUILT_IN_ONLY, kind: "screensaver", slug: "water", title: "Water", summary: "", items: [look({ title: "Water", preset: "*" })] });
+  const page = async (path) => {
+    const html = await (await f.call(path)).text();
+    return { html, title: html.match(/<title>(.*?)<\/title>/)[1], description: html.match(/<meta name="description" content="(.*?)">/)?.[1] };
+  };
+  const water = await page("/s/lerping/water");
+  assert.equal(water.title, "Water screensaver for Mac · Lerping@Home");
+  assert.ok(about.screensavers.water.about.startsWith(water.description) && /\.$/.test(water.description));
+  assert.ok(water.html.includes(about.screensavers.water.about.replaceAll("'", "&#39;")));
+  assert.ok(water.html.includes(`alt="${about.screensavers.water.alt}"`));
+  const overworld = await page("/s/lerping/overworld");
+  assert.ok(overworld.html.includes(about.notes.minecraft) && !water.html.includes(about.notes.minecraft));
+  const scenes = await page("/c/lerping/scenes");
+  assert.equal(scenes.title, "Scenes: 2 screensavers for Mac · Lerping@Home");
+  assert.ok(scenes.html.includes(about.collections.scenes.about.replaceAll("'", "&#39;")));
+  assert.match((await page("/screensavers")).html, /Every screensaver here/);
+  // A name one of ours has too brings none of its words along.
+  const hers = await page("/s/ada/water");
+  assert.equal(hers.title, "Water screensaver for Mac by ada · Lerping@Home");
+  assert.equal(hers.description, "A screensaver for Mac by ada.");
+  assert.ok(!hers.html.includes(about.screensavers.water.about) && !hers.html.includes("undefined"));
+  const theirs = await page("/c/ada/neon-nights");
+  assert.match(theirs.description, /for Mac by ada\.$/);
+  assert.ok(!theirs.html.includes("undefined") && !theirs.html.includes('class="about"'));
 });
 
 test("an author's page has everything of theirs that is on show, and nothing else", async (t) => {

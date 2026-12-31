@@ -1,0 +1,532 @@
+{
+  "notes": {
+    "minecraft": "It is drawn with your own copy of Minecraft, so it is not in the download. You get it by building the app from the code.",
+    "capture": "This capture is not in the download, because it is not licensed to be passed on. An app you build from the code fetches it from SuperSplat."
+  },
+  "collections": {
+    "scenes": {
+      "about": "Skies, seas, rooms and small worlds to look into. Some are quiet, like an aurora or the moon over water, and some are old friends: a brick maze and a tangle of pipes, both made in honor of the screensavers that came with Windows. A few keep your Mac's hours, so it is dark on the screen when it is dark outside. Three of them, Block Weather, Lantern Hill and Village Timelapse, are drawn with Minecraft's own blocks and need your copy of the game, so they are not in the download."
+    },
+    "splats": {
+      "about": "A castle on its lake, a triceratops skull, a strawberry, some minerals, a church and a town square, rebuilt in 3D so the camera can move around them. Each one was shared on SuperSplat by the person who made it, and every page here names them. Nine of the captures are not licensed to be passed on. The download leaves those out, and their pages say so."
+    },
+    "simulations": {
+      "about": "Ink spreads through water, slime mold builds a network, sand topples and frost grows. Most of these work out each step from the one before, by following a few simple rules, and nobody draws the result. Many clear the screen every so often and begin again from a new start. Neural CA and Neural Field need macOS 26 or later."
+    },
+    "abstract": {
+      "about": "Light and shape with nothing to recognize: glowing rings, smoke, chrome, colored glass, and strings stretched between curves. Most of them sit on black, so much of the screen stays dark. Some are ports of work by Paper Design, Xor and Gregg Tavares, and the rest were made for Lerping."
+    },
+    "simready": {
+      "about": "Five screensavers built from the 3D objects in NVIDIA's SimReady library, which was made for training robots. Marbles pour, pastries drift, tools lie in rows, a puzzle cube solves itself and an engine comes apart. The objects are used under the CC BY 4.0 license, and they come with the download. NVIDIA does not endorse this project."
+    },
+    "fractals": {
+      "about": "Shapes that repeat inside themselves, so there is always something smaller to look at. You circle a few of them from outside, like the Mandelbulb. Others you travel through: tunnels in a sponge, rooms in a pyramid, halls made of spheres. Several are ports of pieces by Yohei Nishitsuji and Otavio Good, and their pages say which."
+    },
+    "gradients": {
+      "about": "Color first, with very little else going on. You will find bands of agate, marbled paint, ripples of light in water and grainy glows, all moving slowly. Agate was made for Lerping. The other eleven are ports of Paper Design's open source shaders, and each keeps some of its original looks for you to pick."
+    },
+    "patterns": {
+      "about": "Dots, lines, tiles and printing effects. Four colors of ink overlap the way they do on a magazine page, a landscape is drawn in big square pixels, and ribbed glass bends the colors behind it. Several of these began as filters to put over a picture. Here they have moving scenes of their own to work on."
+    },
+    "minecraft": {
+      "about": "Fourteen screensavers made of Minecraft's own blocks and animals. You can drift down a river, walk a hedge maze at night, step through portals or watch pistons tell the time. The textures come from the copy of the game on your Mac, so you need to own it, and they are never passed on. That is why this collection is not in the download. It appears in an app you build from the code, and it has no pictures here."
+    }
+  },
+  "screensavers": {
+    "aurora": {
+      "about": "Green light rises into blue and violet, in tall curtains that bend slowly in front of the stars. The Ember look swaps in orange, pink and purple and adds another layer. Quiet keeps one faint curtain and shows more of the night sky behind it.",
+      "alt": "Curtains of green and blue light under a starry night sky"
+    },
+    "block-weather": {
+      "about": "You stand on a grassy hill above a lake and watch Minecraft's sky go by. The square sun crosses it by day and the moon by night, following the time on your Mac. Clear spells give way to rain or thunder, and on short winter days the lake freezes over and snow falls. If you would rather not wait, Day in Ten Minutes does what it says.",
+      "note": "minecraft"
+    },
+    "critter": {
+      "about": "A round pink creature with a leaf on its head lives on a small island. It hatches from an egg and grows up, and its mood follows how your Mac has been used: rested, worn out by a long day, or frazzled by hopping between apps. That takes a small helper that is only installed when you build the app from the code. In the download it stays an egg, though the Mood slider in the app will show you its different sides.",
+      "alt": "A round pink creature with a leaf on its head, on a green island beside a tree"
+    },
+    "depth-window": {
+      "about": "A lake at dusk with real depth behind the glass. Turn on head tracking in the app and you can lean to one side to look around the pines at the water. The Drifting look sways gently by itself, which suits a screensaver with nobody in front of it. The app can also make a window like this from one of your own photos."
+    },
+    "dusk-terrain": {
+      "about": "A slow flight over mountains that never end, with a low sun and cloud lying in the valleys. Every start picks a different landscape and direction. Blue Hour is dark and misty, Golden Hour is clear and warm, and Above the Clouds climbs until only the peaks show.",
+      "alt": "Mountain ridges above a cloud-filled valley under an orange and purple dusk sky"
+    },
+    "glass-pipes": {
+      "about": "The same growing tangle as Pipes, made of glass and lit from inside. Purple and blue light runs along the tubes while more of them fill up a black space.",
+      "alt": "Glowing purple and blue glass pipes tangled together on black"
+    },
+    "lantern-hill": {
+      "about": "Villagers step out of a Nether portal and climb a spiral path around a hill at night. Lanterns light the way to a giant mushroom at the top, where an iron golem watches the door. The line bunches up, stops and starts, as real queues do. Soul Lanterns changes the light and adds more walkers, while Stragglers leaves only a few.",
+      "note": "minecraft"
+    },
+    "maze": {
+      "about": "A walk through brick corridors, seen through your own eyes, made in honor of the 3D Maze screensaver from Windows 95. The walker keeps a hand on the wall until it finds the way out. If it touches one of the spinning shapes, the whole maze turns upside down. Walls change from one maze to the next, and Labyrinth makes the place much bigger.",
+      "alt": "A corridor of red brick walls with a stone floor and a board ceiling"
+    },
+    "mystify-cavity": {
+      "about": "Colored lines fold and stretch inside a dark room, each followed by fading copies of itself. The idea comes from Mystify, the old Windows screensaver, with depth added. Electric moves faster and leaves longer trails. Quiet slows down and makes the room deeper.",
+      "alt": "Rainbow-colored lines crossing a dark, empty room"
+    },
+    "peek": {
+      "about": "Something lives in a hole in your wallpaper. It holds the torn edge with both paws, blinks, twitches an ear and glances at its lantern. With head tracking on in the app, it watches you, and ducks when you lean in. Moth, Ember and Night Shift change its fur, its eyes and the paper.",
+      "alt": "A blue furry creature with yellow eyes looking out of a hole in green patterned wallpaper"
+    },
+    "pipes": {
+      "about": "Pipes grow through black space, turn corners and pile up until they fill the screen. It is a tribute to 3D Pipes, the Windows screensaver from the 1990s, with the same kind of proportions, camera and shiny colors. It was written from scratch and uses none of the original code.",
+      "alt": "Red, white, orange and teal pipes filling a black space"
+    },
+    "sea-and-moon": {
+      "about": "A low moon hangs over dark water, and its light breaks up on the waves. The scene follows your Mac's clock, so the sky warms at dawn and dusk and turns blue by day. Pick Old sunset to keep it at evening. It is a port of a piece by Mårten Rånge.",
+      "alt": "A bright white moon over a dark blue sea, reflected in the waves"
+    },
+    "star-nest": {
+      "about": "A slow drift through clouds of stars and faint red and brown dust. Each start flies through a different part of it. Pablo Roman Andrioli published the original, Star Nest, on Shadertoy in 2013. The Upstream look brings back its speed and depth.",
+      "alt": "Scattered stars and faint reddish dust on black"
+    },
+    "village-timelapse": {
+      "about": "A village on a small island is always being built. Houses, towers, wheat fields and trees go up one block at a time, stand for a while, and are taken down again for something new. Villagers, an iron golem and a cat walk the roads, under a sky that keeps your Mac's time. Bustle speeds up the building.",
+      "note": "minecraft"
+    },
+    "weather-window": {
+      "about": "Raindrops sit on a window in sharp focus, with a blurred valley and moving clouds behind it. Other looks change the weather: a midnight storm with lightning, light rain at sunset, frost on the glass, fog at dawn. Live Outside keeps your Mac's time of day and tonight's moon. In an app you build from the code, it can follow the weather where you are as well.",
+      "alt": "Raindrops on a window with a blurred valley and cloudy sky behind it"
+    },
+    "window-room": {
+      "about": "A room drawn in grid lines opens up behind your screen, with red and white targets hanging at different depths. Two of them float in front of the glass. Turn on head tracking in the app and the view shifts as you move, so the screen seems to be a real opening. Johnny Chung Lee's head tracking demo from 2007 was the inspiration.",
+      "alt": "Red and white bullseye targets hanging in a room drawn with grid lines"
+    },
+    "xdr-starfield": {
+      "about": "Small stars come toward you out of the dark, fading in far away and out again as they pass. Voyager is quicker, with fewer and cooler stars. Ember is slow, crowded and warm.",
+      "alt": "Many small white stars on black"
+    },
+    "simready-cube": {
+      "about": "A Rubik's Cube scrambles itself, waits a moment, and turns back to solved. Forty cubes does it with a whole crowd on a warm yellow floor. The cube is one of the objects in NVIDIA's SimReady library.",
+      "alt": "A scrambled Rubik's Cube on a pale blue background"
+    },
+    "simready-engine": {
+      "about": "A V12 engine comes apart in the air, down to the bolts, and then closes up again. The camera circles while its pulleys turn. You can swap in a V8, light it brightly in Showroom, or see it as sensor readings in Robot's eye.",
+      "alt": "A V12 engine pulled apart into floating parts on black"
+    },
+    "simready-flat-lay": {
+      "about": "Tools and engine parts lie in neat rows on yellow paper, seen from straight above. Every now and then one lifts, turns once and goes back to its place. Three other looks lay out pastries, fruit, or pens and pencils.",
+      "alt": "Tools, brake discs and turbochargers arranged in rows on yellow paper"
+    },
+    "simready-spill": {
+      "about": "Marbles pour onto a pale floor, roll and settle. After a while gravity lets go and they float away. Pastries, fruit and heavy tools can take their turn too, and each object falls according to its own weight, grip and bounce.",
+      "alt": "Hundreds of colored marbles piled on a pale floor"
+    },
+    "simready-weightless": {
+      "about": "Donuts, croissants, waffles and slices of cake drift past in a blue sky. Nothing holds them down, and the near ones slide out of focus. If you are not hungry, there are fruit, tools, art supplies, and marbles in the dark.",
+      "alt": "Donuts, waffles and cake slices floating against a blue sky"
+    },
+    "splat-bonsai-globe": {
+      "about": "A bonsai sits inside a snow globe on a wooden base while snow falls around it. The view goes round once every minute and a half. The tree is a 3D capture of a real one by garrettknelli. The glass and the snow were added for Lerping.",
+      "alt": "A bonsai tree inside a glass snow globe on a wooden base"
+    },
+    "splat-castle": {
+      "about": "Leeds Castle in Kent, on its lake at sunset, as a drone saw it. The camera swings slowly through an arc above the water, past autumn trees and fields, and back again.",
+      "alt": "A castle on an island in a golden lake, seen from above"
+    },
+    "splat-church": {
+      "about": "A stone parish church, captured by drone, sits in the dark like a model on a table. The camera circles it in about two minutes. Breathing sends slow waves through the walls, and Wrung twists the tower.",
+      "alt": "A stone church with a square tower on a black background"
+    },
+    "splat-coke-can": {
+      "about": "An old red Coca-Cola can turns on a dark background, once a minute. Joby Catto photographed it up close and shared the capture.",
+      "note": "capture"
+    },
+    "splat-diosa-justicia": {
+      "about": "A bronze Lady Justice lifts her scales on a weathered stone pedestal. The statue stands at a law faculty, and the camera walks all the way around it.",
+      "note": "capture"
+    },
+    "splat-forest-floor": {
+      "about": "A patch of forest soil about 6 cm across, with seedlings, a chip of bark and some stonecrop. It turns below you like a tiny landscape. Dany Bittel photographed it from 110 viewpoints, with 59 photos at each.",
+      "note": "capture"
+    },
+    "splat-fruit-bowl": {
+      "about": "Lemons, oranges, apples, nectarines and a sweet potato share one bowl. You look at it from a little above as it turns against black, and it takes 80 seconds to come around.",
+      "alt": "A bowl of lemons, oranges, apples and a sweet potato on black"
+    },
+    "splat-graffiti-tunnel": {
+      "about": "Leake Street runs under the railway in London, and its walls and ceiling are covered in paint. The camera stands in the walkway and looks slowly from the bright exit across a mural and back.",
+      "note": "capture"
+    },
+    "splat-grape-print": {
+      "about": "One real grape, turned into print. It rotates while the screen redraws it as colored printing dots on cream paper. Dither uses tiny square pixels instead, and Fluted glass puts the grape behind ribbed glass.",
+      "alt": "A green grape drawn in colored printing dots on cream paper"
+    },
+    "splat-medinet-habu": {
+      "about": "A treasury room in the temple of Ramesses III at Luxor, its walls covered in carved scenes of offerings. The camera turns from the bright doorway along the carvings. Liquidus Labs built it from the photos shared by Open Heritage 3D.",
+      "alt": "Carved Egyptian figures and hieroglyphs on a sandstone-colored wall"
+    },
+    "splat-milano-apartment": {
+      "about": "A basement kitchen and dining room in Milan, with a long wooden table, bentwood chairs and barred windows high in the wall. The camera moves partway around the table and back. Corridori Ruggero made it from 1,480 frames of 360° video.",
+      "note": "capture"
+    },
+    "splat-nuo-mask": {
+      "about": "A carved and painted wooden mask with a tall crown, propped on a sawn stump. The view swings across its face and back again, which takes a minute and a half.",
+      "note": "capture"
+    },
+    "splat-owl": {
+      "about": "A carved wooden owl sits on an ivy-covered stump, on a round piece of its own lawn. It turns once every 90 seconds. The Ripple look sends rings through the grass.",
+      "alt": "A carved wooden owl on a tree stump in grass"
+    },
+    "splat-quartz-crystal": {
+      "about": "A clear quartz point, only about 3 cm tall, fills the screen. As it turns, light shifts through it and you can see the marks inside the stone.",
+      "alt": "A clear, pointed quartz crystal on black"
+    },
+    "splat-rose": {
+      "about": "A pink rose in full bloom turns on a dark background. Dany Bittel shot it from 132 viewpoints, with 70 photos at each, so the petals stay sharp from front to back.",
+      "note": "capture"
+    },
+    "splat-seated-dari": {
+      "about": "A small jade Buddha sits in meditation and turns in the dark, with the museum's label beside it. It was carved in China in the 19th century. The Crow Museum of Asian Arts made the capture.",
+      "note": "capture"
+    },
+    "splat-sefer-torah": {
+      "about": "A tall Torah case of wood and gold-colored metal, topped with three crowned finials. It turns slowly enough to follow the patterns worked into it.",
+      "alt": "An ornate golden Torah case with three finials on black"
+    },
+    "splat-shrine-telephoto": {
+      "about": "The camera backs away from a shrine while its lens zooms in. The guardian statues keep their size as the lanterns and the hall behind them slide closer. Drifting adds a slow move sideways. The capture was built from 1,255 photos.",
+      "alt": "A stone path leading to a wooden shrine beside a carved stone lantern"
+    },
+    "splat-smoky-quartz": {
+      "about": "Brown, see-through quartz crystals, with one tall point above a bed of shorter ones. The piece belongs to a regional museum collection, and the Digitization Center of the Zlín Region captured it. It turns once every 90 seconds.",
+      "note": "capture"
+    },
+    "splat-strawberry": {
+      "about": "One strawberry, close enough to see the hairs between its seeds. It turns in the dark a little slower than once a minute. Wrung twists the berry like a wet cloth and lets it go. Dany Bittel photographed it from 90 sides.",
+      "alt": "A strawberry with green leaves, seen close up on black"
+    },
+    "splat-tiny-planet": {
+      "about": "A small round world covered in grass, with trees growing out of it in every direction. The camera flies low over the ground and in among the trunks, on a path set by its maker, Stéphane Agullo. Unlike the other captures here, this place never existed: it was built on a computer.",
+      "alt": "Trees growing in every direction on a small round grassy planet"
+    },
+    "splat-triceratops": {
+      "about": "A triceratops skull from the Burke Museum turns slowly under a soft light. In Fossil bloom it drifts apart into dust from the jaw up, then puts itself back together.",
+      "alt": "A fossil triceratops skull on black"
+    },
+    "splat-trogir": {
+      "about": "The main square of Trogir, a medieval town on the Dalmatian coast. You stand among the café tables while the view sweeps slowly past the loggia and the cathedral's bell tower.",
+      "alt": "Stone buildings and folded café umbrellas in a town square at dusk"
+    },
+    "splat-vanadinite": {
+      "about": "Glossy red and orange vanadinite crystals on a small dark disc. They were photographed with polarized light, so the faces show color instead of glare. The view swings around the front and back again.",
+      "alt": "Orange and red vanadinite crystals on a dark disc"
+    },
+    "splat-vesta": {
+      "about": "The asteroid Vesta, rebuilt from pictures taken by NASA's Dawn spacecraft. The camera swings across the sunlit side only, because that is the side in the capture.",
+      "alt": "The cratered, sunlit side of the asteroid Vesta"
+    },
+    "curl-flow": {
+      "about": "Thin colored lines trace the currents of an invisible stream, and short bright streaks ride along them. The current keeps changing, so eddies open, drift and close. Ember glows orange, Ink draws on cream paper, and Silk is pale and finely lined.",
+      "alt": "Fine colored flow lines with bright streaks on black"
+    },
+    "ferrofluid": {
+      "about": "Rows of soft metal bumps rise and sink, as if magnets were moving under a dark liquid. It is made to look like ferrofluid, not to copy its physics exactly. Cobalt and Copper change the metal.",
+      "alt": "Rows of metallic bumps on a dark blue surface"
+    },
+    "frost-dendrites": {
+      "about": "Branches of ice creep in across dark glass, splitting as they go. After about a minute and a half the glass clears and a new pattern starts somewhere else. Midnight makes both the glass and the ice a deeper blue.",
+      "alt": "Pale ice branches growing across dark blue glass"
+    },
+    "game-of-life": {
+      "about": "Ten short stories told by Conway's Game of Life and rules like it. Cells are born and die on a grid, and here they melt together into glowing shapes. One story is the glider gun, which keeps firing small travelers across the screen. Others grow a maze, a coral, or a pattern that copies itself.",
+      "alt": "Glowing white cells from Conway's Game of Life on black"
+    },
+    "heatmap": {
+      "about": "Heat flows through a looping ribbon, from deep blue to yellow and orange along its edges. The ribbon is drawn new for each start. Sepia replaces the colors with brown and white. It is a port of Paper Design's Heatmap.",
+      "alt": "A looped ribbon glowing blue with yellow edges"
+    },
+    "ink-fluid": {
+      "about": "Drops of blue, pink and green ink fall into dark water, curl over and spread, while an unseen hand keeps stirring. After about half a minute the tank clears and new drops arrive. Sumi is grey like brush ink, Nebula is purple, and Kelp Bed is thick and green.",
+      "alt": "Pink and blue ink clouds spreading in dark water"
+    },
+    "neural-ca": {
+      "about": "A flatworm grows on a black screen, cell by cell, and each cell only looks at its neighbors. Partway through, a hole is cut in the worm and you can watch it heal. The trained model comes from Growing Neural Cellular Automata, a 2020 article by Alexander Mordvintsev and others. It needs macOS 26 or later.",
+      "alt": "A small brown flatworm on black"
+    },
+    "neural-field": {
+      "about": "A tiny neural network paints every point on the screen. What comes out are folds of dark teal and copper with thin contour lines, bending slowly into new shapes. Ember is red and gold, Lichen is green. It needs macOS 26 or later.",
+      "alt": "Copper and teal folds with thin contour lines"
+    },
+    "physarum": {
+      "about": "Thousands of small wanderers follow each other's trails and end up building a glowing web, the way slime mold does. It starts fine, gathers into a few big loops over a minute or so, and then a new one begins. Reticulum settles into even cells, Colonies grows from ten food spots, and Tendrils makes a few long strands.",
+      "alt": "A glowing blue web of veins on black"
+    },
+    "reaction-diffusion": {
+      "about": "Coral-colored ridges grow from a few seeds until they fill the screen, bending and joining on the way. After about four and a half minutes they fade and new seeds take over. Mitosis makes green spots that split in two, Fingerprint draws fine ridges, and Worms wriggles in pink.",
+      "alt": "Raised coral-colored ridges winding across a dark background"
+    },
+    "sandpile": {
+      "about": "Grains pour onto a grid, and any square holding four tips one to each neighbor. Those small falls spread into a detailed, symmetric pattern, and once it settles the view moves slowly in. Single pours at one point and Triad at three. Bak, Tang and Wiesenfeld described the model in 1987.",
+      "alt": "A symmetric pattern of small blue, teal and orange squares"
+    },
+    "axes": {
+      "about": "Three lines of light, red, green and blue, wrap around a dark ball and run off the edges of the screen. They tilt and slide as the whole thing wobbles. Xor made the original. This version is slowed down, and the Upstream look runs at the first speed.",
+      "alt": "Red, green and blue lines of light crossing around a dark sphere"
+    },
+    "color-panels": {
+      "about": "See-through panels of color turn around one axis, like the pages of an open book, and mix where they overlap. Glass puts them on white, Gradient blurs their edges away, and Opening uses only cyan on dark magenta. It is a port of a Paper Design piece.",
+      "alt": "Bands of purple, pink, orange and blue panels on black"
+    },
+    "diffraction-foil": {
+      "about": "Rainbow bands slide over a dark, slightly crumpled foil. The light drifts by itself, and with head tracking on in the app the colors answer to where you are. Satin gives wider, dimmer bands.",
+      "alt": "Soft rainbow bands curving across a dark surface"
+    },
+    "gem-smoke": {
+      "about": "Violet and blue smoke curls around a dark diamond and bends as it passes through. Fire turns it orange and yellow, Fluorescent turns it green, and Infrared sets orange and blue against magenta. Ported from Paper Design.",
+      "alt": "Blue and violet smoke curling around a dark diamond shape"
+    },
+    "god-rays": {
+      "about": "Beams of violet, white and aqua fan out from a point low on the screen, and brighter patches travel slowly along them. Warp is stronger, in pink and orange. Linear is faint and white. In Ether the light comes from the left, in pale blue.",
+      "alt": "Violet and blue rays spreading from a bright point"
+    },
+    "halo": {
+      "about": "A dark disc ringed with bright light, a little like an eclipse. The glow pinches into slow petals, and its colors slide from gold to pink to blue. Xor wrote the original in three lines of code.",
+      "alt": "A black disc surrounded by a gold and pink glow"
+    },
+    "laser-interferometer": {
+      "about": "Rings of deep red light spread over black as two sets of waves slip past each other. It is a drawing of the idea, not a physics model. The Wide look has fewer rings, and they move more slowly.",
+      "alt": "Dark red rings, one inside another, on black"
+    },
+    "liquid-metal": {
+      "about": "Blobs of chrome drift, touch and pull apart, with thin fringes of color at their edges. Noir drops the color for plain greys, Backdrop is large and bright, and Stripes cuts the metal into many bands. Paper Design made the original.",
+      "alt": "Shiny chrome blobs joined together on black"
+    },
+    "metaballs": {
+      "about": "Purple, orange, gold and pink balls float around and melt into each other when they meet. Ink Drops scatters small black ones on white. Solar is orange and yellow on blue.",
+      "alt": "Purple, orange and pink blobs merging on black"
+    },
+    "polytope-4d": {
+      "about": "A cube has a cousin in four dimensions, and this is its shadow. It turns in two directions at once, so it seems to pass through itself, warm where it is near and blue where it is far. The other looks show larger relatives with up to 600 cells, and a grid wrapped around a ring.",
+      "alt": "A glowing wireframe of a four-dimensional cube on black"
+    },
+    "prism-caustics": {
+      "about": "A few bent lines of light cross a dark surface, each split into red and blue edges as if through a prism. They move slowly and never settle. Ice keeps the colors closer together and moves more slowly.",
+      "alt": "Thin lines of light split into red and blue on black"
+    },
+    "pulse-rings": {
+      "about": "Rings of little squares spin around the center and swell outward in a pulse, white in the middle of the beat and colored at the edges. Gregg Tavares made the original, pulse. It is slowed down here, and Upstream plays it at full speed.",
+      "alt": "Spiral rings of white and green squares on black"
+    },
+    "smoke-ring": {
+      "about": "A ring of smoke burns white at its inner edge and fades through amber and magenta into the dark. Line thins it to a blue thread, Solar makes it a small sun, and Cloud is white on a blue sky.",
+      "alt": "A glowing ring of white, amber and magenta smoke"
+    },
+    "string-art": {
+      "about": "Two hundred and fifty colored strings stretch between two moving curves. As the curves turn, the strings fan out, cross and fold into new shapes. Gregg Tavares made the original for vertexshaderart.com.",
+      "alt": "Straight rainbow-colored lines fanning into curved shapes on black"
+    },
+    "torque": {
+      "about": "Long streaks of soft white and copper light bend across the screen and flow along the diagonal. The original is a three-line program by Xor. Upstream shows it at the speed Xor chose.",
+      "alt": "Curved streaks of white and copper light on black"
+    },
+    "vector-scope": {
+      "about": "A green line loops across a dark screen like the trace on an old oscilloscope. Behind it, a thin blue circle with two hands is a clock showing your Mac's time. In the app, the line can also move to the sound your Mac is playing.",
+      "alt": "A glowing green looped line over a thin blue clock face"
+    },
+    "castle-to-castle": {
+      "about": "Ivory carvings made of rings and knots, built from smaller copies of themselves. The whole thing tumbles slowly, and over about thirteen minutes one castle turns into the next. Moonstone is a cool blue. Yohei Nishitsuji wrote the original.",
+      "alt": "Carved ivory towers of interlocking rings on black"
+    },
+    "fractal-d": {
+      "about": "A round spiral of feathered light opens from the center and keeps zooming in. Its arms go from long and loose to tight along the way. This is a port of a piece by Yohei Nishitsuji. The Upstream look is faster and fuller.",
+      "alt": "A glowing white and violet spiral on black"
+    },
+    "fractal-multiverse": {
+      "about": "Beads of gold and silver line up along diagonal bands, like something under a microscope. That much is Yohei Nishitsuji's work. Three more looks were made for Lerping in the same spirit: Cathedral, with arches in orange and rose, Coral, with teal and violet lace, and Lattice.",
+      "alt": "Gold beads and silver diagonal bands packed with fine detail"
+    },
+    "kleinian": {
+      "about": "A slow flight between spheres that touch other spheres, down to the smallest you can see. Pearl Halls and Bone Cathedral move into caves with pillars and domes. Indra's Pearls passes a necklace of pearls, and Zoom Forever dives without end.",
+      "alt": "A hall of pale domes and pillars made of touching spheres"
+    },
+    "mandelbox": {
+      "about": "You float through the halls inside a giant stone cube, cut from blocks within blocks. Fog hides the far end, and each route starts somewhere new. Outer Box circles it from outside, and in Breathing Halls the walls swell and shrink. Tom Lowe found the shape in 2010.",
+      "alt": "Tan stone blocks of many sizes floating in blue-grey haze"
+    },
+    "mandelbulb": {
+      "about": "A bronze shape covered in buds, and every bud has buds of its own. The camera circles while the surface keeps regrowing. Classic holds still in a pale green glaze, Organic looks like coral, and Surface Flight goes in close. The formula is by Daniel White and Paul Nylander, from 2009.",
+      "alt": "A bronze Mandelbulb covered in round buds"
+    },
+    "menger-sponge": {
+      "about": "A cube with square holes cut through it, and smaller holes around each of those. The camera drifts around it, or flies down its tunnels in Corridor and Jerusalem Halls. Folded Cube twists the whole thing. Karl Menger described the shape in 1926.",
+      "alt": "A reddish cube face with square holes of many sizes"
+    },
+    "quaternion-julia": {
+      "about": "A pale marbled form that could have been turned on a lathe, until it folds into fins and frills. You are seeing one slice of a four-dimensional shape, and the slice keeps moving. Other looks make it glass or bronze, or cut it open to show the inside.",
+      "alt": "A pale marbled shape with layered fins on dark blue"
+    },
+    "sierpinski-pyramid": {
+      "about": "Fly down the side of a golden pyramid made of pyramids, in through a window, through smaller and smaller rooms, and out again. A full trip takes five to nine minutes. Orbit stays outside, and other looks swap the pyramid for solids of jade, amethyst or stone.",
+      "alt": "Golden pyramids built from smaller pyramids with triangular holes"
+    },
+    "simulated-reality": {
+      "about": "A small sun sits on the horizon of a dark, restless sea. The waves keep coming while the light turns slowly warmer or cooler. Moonlight makes it cold and calmer. Yohei Nishitsuji wrote the original.",
+      "alt": "A small white sun on the horizon over dark waves"
+    },
+    "topologica": {
+      "about": "Glowing blue wires cross and join in a space with no edges while the camera turns through it. Otavio Good made the original in 2014. The other looks put new shapes in the same kind of light: gold filigree, violet jacks, curved sheets, and knots woven around a ring.",
+      "alt": "Thin glowing blue wires looping and crossing on black"
+    },
+    "agate": {
+      "about": "Slate blue bands wrap around pockets of quartz, like a polished slice of stone. The bands creep outward from the crystals, slowly enough that you may not catch them moving. Carnelian is red and cream, Malachite is green with no crystals, and Onyx has a few wide bands of black and white.",
+      "alt": "Slate blue agate bands around pockets of grey quartz crystals"
+    },
+    "grain-gradient": {
+      "about": "Violet, pink and blue light glows in from opposite corners, under a grain like old film, and the middle stays black. The Wave look is amber. Truchet is brown and green with heavy grain, and Blob is muted blue and olive.",
+      "alt": "Grainy pink, violet and blue glows in two corners on black"
+    },
+    "mesh-gradient": {
+      "about": "Teal, turquoise and sand run together in broad soft folds. Over a few minutes the swirl tightens and loosens. Pick Ink for black and white, Purple for more swirl, or Beach for bright blue with yellow.",
+      "alt": "Soft folds of teal, turquoise and sand"
+    },
+    "neuro-noise": {
+      "about": "A net of thin bright threads pulses and shifts over near-black blue, a bit like nerve cells. Bloodstream is red on white, Ghost has no color at all, and Sensation is loud purple, yellow and blue. The method comes from a post by zozuar.",
+      "alt": "A web of bright cyan threads on dark blue"
+    },
+    "perlin-noise": {
+      "about": "Rust-colored clouds form and fade against dark violet. With Nintendo Water they become flat patches of blue and white. Moss is bright green, and Worms is grey on white.",
+      "alt": "Blurry orange clouds on dark violet"
+    },
+    "pulsing-border": {
+      "about": "A rounded frame of light runs around the edge of the screen, with pink, blue and amber chasing each other along it. It brightens and dims like a slow heartbeat, and the middle stays dark. Circle bends the frame into a ring, and Northern lights spreads it into green and purple haze.",
+      "alt": "A rounded glowing frame in pink, blue and amber on black"
+    },
+    "simplex-noise": {
+      "about": "Plum, rose and orange patches in soft steps, like the layers on a contour map. They swell, shrink and join as you watch. Spots gives them hard edges in orange, cream and purple, while Bubblegum goes for soft pink and blue.",
+      "alt": "Soft contour patches of purple, rose and orange"
+    },
+    "static-mesh-gradient": {
+      "about": "Terracotta, plum and midnight blue under a layer of film grain. Think of a poster that is very slowly being repainted: the colors take minutes to change places. Sunset and Sea leave out the grain, and 1960s adds more of it in olive and tan.",
+      "alt": "A grainy blend of terracotta, purple and dark blue"
+    },
+    "static-radial-gradient": {
+      "about": "A golden core glows inside rings of orange, plum and violet, a little off center. The bright spot circles slowly and soft ripples move outward. Lo-Fi is grainy red and blue, and Cross Section has petals cut in clear colors.",
+      "alt": "A glowing gold and purple orb on black"
+    },
+    "swirl": {
+      "about": "Sea green bands wind into a dark center and keep turning, while the twist slowly tightens and relaxes. The 007 look is black on off-white. Opening is peach and cream, and Candy is soft pink, blue and yellow.",
+      "alt": "Green and white bands spiraling into a dark center"
+    },
+    "warp": {
+      "about": "Violet and charcoal pour through each other like marbled paint, folding again and again. Live Ink is black and pale green with hard edges, and Passion is maroon and peach.",
+      "alt": "Swirling violet and black marbled paint"
+    },
+    "water": {
+      "about": "Light ripples over the floor of deep teal water, its bright lines joining and parting. Slow-mo is ten times slower, Abstract is broad and bent, and Streaming flows faster. It is a port of Paper Design's Water.",
+      "alt": "Bright lines of light rippling through dark teal water"
+    },
+    "cutout-shadows": {
+      "about": "Paper shapes drift over a floor and change as they go: a disc, a flower, a ring. A wandering light throws their long shadows, all drawn in a few flat colors and big dots. Classic is black and white like an early Mac, Riso looks like a two-color print, and Topo adds contour rings. The method comes from Ronja Böhringer's tutorials.",
+      "alt": "Orange paper cutouts casting shadows on a dotted teal floor"
+    },
+    "dithering": {
+      "about": "Clouds of pale blue drift over near-black, drawn with only two colors and a fine checker of pixels. Up close it is all squares, and from across the room it is shading. Sine Wave is chunky teal on plum, and Bugs is green on black.",
+      "alt": "Cloudy shapes made of tiny pale blue pixels"
+    },
+    "dot-grid": {
+      "about": "Rows of blue dots spread to every edge, and slow waves push through them. The dots grow and brighten where they crowd together, and shrink where they spread out. Tree line sets dark green dots in wide rows on pale green.",
+      "alt": "A grid of blue dots of different sizes on black"
+    },
+    "dot-orbit": {
+      "about": "Amber, orange and red dots each circle a spot of their own, and together they look like embers. Bubbles is all soft grey. Shine is tiny dots of white, blue and yellow, and Hallucinatory is black on bright yellow.",
+      "alt": "Scattered orange, red and yellow dots on black"
+    },
+    "fluted-glass": {
+      "about": "Color moves behind a sheet of ribbed glass, and each rib bends it into thin strips. The ribs stay put while orange, purple and blue pass by. Folds makes the ribs narrower, and Abstract tilts them.",
+      "alt": "Orange, purple and blue seen through ribbed glass"
+    },
+    "halftone-cmyk": {
+      "about": "Cyan, magenta, yellow and black dots overlap on dull newsprint, the way a color magazine page looks under a magnifying glass. The colors behind them drift, so the dots grow and shrink. Newspaper uses grey inks, and Vintage uses faded ones.",
+      "alt": "Overlapping cyan, magenta, yellow and black printing dots"
+    },
+    "halftone-dots": {
+      "about": "Soft patches of purple, blue and green shown as a field of dots, large where it is bright and small where it is dark. The patches move and the grid stays still. LED screen and Mosaic make the dots bigger until they meet.",
+      "alt": "Purple, blue and green dots of different sizes on a dark background"
+    },
+    "image-dithering": {
+      "about": "A dusk landscape in big green pixels: clouds, hills and a lake. The clouds drift in layers, the water moves, and the sun takes about ten minutes to cross. Retro and Natural use the scene's own colors, and Noise is grey and grainy.",
+      "alt": "A pixelated green landscape with clouds, a lake and hills"
+    },
+    "lens-distortion": {
+      "about": "Pale shapes float over a faint grid while the glass in front splits their edges into rainbows. Fisheye bulges the middle, Duotone keeps just two offset layers, and Smoke smears the shapes into wisps.",
+      "alt": "White shapes with rainbow edges on black"
+    },
+    "paper-texture": {
+      "about": "A sheet of brown paper with fibers, creases and specks. The light moves slowly around it, so the folds come and go. Cardboard is crumpled and pale, and Abstract is three big folds in cyan and pink.",
+      "alt": "Creased brown paper with visible fibers"
+    },
+    "spiral": {
+      "about": "One line that might have been drawn by hand winds outward in light blue on navy, turning as it goes. Its edge wobbles like wet ink. Jungle is green on lime, Droplet is magenta on a pale background, and Swirl is wide and soft.",
+      "alt": "A light blue spiral line on dark navy"
+    },
+    "voronoi": {
+      "about": "Tiles of indigo, teal and violet fit together like stained glass, with dark gaps between them. Each one slowly changes shape as its neighbors shift. Cells is white with black lines, and Bubbles is soft pale blue.",
+      "alt": "Dark blue, teal and purple tiles, like stained glass"
+    },
+    "waves": {
+      "about": "Teal stripes ripple across the dark in zigzags that soften into curves and back. The crests bunch up, spread and flatten as they travel. Groovy is cream on orange and tightly packed, Tangled up is dark green on pale green, and Ride the wave is cream on near-black.",
+      "alt": "Wavy teal stripes on black"
+    },
+    "block-diorama": {
+      "about": "One chunk of a Minecraft world, lifted out and floating above the clouds. On top are a cottage, trees and a stream that falls off the edge, and in the cut sides you can see ore, caves and lava. The sun and moon go around it, and lights come on at dusk. Choose plains, cherry trees or snow, or keep it evening.",
+      "note": "minecraft"
+    },
+    "block-flip": {
+      "about": "A wall of colored blocks that keeps changing its picture. Every fifteen seconds or so a wave runs across it, and each block lifts out, flips over and settles into the next design. Close shows fewer, bigger blocks and Mosaic shows many small ones.",
+      "note": "minecraft"
+    },
+    "block-river": {
+      "about": "A boat ride down a river that never stops. The banks change from plains to birch woods, snow, mountain peaks, desert and red badlands. The whole trip takes an hour and then joins up with its start. To stay in one place, pick Birch Wood, Snowy Taiga or Badlands.",
+      "note": "minecraft"
+    },
+    "cascade": {
+      "about": "Water runs down the steps of a square quarry, spreading and falling the way it does in the game. Springs open and close at the rim, so the streams come and go while farm animals graze nearby. Trickle has one spring, and Flood has four.",
+      "note": "minecraft"
+    },
+    "doorways": {
+      "about": "A Nether portal stands in a field, and another world shows through it. The camera walks up, steps in, and finds the next portal further on: snow under the moon, desert, ocean, the End, a Nether fortress. Stroll and Hurry set the pace.",
+      "note": "minecraft"
+    },
+    "hedge-maze": {
+      "about": "A night walk through a garden maze of leaf blocks, with lanterns, fireflies and a beacon marking the way out. Walk over a floating diamond and the world turns upside down. The garden is different each time. Cherry Grove and Spruce and Moss replant the hedges, and Labyrinth is far larger.",
+      "note": "minecraft"
+    },
+    "lamplight": {
+      "about": "A wandering trader walks a dark road with a lantern, and each lamp along the way lights up as the trader passes. Behind lies a string of warm pools of light, and ahead it is black. Now and then something glows in the hills. Soul Road uses soul lanterns, and Moonless makes the night darker.",
+      "note": "minecraft"
+    },
+    "lava-veins": {
+      "about": "Rivers of lava cut through black Nether rock. They begin as a fine web, gather into a few wide streams over a minute or so, then cool and start again. The paths are worked out by the same slime mold simulation as Physarum.",
+      "note": "minecraft"
+    },
+    "little-planet": {
+      "about": "A Minecraft world wrapped into a ball, with trees and hills sticking out all the way around. You are walking across it, so it rolls under you as the land changes from plains to lakes, snow and desert. Rabbit Hole turns it inside out, with the sky in the middle.",
+      "note": "minecraft"
+    },
+    "overworld": {
+      "about": "Minecraft as a map seen from above, sliding slowly past. Each visit opens on a village with houses, wheat fields and lamps, then wanders over woods, desert, snow and lakes. Animals graze, and the windows light up at dusk. A day lasts eight minutes, or twenty in Long Day.",
+      "note": "minecraft"
+    },
+    "piston-clock": {
+      "about": "A clock made of redstone that shows your Mac's time. Pistons push blocks in and out to form the numbers, and sixty lamps around the frame count the seconds. The sun and moon cross the sky behind it at the right hour.",
+      "note": "minecraft"
+    },
+    "sponge-descent": {
+      "about": "An endless fall through a cube full of square tunnels, built from stone bricks. As you get close, each block cracks and breaks into twenty smaller ones, so there is always more to fall into. Other looks use deepslate, sandstone, quartz or nether bricks.",
+      "note": "minecraft"
+    },
+    "strata": {
+      "about": "A Minecraft world cut open like an ant farm. The view drifts sideways and sinks from the grass to the lava at the bottom in five minutes, then climbs back. On the way it passes ore, geodes, fossils, mineshafts and dungeons. Topsoil, Caves and Deep stay at one level.",
+      "note": "minecraft"
+    },
+    "toaster-flight": {
+      "about": "Smokers with wings fly through the night, with slices of bread tumbling between them. It is a tribute to Flying Toasters, the After Dark screensaver from 1989, made with Minecraft's own blocks and items. Day turns the sky light, and Void removes the clouds.",
+      "note": "minecraft"
+    }
+  }
+}

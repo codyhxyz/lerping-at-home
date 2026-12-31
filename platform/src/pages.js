@@ -3,6 +3,7 @@ import { ORIGIN, escapeHTML as e, headers } from "./postcards.js";
 import CLIPS from "./clips.json" with { type: "json" };
 import PLAY from "./play.json" with { type: "json" };
 import HOVER from "./hover.json" with { type: "json" };
+import ABOUT from "./about.json" with { type: "json" };
 
 // The pages people share. They work with no script: the poster, what is in the
 // set, and one button that opens it on the Mac.
@@ -66,6 +67,10 @@ const CSS = `
   .actions { display:flex; flex-wrap:wrap; gap:.7rem; margin-top:1.6rem }
   /* The poster gives way, so what the collection holds shows before anyone scrolls. */
   .lead .poster { max-height:max(13rem,100svh - 17.5rem) }
+  .lead { grid-template-rows:1fr auto; row-gap:1.6rem }
+  .lead > div:first-child { grid-row:1 / 3 }
+  .lead > .about { grid-column:2 }
+  article:not(.lead) > .about { margin-top:1.6rem }
   .lead + section { margin-top:clamp(1.6rem,3.6vw,2.6rem) }
   .names li { display:inline }
   .names li:not(:last-child)::after { content:", " }
@@ -77,7 +82,7 @@ const CSS = `
   .needs:hover { z-index:1 }
   @media (max-width:420px) { .masthead { font-size:.9375rem } }
   @media (max-width:720px) { .share { grid-template-columns:1fr } .share .art { margin:0 } .share .poster { max-height:62vh }
-    .lead { grid-template-columns:2fr 3fr; gap:1.1rem } .lead h1 { font-size:1.6rem } }`;
+    .lead { grid-template-columns:2fr 3fr; gap:1.1rem } .lead h1 { font-size:1.6rem } .lead > div:first-child { grid-row:auto } .lead > .about { grid-column:1 / -1 } }`;
 
 // Rows short enough that the next one starts before the window ends.
 const SHELF_CSS = `
@@ -85,6 +90,7 @@ const SHELF_CSS = `
   main > * + * { margin-top:clamp(2rem,3.4vw,3rem) }`;
 
 const SEARCH_CSS = `${SHELF_CSS}
+  .lede { margin-top:.9rem }
   .search { display:flex; flex-wrap:wrap; gap:.7rem; max-width:none; margin-top:1.6rem }
   .search input[type=search] { flex:1 1 14rem; max-width:26rem; font:inherit; padding:.45rem .8rem; border:1px solid var(--edge); border-radius:8px; color:inherit; background:#1c1c1e }
   .choice { display:flex; flex-wrap:wrap; gap:.4rem; margin-top:.9rem }
@@ -160,7 +166,7 @@ function render({ title, description, path, picture = SHOWCASE, main, above = ""
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${e(title)}${path === "/" ? "" : " · Lerping@Home"}</title>${tags}
+<title>${e(title)}${title.includes("Lerping@Home") ? "" : " · Lerping@Home"}</title>${tags}
 <link rel="icon" href="/images/icon.png"><link rel="apple-touch-icon" href="/images/icon-large.png">
 <style>${CSS}${css}
 </style>${scripts}
@@ -182,14 +188,27 @@ const open = (link, primary = true) => `<a class="button${primary ? " primary" :
 const UNOPENED = `<p class="dim" role="status" id="unopened" hidden>Didn’t open? <a href="/#get">Get the app</a></p>`;
 const OPEN_SCRIPT = `<script defer src="/open.js"></script>`;
 const works = (row) => Map.groupBy(JSON.parse(row.items), (item) => `${item.shader} ${item.source ?? ""}`);
+const many = (row) => works(row).size === 1 ? "1 screensaver" : `${works(row).size} screensavers`;
+
+// What about.json says of a listing the app ships. Anyone else's says what its
+// author wrote.
+const aboutOf = (row) => row.built_in ? ABOUT[`${row.kind}s`][row.slug] : undefined;
+/// The sentences that fit in a search result, and always the first.
+const opening = (text) => text.match(/^.{0,159}[.!?](?=\s|$)/u)?.[0] ?? text.match(/^.*?[.!?](?=\s|$)/u)[0];
 function blurb(row) {
-  const count = works(row).size;
-  const fact = `${row.kind === "screensaver" ? "A screensaver" : count === 1 ? "1 screensaver" : `${count} screensavers`} for Mac by ${by(row)}.`;
+  const about = aboutOf(row);
+  if (about) return opening(about.about);
+  const fact = `${row.kind === "screensaver" ? "A screensaver" : many(row)} for Mac by ${by(row)}.`;
   return row.summary ? `${row.summary.replace(/([^.!?…])$/u, "$1.")} ${fact}` : fact;
 }
 
 // scripts/hover.mjs recorded what a poster plays; docs/hover.js plays it in the grids.
 const poster = (digest, alt, lazy) => `<img class="poster" src="${blobPath(digest)}" alt="${e(alt)}"${HOVER[digest] ? ` data-clip="/clips/${HOVER[digest]}.mp4"` : ""}${lazy ? ' loading="lazy"' : ""}>`;
+/// What a poster shows. A collection often borrows one from a screensaver in it.
+const depicted = (digest, catalogue) => {
+  const known = digest && [...catalogue.values()].find((shipped) => shipped.poster === digest);
+  return known ? ABOUT.screensavers[known.slug]?.alt : undefined;
+};
 const tile = ({ image, title, note, href }) =>
   `<li><a href="${e(href)}">${image}<strong>${e(title)}</strong>${note ? `<span class="note">${e(note)}</span>` : ""}</a></li>`;
 
@@ -212,7 +231,7 @@ function contents(row, catalogue) {
     const known = source ? null : catalogue.get(shader);
     const name = known?.title ?? (preset && title.endsWith(` · ${preset}`) ? title.slice(0, -` · ${preset}`.length) : title);
     const note = items.map((item) => item.preset).filter((look) => look && look !== "*").join(", ");
-    if (known?.poster) tiles.push(tile({ image: art(poster(known.poster, name, true), items), title: name, note, href: pagePath(known) }));
+    if (known?.poster) tiles.push(tile({ image: art(poster(known.poster, depicted(known.poster, catalogue) ?? name, true), items), title: name, note, href: pagePath(known) }));
     else names.push(`<li>${known ? `<a href="${e(pagePath(known))}">${e(name)}${flag(items)}</a>` : `${e(name)}${flag(items, true)}`}</li>`);
   }
   return `<section>${gallery(tiles, names)}</section>`;
@@ -227,8 +246,7 @@ function looks(row, catalogue) {
 
 // Unfurlers crop to a landscape frame and would take the middle out of a
 // portrait poster, so they get the card made from it when it was reviewed.
-function preview(row) {
-  const alt = `Poster for ${row.title}`;
+function preview(row, alt = `Poster for ${row.title}`) {
   return row.card ? { path: blobPath(row.card), width: 1200, height: 630, alt }
     : row.poster ? { path: blobPath(row.poster), width: row.poster_width, height: row.poster_height, alt } : SHOWCASE;
 }
@@ -240,22 +258,25 @@ async function listingPage(ctx, row) {
   const shelf = known?.shelf_slug ? known : null;
   const totals = [["like", row.likes], ["favorite", row.favorites], ["install", row.installs]]
     .filter(([, n]) => n).map(([word, n]) => `${n} ${word}${n === 1 ? "" : "s"}`).join(" · ");
-  const alt = `Poster for ${row.title}`, items = JSON.parse(row.items);
+  const alt = depicted(cover, catalogue) ?? `Poster for ${row.title}`, items = JSON.parse(row.items);
+  const about = aboutOf(row), whole = row.kind === "collection";
+  const said = about ? `<p>${e(about.about)}</p>${about.note ? `<p class="dim">${e(ABOUT.notes[about.note])}</p>` : ""}` : "";
   const given = row.kind === "screensaver" && playable(items[0]) ? PLAY[items[0].shader] : null;
   const play = given ? `<button class="primary" hidden data-play="/play/${given.piece}.json" data-title="${e(row.title)}"${
     items[0].preset && items[0].preset !== "*" ? ` data-look="${e(items[0].preset)}"` : ""}${
     given.features ? ` data-features="${given.features.join(" ")}"` : ""}>Play${given.bytes ? ` · ${Math.round(given.bytes / 1e6)} MB` : ""}</button>` : "";
-  const main = `<article${cover ? ` class="share${row.kind === "collection" ? " lead" : ""}"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
+  const main = `<article${cover ? ` class="share${whole ? " lead" : ""}"><div>${art(poster(cover, alt), items, true)}</div>` : ">"}<div class="facts">
 ${shelf ? `<p><a href="${e(pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }))}">${e(shelf.shelf_title)}</a></p>
 ` : ""}<h1>${e(row.title)}</h1><p class="dim">By <a href="${e(authorPath(row.owner))}">${e(by(row))}</a></p>
-${row.summary ? `<p>${e(row.summary)}</p>` : ""}${row.kind === "screensaver" ? looks(row, catalogue) : ""}${totals ? `<p class="dim">${totals}</p>` : ""}
+${row.summary ? `<p>${e(row.summary)}</p>` : ""}${whole ? "" : said + looks(row, catalogue)}${totals ? `<p class="dim">${totals}</p>` : ""}
 <div class="actions">${play}${open(row.id, !given)}</div>${UNOPENED}
 ${row.license ? `<p class="dim">License: ${e(row.license)}</p>` : ""}${row.built_in ? "" : `<details class="dim"><summary>Report</summary>
 <form method="post" action="/api/v1/reports"><input type="hidden" name="target" value="${e(row.id)}">
 <label>What is wrong? <input type="text" name="reason" required maxlength="1000"></label><button>Send</button></form></details>`}
-</div></article>${row.kind === "collection" ? contents(row, catalogue) : ""}`;
+</div>${whole && said ? `<div class="about">${said}</div>` : ""}</article>${whole ? contents(row, catalogue) : ""}`;
   const up = shelf ? pagePath({ kind: shelf.shelf_kind, owner: shelf.shelf_owner, slug: shelf.shelf_slug }) : row.kind === "collection" ? "/collections" : "/screensavers";
-  return render({ title: row.title, description: blurb(row), path: pagePath(row), picture: preview(row), main,
+  const title = `${row.title}${whole ? `: ${many(row)}` : " screensaver"} for Mac${row.built_in ? "" : ` by ${by(row)}`}`;
+  return render({ title, description: blurb(row), path: pagePath(row), picture: preview(row, alt), main,
     script: `\n<script defer src="/close.js" data-up="${e(up)}"></script>${OPEN_SCRIPT}${given ? `<script type="module" src="/play/player.js"></script>` : ""}`,
     policy: given ? "; connect-src 'self'; worker-src 'self'" : "" });
 }
@@ -319,7 +340,7 @@ async function collectionsPage(ctx, cursor) {
   const ours = cursor ? [] : await builtIn(ctx);
   const catalogue = await shipped(ctx, [...ours, ...rows]);
   return render({
-    title: "Screensaver collections", description: "Sets of screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more.",
+    title: "Screensaver collections for Mac", description: "Sets of screensavers for Mac, drawn live on the GPU: fractals, simulations, 3D captures, gradients and more.",
     path: "/collections", listed: !cursor, css: SHELF_CSS,
     main: `<h1>Collections</h1>${TIERS.map(([tier, title]) => shelf(title, ours.filter((row) => row.tier === tier), catalogue)).join("")}${shelf("Community", rows, catalogue)}${
       next ? `<p><a class="button" href="/collections?cursor=${encodeURIComponent(next)}">More</a></p>` : ""}${cursor ? "" : `<section class="about"><h2>What a collection is</h2>
@@ -350,7 +371,7 @@ async function authorPage(ctx, owner) {
   const total = [count(collections.length, "collection"), count(screensavers.length, "screensaver")].filter(Boolean).join(" and ");
   const alone = owner === "lerping" ? byCollection(await searchShipped(ctx, ""), catalogue).join("")
     : screensavers.length ? `<section><h2>Screensavers</h2>${tiles(screensavers, catalogue)}</section>` : "";
-  return render({ title: name, description: `${total} for Mac by ${name}.`, path: authorPath(owner), css: SEARCH_CSS,
+  return render({ title: `Screensavers by ${name}`, description: `${total} for Mac by ${name}.`, path: authorPath(owner), css: SEARCH_CSS,
     picture: owner === "lerping" ? SHOWCASE : preview(rows[0]),
     main: `<h1>${e(name)}</h1><div class="found">${shelf("Collections", collections, catalogue)}${alone}</div>` });
 }
@@ -368,9 +389,9 @@ async function searchPage(ctx, query) {
   const groups = byCollection(ours, catalogue);
   if (rows.length) groups.push(`<section><h2>Community</h2>${tiles(rows, catalogue, true)}</section>`);
   return render({
-    title: "Screensavers", path: "/screensavers", listed: !q && !here && !cursor, css: SEARCH_CSS,
+    title: "Screensavers for Mac", path: "/screensavers", listed: !q && !here && !cursor, css: SEARCH_CSS,
     description: "Every Lerping@Home screensaver for Mac: landscapes, 3D captures, simulations, fractals, gradients and patterns. Many play right in the browser.",
-    main: `<div><h1>Screensavers</h1>
+    main: `<div><h1>Screensavers</h1>${q || here || cursor ? "" : `<p class="lede">Every screensaver here is drawn live by your Mac instead of playing a video. They are grouped by collection, from landscapes and 3D captures to fractals and printing dots. Many of them also play in this browser, so you can try one before you get the app.</p>`}
 <form class="search" action="/screensavers"><input type="search" name="q" value="${e(q)}" maxlength="80" aria-label="Search">${here ? `<input type="hidden" name="plays" value="browser">` : ""}<button>Search</button></form>
 <nav class="choice" aria-label="Show">${[["All", ""], ["Plays in the browser", "browser"]].map(([name, plays]) =>
       `<a class="button${here === Boolean(plays) ? ` primary" aria-current="true` : ""}" href="${link({ plays })}">${name}</a>`).join("")}</nav></div>
