@@ -50,6 +50,10 @@ After a change to the Worker or to `docs/`, `cd platform && wrangler deploy` is 
 
 Posters are portrait 2:3 JPEGs named for the listing's slug. A listing without one has `"poster": null`, and its page shows the first screensaver in it that has a picture. Posters that are not ours to publish are skipped and named in the output: anything drawn with Minecraft's textures, a capture that `Packaging/release-allowlist.json` keeps out of the release, and a screensaver that can show this Mac's own pictures. A capture's listing has its author and license for a summary.
 
+### What the pages say
+
+`src/about.json` holds the words on every built-in screensaver's and collection's page, by slug. Edit it by hand; it ships with the Worker, so a deploy publishes it and no seeding is needed. The opening sentences are also what a search result and a link preview show. `alt` describes the poster for someone who cannot see it, so look at it again when a poster is drawn again. `note` names one of the lines at the top of the file, for what the download leaves out. The tests fail when a built-in one has no words, or two share them. A community listing shows what its author wrote.
+
 ### The homepage
 
 `/` is a screen playing what is in the built-in collections, over a strip of their posters. `src/pages.js` draws it and `docs/home.js` runs it: the clips take turns, and a poster under the pointer plays its own. Without the script, or for someone who has asked for less motion, it is a still.
