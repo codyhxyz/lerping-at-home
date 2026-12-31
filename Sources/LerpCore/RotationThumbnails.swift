@@ -388,8 +388,9 @@ public final class RotationThumbnails {
                 deliver(job.entry, image)
             }
 
-            // Phase 2 — the GPU, in parallel, a shader at a time.
-            self.render(misses, run: run, deliver: deliver)
+            // Phase 2 — the GPU, in parallel, a shader at a time. One whose
+            // capture is yet to be downloaded would be kept as a black still.
+            self.render(misses.filter { !$0.shader.awaitsPack }, run: run, deliver: deliver)
 
             self.pruneSuperseded(jobs)
             DispatchQueue.main.async {

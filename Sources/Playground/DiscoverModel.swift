@@ -191,7 +191,7 @@ final class DiscoverModel {
         switch step(for: item) {
         case .install(_, let title?): return .button("Install " + title, prominent: true)
         case .install(let path, _) where catalog.awaits(path):
-            return .button("Download " + (LerpPacks.pack(of: path)?.bytes ?? 0).formatted(.byteCount(style: .file)), prominent: true)
+            return .button("Download \(((LerpPacks.pack(of: path)?.bytes ?? 0) + 500_000) / 1_000_000) MB", prominent: true)
         case .install, .download: return .button("Install", prominent: true)
         case .remove: return .button("Remove", prominent: false)
         case .open: return .button("Open", prominent: true)

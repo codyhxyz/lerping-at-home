@@ -1,0 +1,108 @@
+{
+ "splats": {
+  "files": [
+   {
+    "name": "bonsai.lsplat",
+    "sha256": "2aa2b5127b2b80248b02aa795089ea320320d711a8f2dec32993265739f35520",
+    "bytes": 4289589
+   },
+   {
+    "name": "castle.lsplat",
+    "sha256": "6fc2d0e226623a1fb748a7f91298b4b76a938bb03f548cf8b3ffaf1cef215775",
+    "bytes": 10952709
+   },
+   {
+    "name": "fruit-bowl.lsplat",
+    "sha256": "dd33863399089ff3f1d77aaea49606dfe480eaf93b16f98d130599b0aa91eb6e",
+    "bytes": 17104906
+   },
+   {
+    "name": "grape.lsplat",
+    "sha256": "02300a7a155f6926ccfc670ccef523f9815967ea58e95c92894de1dc03716969",
+    "bytes": 7051066
+   },
+   {
+    "name": "medinet-habu.lsplat",
+    "sha256": "bb38d1bcba45782e96bd28454b9b1f2f20d5054de543d0734709f2c2b6c05101",
+    "bytes": 62114744
+   },
+   {
+    "name": "owl.lsplat",
+    "sha256": "a291ec4b829f212e809a387050488e24f64cbc5eb3e464da9e4de321163259b9",
+    "bytes": 15334829
+   },
+   {
+    "name": "quartz-crystal.lsplat",
+    "sha256": "38ea0ce58cdd05f7d377d268b0c442600673afe485c21cdf36faf54bd0770d7d",
+    "bytes": 50888488
+   },
+   {
+    "name": "saka-shrine.lsplat",
+    "sha256": "28d79fdfe74c320ba0bda5f51fe0f3ace883637c65efcf683e6132211e486458",
+    "bytes": 65214407
+   },
+   {
+    "name": "sefer-torah.lsplat",
+    "sha256": "346f86e6975ad9820ff9a3360ed3fe8900243b8b0a161b863a476c2e92cff7a6",
+    "bytes": 23094131
+   },
+   {
+    "name": "shenley-church.lsplat",
+    "sha256": "224ba084a2a9b4caeb84e78eefad9dbace78567a7ac1c05483bbbd1741437256",
+    "bytes": 60164568
+   },
+   {
+    "name": "strawberry.lsplat",
+    "sha256": "52e305f4aaa53c51fc498c3449d6d1c0f442998be6789ed103dfbeae65bd4e0e",
+    "bytes": 32636538
+   },
+   {
+    "name": "tiny-planet.lsplat",
+    "sha256": "5c5de8a6be6764d0cb8eaaf1ff9ceb358aa27d8a4e82cd1a5cbc09f9e356cc7a",
+    "bytes": 96127545
+   },
+   {
+    "name": "triceratops.lsplat",
+    "sha256": "15c7a34f87fc7a4067fd78f481da893be28e5476dbbcbe4434c16c6a351be989",
+    "bytes": 12553888
+   },
+   {
+    "name": "trogir-square.lsplat",
+    "sha256": "7ddca3e7271b0128e361e39384b4a95d52738562a39c1b6b633311d83828eff2",
+    "bytes": 76939938
+   },
+   {
+    "name": "vanadinite.lsplat",
+    "sha256": "e8fe0095f79527659d493d63c0376d83920175622869bd924728464f7514c47e",
+    "bytes": 20813181
+   },
+   {
+    "name": "vesta.lsplat",
+    "sha256": "f1f96ef9d2f4fd1d009af1c47f8d79f1d5c05317a1d5d529323711279be28b97",
+    "bytes": 104487745
+   },
+   {
+    "name": "paths.tar",
+    "sha256": "4e33865589c7551543229be8d1ac192590e05e165b7e2bfc5f2ae1deb3f79287",
+    "bytes": 10240,
+    "unpacked": 1559
+   }
+  ]
+ },
+ "simready": {
+  "files": [
+   {
+    "name": "textures.tar",
+    "sha256": "9af16a804d042a44c4fd952cfac02a0927b31464d9c88342993fd9686ada1a68",
+    "bytes": 242708480,
+    "unpacked": 242372920
+   },
+   {
+    "name": "objects.tar",
+    "sha256": "1361d937900041b6a5d5b134e6347cf2891473c82917ab6381369745a55490b4",
+    "bytes": 65976320,
+    "unpacked": 65864015
+   }
+  ]
+ }
+}
