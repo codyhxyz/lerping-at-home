@@ -408,12 +408,10 @@ final class HeadPoseFilter: @unchecked Sendable {
 final class HeadTracker {
     /// The eye to render with: sample it once per drawn frame.
     let pose = HeadPoseFilter()
-    /// The camera's name, once it is streaming; empty until then.
-    private(set) var cameraName = ""
+    /// The camera has started; until then a failure is one to start.
+    private(set) var isStreaming = false
     /// The pose's scale in millimetres, once a face has been seen.
     private(set) var geometry: ViewingGeometry?
-    /// The camera is streaming (`cameraName` is set).
-    var onStarted: (() -> Void)?
     /// It stopped by itself — refused, unplugged, the model would not load.
     var onFailure: ((String) -> Void)?
 
@@ -449,10 +447,7 @@ final class HeadTracker {
 
     func start() throws {
         page.onFrame = { [weak self] frame in self?.received(frame) }
-        page.onStarted = { [weak self] name in
-            self?.cameraName = name
-            self?.onStarted?()
-        }
+        page.onStarted = { [weak self] _ in self?.isStreaming = true }
         page.onFailure = { [weak self] why in self?.onFailure?(why) }
         try page.start()
         if let device = AVCaptureDevice.systemPreferredCamera ?? AVCaptureDevice.default(for: .video) {

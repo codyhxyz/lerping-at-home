@@ -1,7 +1,8 @@
 import AppKit
 
 /// Small pills on the player bar, one for each live input that is feeding the
-/// render right now: system audio, head tracking, hands, MIDI.
+/// render right now: system audio, hands, MIDI. What moves the view is a
+/// choice, not a switch, and has a control of its own (`ViewInput`).
 ///
 /// These inputs are switched on from the Shader menu, and until now the only
 /// sign one was running was a status message, which the next compile wrote
@@ -12,7 +13,7 @@ import AppKit
 final class InputChips: NSStackView {
 
     enum Input: String, CaseIterable {
-        case audio, head, hands, midi
+        case audio, hands, midi
     }
 
     /// Clicked: turn `input` off, or for MIDI show its menu under `chip`.
@@ -87,6 +88,8 @@ private final class InputChip: PlayerPill {
     init(_ input: InputChips.Input) {
         self.input = input
         super.init(frame: .zero)
+        setContentCompressionResistancePriority(.defaultLow, for: .horizontal)
+        widthAnchor.constraint(greaterThanOrEqualToConstant: PlayerStyle.height).isActive = true
         setAccessibilityIdentifier("input:\(input.rawValue)")
         restyle()
     }
@@ -105,7 +108,6 @@ private final class InputChip: PlayerPill {
     private var symbol: String {
         switch input {
         case .audio: "speaker.wave.2.fill"
-        case .head: "person.fill.viewfinder"
         case .hands: "hand.raised.fill"
         case .midi: "pianokeys"
         }
@@ -152,7 +154,9 @@ private final class InputChip: PlayerPill {
     }
 
     override func draw(_ dirtyRect: NSRect) {
-        var x: CGFloat = 10
+        // Only the symbol in a bar too narrow for the rest.
+        let fits = bounds.width >= intrinsicContentSize.width
+        var x: CGFloat = fits ? 10 : (bounds.width - 13) / 2
         let color = hovered ? EditorTheme.text : tint
         let configuration = NSImage.SymbolConfiguration(pointSize: 10, weight: .semibold)
             .applying(.init(paletteColors: [color]))
@@ -165,6 +169,7 @@ private final class InputChip: PlayerPill {
                                   width: size.width, height: size.height),
                        from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         }
+        guard fits else { return }
         x += 13 + 5
         let label = text
         let labelSize = label.size()

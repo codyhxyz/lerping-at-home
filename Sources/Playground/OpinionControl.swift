@@ -86,8 +86,6 @@ private final class OpinionButton: PlayerPill {
         self.word = word
         super.init(frame: .zero)
         toolTip = word
-        // The family draws no focus ring, but its others all have a menu item.
-        focusRingType = .exterior
         setAccessibilityRole(.checkBox)
         show(isOn: false, count: 0)
     }
@@ -130,10 +128,5 @@ private final class OpinionButton: PlayerPill {
                              width: icon.size.width, height: icon.size.height),
                   from: .zero, operation: .sourceOver, fraction: 1, respectFlipped: true, hints: nil)
         if let number { number.draw(at: NSPoint(x: 26, y: (bounds.height - number.size().height) / 2)) }
-    }
-
-    override var focusRingMaskBounds: NSRect { bounds }
-    override func drawFocusRingMask() {
-        NSBezierPath(roundedRect: bounds, xRadius: PlayerStyle.height / 2, yRadius: PlayerStyle.height / 2).fill()
     }
 }

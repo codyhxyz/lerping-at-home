@@ -1,4 +1,4 @@
-// Shader › Track Head with Camera: the camera into MediaPipe Face Landmarker,
+// Shader › Move View With › Head Tracking: the camera into MediaPipe Face Landmarker,
 // and only numbers back to the app (FaceLandmarks.swift). Nothing is drawn.
 // The same camera loop as hand-tracking.js: requestVideoFrameCallback, one
 // frame in flight, frames as ImageBitmaps to a worker.
