@@ -206,7 +206,7 @@ public struct LerpShader: Sendable {
                 #endif
             }
             if word == LerpMinecraft.requirement, !LerpMinecraft.isInstalled { return false }
-            if word == LerpSimReady.requirement, !LerpSimReady.isInstalled { return false }
+            if word == LerpSimReady.requirement, !LerpSimReady.isInstalled, LerpPacks.catalog[word] == nil { return false }
             if word == LerpMinecraft.mobsRequirement, !LerpMinecraft.hasMobs { return false }
         }
         return true
@@ -507,8 +507,9 @@ public final class ShaderLibrary: @unchecked Sendable {
     /// The shaders in the workspace. Custom shaders with the same file stem
     /// override built-ins. A shader this device cannot run (`// lerp-requires:`)
     /// is left out, judged on whichever file won the shadowing, and so is one
-    /// whose collection is not `installed`: to every caller it is not there.
-    public func discover() -> [LerpShader] { discoverAll().installed(in: installed) }
+    /// whose collection is not `installed`, or not downloaded yet: to every
+    /// caller it is not there.
+    public func discover() -> [LerpShader] { discoverAll().installed(in: installed).filter { !$0.awaitsPack } }
 
     /// Every shader this device can run, installed or not. For the Collections
     /// UI, which has to show what could be installed; anything about what plays

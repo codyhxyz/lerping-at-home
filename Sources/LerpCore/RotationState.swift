@@ -226,7 +226,7 @@ public struct LerpRotationState: Equatable, Sendable {
     /// collections all of them are; with no record at all, which lasts until the
     /// first-launch window is answered, nothing was chosen.
     public func hasInstalled(_ id: LerpCollectionID, in catalog: LerpCollectionCatalog) -> Bool {
-        collections?.contains(id) ?? (stored && catalog.collection(id) != nil)
+        !catalog.awaits(id) && (collections?.contains(id) ?? (stored && catalog.collection(id) != nil))
     }
 
     /// Settles for all there is, which is what plays when nothing was chosen.

@@ -57,8 +57,10 @@ public enum AssetSafety {
         return data
     }
 
-    /// Larger local assets must be a catalogued checkout capture or a regular
-    /// file sealed in this app/saver's own code signature. A bare external URL
+    /// Larger local assets must be a catalogued checkout capture, a regular
+    /// file sealed in this app/saver's own code signature, one of a pack the app
+    /// named by digest, or a photo the user turned into splats on this Mac, which
+    /// is 1.18 million of them. A bare external URL
     /// cannot claim checkout provenance, even if its basename matches.
     static func readSplatFile(_ location: LerpSplatAssets.Location, isPath: Bool = false) throws -> (Data, AssetSafetyLimits) {
         let url = location.url
@@ -94,7 +96,9 @@ public enum AssetSafety {
         }
         #endif
         let limits: AssetSafetyLimits
-        if location.cataloguedCheckout, url.resolvingSymlinksInPath().path == url.path,
+        if LerpPacks.vouches(for: url) || LerpSplatAssets.isUsersOwn(url) {
+            limits = .bundledLegacy
+        } else if location.cataloguedCheckout, url.resolvingSymlinksInPath().path == url.path,
            (try? url.resourceValues(forKeys: [.isRegularFileKey]))?.isRegularFile == true {
             limits = .bundledLegacy
         } else {

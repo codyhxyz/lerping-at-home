@@ -258,9 +258,11 @@ public struct LerpInstalledCollections: Equatable, Sendable {
 
     /// Every shelf this build knows — including one with nothing on it today,
     /// such as Minecraft before the game is there — and every download.
+    /// Not one that is still to be downloaded: that is not on disk.
     static func everything(in catalog: LerpCollectionCatalog) -> LerpInstalledCollections {
         catalog.downloads.reduce(LerpInstalledCollections(Dictionary(
-            uniqueKeysWithValues: LerpShaderCategory.shelves.map { (LerpCollection.builtInID(shelf: $0).description, []) }
+            uniqueKeysWithValues: LerpShaderCategory.shelves.map(LerpCollection.builtInID(shelf:))
+                .filter { !catalog.awaits($0) }.map { ($0.description, []) }
         ))) { $0.adding($1) }
     }
 

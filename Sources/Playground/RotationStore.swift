@@ -64,6 +64,7 @@ enum RotationStore {
     /// `object` of a `changedElsewhere` that is about shader files on disk, which
     /// can change without the record: an update, or a removed download's folder.
     static let filesChanged = "files"
+    static func filesDidChange() { NotificationCenter.default.post(name: changedElsewhere, object: filesChanged) }
 
     private static func update<Result>(_ defaults: UserDefaults?,
                                        _ change: (inout LerpRotationState) throws -> Result) throws -> Result {

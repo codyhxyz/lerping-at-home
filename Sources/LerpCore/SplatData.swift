@@ -954,7 +954,8 @@ enum LerpSplatError: Error, CustomStringConvertible {
 }
 
 /// Where captures are found, and the decoded ones kept. The installed saver
-/// reads `Resources/Splats` in its bundle; a development host also reads
+/// reads `Resources/Splats` in its bundle, or the pack the released app
+/// downloaded (`LerpPacks`); a development host also reads
 /// `build/splats` beside whichever `Sources/Shaders` it was pointed at.
 /// Every host also reads the user's own captures — the photos `make
 /// photo-window` turns into splats — from `~/Library/Application
@@ -965,6 +966,12 @@ public enum LerpSplatAssets {
     /// `~/Library/Application Support/Lerping/Splats` (sandbox home first).
     public static func userDirectories() -> [URL] {
         LerpFileLocations.homeDirectories(appending: "Library/Application Support/Lerping/Splats")
+    }
+
+    static func isUsersOwn(_ file: URL) -> Bool {
+        let folder = file.standardizedFileURL.deletingLastPathComponent()
+        return file.resolvingSymlinksInPath().path == file.standardizedFileURL.path
+            && userDirectories().contains { $0.standardizedFileURL == folder }
     }
 
     struct Location {
@@ -1052,9 +1059,18 @@ public enum LerpSplatAssets {
                 && ["app", "saver"].contains(contents.deletingLastPathComponent().pathExtension)
             #endif
         }.map { Location.external($0.appendingPathComponent(filename)) }
+        let packed = LerpPacks.folders(of: "splats").map { Location.external($0.appendingPathComponent(filename)) }
         let user = userDirectories().map { Location.external($0.appendingPathComponent(filename)) }
-        return (bundled + dirs.map { $0.location(name, suffix: ext) } + user)
+        return (bundled + packed + dirs.map { $0.location(name, suffix: ext) } + user)
             .first { FileManager.default.fileExists(atPath: $0.url.path) }
+    }
+
+    /// The pack they are in arrived or went (`LerpPacks`).
+    static func forget() {
+        lock.lock(); defer { lock.unlock() }
+        failed = []
+        cache = [:]
+        recent = []
     }
 
     static func prefetch(_ name: String, device: MTLDevice) {

@@ -84,11 +84,14 @@ final class DiscoverModel {
 
     private let library: ShaderLibrary
     private let defaults: UserDefaults?
+    private let packs: LerpPackStore
     private var progress: [Community.ListingID: Double] = [:]
+    private var fetches: [LerpCollectionID: Task<Void, Never>] = [:]
     private var problems: [Community.ListingID: String] = [:]
     private var read: (catalog: LerpCollectionCatalog, state: LerpRotationState)?
 
-    init(library: ShaderLibrary, defaults: UserDefaults?, community: any CommunityService) {
+    init(library: ShaderLibrary, defaults: UserDefaults?, community: any CommunityService, packs: LerpPackStore = .live) {
+        self.packs = packs
         self.library = library
         self.defaults = defaults
         self.community = community
@@ -157,7 +160,7 @@ final class DiscoverModel {
         !item.id.isBuiltInScreensaver && now.state.hasInstalled(item.id.path, in: catalog)
     }
 
-    func isInWorkspace(_ shader: LerpShader) -> Bool { now.state.collections?.isInstalled(shader) ?? true }
+    func isInWorkspace(_ shader: LerpShader) -> Bool { !shader.awaitsPack && now.state.collections?.isInstalled(shader) ?? true }
 
     // MARK: The one button
 
@@ -184,9 +187,11 @@ final class DiscoverModel {
     }
 
     func control(for item: DiscoverItem) -> CollectionControlView.Value {
-        if let done = progress[item.id] { return .progress(done) }
+        if let done = progress[item.id] { return .progress(done, stops: fetches[item.id.path] != nil) }
         switch step(for: item) {
         case .install(_, let title?): return .button("Install " + title, prominent: true)
+        case .install(let path, _) where catalog.awaits(path):
+            return .button("Download " + (LerpPacks.pack(of: path)?.bytes ?? 0).formatted(.byteCount(style: .file)), prominent: true)
         case .install, .download: return .button("Install", prominent: true)
         case .remove: return .button("Remove", prominent: false)
         case .open: return .button("Open", prominent: true)
@@ -201,12 +206,12 @@ final class DiscoverModel {
     func forgetProblems() { problems = [:] }
 
     func press(_ item: DiscoverItem) {
-        guard progress[item.id] == nil else { return }
+        guard progress[item.id] == nil else { return stop(item.id.path) }
         problems[item.id] = nil
         switch step(for: item) {
         case .none: break
         case .open(let look): onOpen?(look)
-        case .install(let path, _): attempt(item.id) { try RotationStore.install(path, catalog: library.catalog(), defaults: defaults) }
+        case .install(let path, _): install(path, for: item.id)
         case .remove:
             attempt(item.id) {
                 if item.id.path.isBuiltIn {
@@ -214,9 +219,97 @@ final class DiscoverModel {
                 } else {
                     try community.remove(item.id.path)
                 }
+                try dropPacks()
             }
         case .download(let listing): download(listing)
         }
+    }
+
+    // MARK: Packs
+
+    /// Now, or once what the collection draws from is here.
+    private func install(_ path: LerpCollectionID, for id: Community.ListingID) {
+        let install = { [library, defaults] in try RotationStore.install(path, catalog: library.catalog(), defaults: defaults) }
+        guard catalog.awaits(path) else { return attempt(id, install) }
+        fetch(path, for: id) { [weak self] in self?.attempt(id, install) }
+    }
+
+    private func fetch(_ path: LerpCollectionID, for id: Community.ListingID, then done: (() -> Void)? = nil) {
+        guard fetches[path] == nil, let pack = LerpPacks.pack(of: path) else { return }
+        progress[id] = 0
+        fetches[path] = Task { [packs] in
+            var problem: Error?
+            do {
+                try await packs.fetch(pack, for: path.slug) { fraction in
+                    Task { @MainActor [weak self] in
+                        // A percent at a time.
+                        guard let self, let shown = progress[id], fraction >= shown + 0.01 else { return }
+                        progress[id] = fraction
+                        post()
+                    }
+                }
+            } catch { problem = error }
+            // Stopped: whoever did that has seen to the rest.
+            guard !Task.isCancelled else { return }
+            fetches[path] = nil
+            progress[id] = nil
+            if let problem { problems[id] = problem.localizedDescription }
+            RotationStore.filesDidChange()
+            if problem == nil { done?() }
+            post()
+        }
+        post()
+    }
+
+    private func stop(_ path: LerpCollectionID) {
+        guard let task = fetches.removeValue(forKey: path) else { return }
+        progress[Community.ListingID(.collection, path)] = nil
+        task.cancel()
+        Task { [packs] in
+            await task.value
+            // Pressed again already: what has arrived is wanted after all.
+            guard fetches[path] == nil else { return }
+            do { try packs.abandon(path.slug) } catch { problems[Community.ListingID(.collection, path)] = error.localizedDescription }
+            post()
+        }
+        post()
+    }
+
+    /// Goes on with what was under way when the app quit, and fetches what an
+    /// installed collection has not got, or has an older version of.
+    func resumePacks() {
+        let unfinished = Set(packs.unfinished())
+        for item in collections where item.id.path.isBuiltIn {
+            let path = item.id.path
+            guard let pack = LerpPacks.pack(of: path) else { continue }
+            let chosen = now.state.collections?.contains(path) ?? false
+            if LerpPacks.isHere(path) {
+                if chosen || now.state.collections == nil, !LerpPacks.isCurrent(path) { fetch(path, for: item.id) }
+            } else if unfinished.contains(path.slug) {
+                install(path, for: item.id)
+            } else if chosen || needs(pack, path) {
+                fetch(path, for: item.id)
+            }
+        }
+    }
+
+    /// Whether something in the workspace, a download's look among them, is
+    /// drawn from this pack.
+    private func needs(_ pack: LerpPack, _ path: LerpCollectionID) -> Bool {
+        guard let installed = now.state.collections else { return false }
+        return catalog.shaders.contains { $0.pack == path && !$0.isBuiltIn && installed.isInstalled($0)
+            || $0.pack == path && installed.names($0.name) }
+    }
+
+    /// Deletes what nothing in the workspace is drawn from any more.
+    private func dropPacks() throws {
+        read = nil
+        for path in catalog.collections.map(\.id) where path.isBuiltIn {
+            guard let pack = LerpPacks.pack(of: path), LerpPacks.isHere(path),
+                  now.state.collections?.contains(path) == false, !needs(pack, path) else { continue }
+            try packs.remove(path.slug)
+        }
+        RotationStore.filesDidChange()
     }
 
     private func attempt(_ id: Community.ListingID, _ change: () throws -> Void) {
@@ -235,6 +328,8 @@ final class DiscoverModel {
                 }
                 let missing = community.leftOut(of: listing.id.path).map(\.title)
                 if !missing.isEmpty { problems[listing.id] = "Not in this version: " + missing.formatted() }
+                read = nil
+                resumePacks()
             } catch { problems[listing.id] = error.localizedDescription }
             progress[listing.id] = nil
             post()

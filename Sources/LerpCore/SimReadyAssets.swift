@@ -5,7 +5,8 @@ import simd
 // NVIDIA SimReady objects as `scripts/simready-convert.py` packs them: meshes
 // (NAME.simr), their ASTC maps (textures/HASH.ltex) and recorded physics
 // (SPILL.simt). `make simready` writes them to build/simready, the saver
-// carries them in Resources/SimReady, and a look that draws them says
+// carries them in Resources/SimReady, the released app downloads them
+// (`LerpPacks`), and a look that draws them says
 //
 //     // lerp-requires: simready
 //
@@ -20,7 +21,7 @@ public enum LerpSimReady {
     static func directory() -> URL? {
         lock.lock(); defer { lock.unlock() }
         if let found { return found }
-        var candidates = LerpBundleResources.directories(named: bundledFolder) + sourceDirectories
+        var candidates = LerpBundleResources.directories(named: bundledFolder) + LerpPacks.folders(of: requirement) + sourceDirectories
         if let repo = ShaderLocations.repoShaderDirectory() { candidates.append(packed(beside: repo)) }
         found = candidates.first {
             FileManager.default.fileExists(atPath: $0.appendingPathComponent("marbles.simt").path)
@@ -29,6 +30,12 @@ public enum LerpSimReady {
     }
 
     public static var isInstalled: Bool { directory() != nil }
+
+    /// The pack they are in arrived or went (`LerpPacks`).
+    static func forget() {
+        lock.withLock { found = nil }
+        SimReadyCast.forget()
+    }
 
     /// Called by `ShaderLibrary` with its source-tree search URLs.
     static func addSourceRoots(_ shaderDirectories: [URL]) {
@@ -241,6 +248,8 @@ final class SimReadyCast {
 
     private static let lock = NSLock()
     nonisolated(unsafe) private static var kept: [(key: String, cast: SimReadyCast?)] = []
+
+    static func forget() { lock.withLock { kept = [] } }
 
     /// The cast of these names, loading it here if nobody has. nil when it
     /// cannot be read, which is logged once.

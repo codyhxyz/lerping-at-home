@@ -265,7 +265,7 @@ public final class CollectionControlView: NSView {
         case none
         case button(String, prominent: Bool)
         /// 0 to 1.
-        case progress(Double)
+        case progress(Double, stops: Bool = false)
     }
 
     public var value = Value.none { didSet { if value != oldValue { update() } } }
@@ -285,9 +285,17 @@ public final class CollectionControlView: NSView {
 
     private let button = Button()
     private let bar = NSProgressIndicator()
+    private let stop = NSButton()
 
     public override init(frame: NSRect) {
         super.init(frame: frame)
+        stop.image = NSImage(systemSymbolName: "xmark.circle.fill", accessibilityDescription: "Stop")
+        stop.isBordered = false
+        stop.contentTintColor = .secondaryLabelColor
+        stop.toolTip = "Stop"
+        stop.target = self
+        stop.action = #selector(pressed)
+        addSubview(stop)
         Chrome.configure(button, title: "", target: self, action: #selector(pressed))
         button.controlSize = .regular
         button.font = .systemFont(ofSize: 13)
@@ -309,6 +317,7 @@ public final class CollectionControlView: NSView {
     private func update() {
         button.isHidden = true
         bar.isHidden = true
+        stop.isHidden = true
         switch value {
         case .none: break
         case .button(let title, let prominent):
@@ -316,8 +325,9 @@ public final class CollectionControlView: NSView {
             button.title = title
             button.bezelColor = prominent ? .controlAccentColor : nil
             button.setAccessibilityLabel(subject.isEmpty || title.hasSuffix(subject) ? title : title + " " + subject)
-        case .progress(let done):
+        case .progress(let done, let stops):
             bar.isHidden = false
+            stop.isHidden = !stops
             bar.doubleValue = done
             bar.setAccessibilityLabel(subject)
         }
@@ -344,8 +354,10 @@ public final class CollectionControlView: NSView {
         for control in [button, bar] as [NSView] {
             let height = control === button ? min(bounds.height, button.intrinsicContentSize.height) : 16
             control.frame = control.frame(forAlignmentRect: NSRect(
-                x: 0, y: ((bounds.height - height) / 2).rounded(), width: min(width, bounds.width), height: height))
+                x: 0, y: ((bounds.height - height) / 2).rounded(),
+                width: min(width, bounds.width) - (control === bar && !stop.isHidden ? 22 : 0), height: height))
         }
+        stop.frame = NSRect(x: min(width, bounds.width) - 18, y: ((bounds.height - 18) / 2).rounded(), width: 18, height: 18)
     }
 
     func press() { if !button.isHidden { button.performClick(nil) } }
