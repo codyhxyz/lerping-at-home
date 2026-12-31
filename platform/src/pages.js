@@ -327,7 +327,7 @@ ${masthead}
 <section class="get" id="get"><h2>Get the app</h2>
 <p>More than 90 screensavers, free. You choose which ones play.</p>
 <a class="button primary" href="${SOURCE}/releases/latest/download/LerpPlayground.dmg">Download for Mac</a>
-<p class="dim">Needs macOS 14 or later and Apple silicon. About 700 MB.</p>
+<p class="dim">Needs macOS 14 or later and Apple silicon. 77 MB.</p>
 <ul>
 <li>On a phone, or want to look first? <a href="/screensavers?plays=browser">Play some in your browser</a></li>
 <li>Want to change the code? <a href="${SOURCE}#install">Build it from GitHub</a></li>
