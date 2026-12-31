@@ -2,7 +2,8 @@
 """Collect what the iOS app ships into one folder: shaders, captures, pictures.
 
 Only what Packaging/release-allowlist.json lets a release carry, less the
-looks that need this Mac (Minecraft's textures, the critter's day ledger).
+looks that need this Mac (Minecraft's textures, the critter's day ledger) and
+the SimReady objects, which are too much to download to a phone.
 
 Captures go in at the quality they were published at or not at all: one over
 MAX_SPLATS is left out and named, never thinned.
@@ -48,7 +49,7 @@ def main(out, splats, images):
             shutil.copy2(archive, out / "Splats")
             for keys in splats.glob(f"{capture}.path.json"):
                 shutil.copy2(keys, out / "Splats")
-        elif path.stem not in licensed or path.stem in MAC_ONLY or "minecraft" in directive(source, "lerp-requires"):
+        elif path.stem not in licensed or path.stem in MAC_ONLY or {"minecraft", "simready"} & set(directive(source, "lerp-requires").split()):
             continue
         shutil.copy2(path, out / "Shaders")
         shipped += 1

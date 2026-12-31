@@ -16,12 +16,13 @@ PREVIEW    := $(wildcard Sources/Preview/*.swift) $(COMMUNITY) \
 PLAYGROUND := $(wildcard Sources/Playground/*.swift)
 SHADERS    := $(wildcard Sources/Shaders/*.metal)
 
-# Build the usual saver (with captured Windows and the local Pulse agent), or
-# use `make saver-build MODULES=core` for a lean bundle with no captures.
+# Build the usual saver (with splat captures, NVIDIA's SimReady objects and the
+# local Pulse agent), or
+# use `make saver-build MODULES=core` for a lean bundle with neither.
 # `make local-modules MODULES="core minecraft photo-window"` prepares Minecraft
 # assets and/or the SHARP tools on this Mac without touching any installed app.
-MODULES ?= core splats pulse
-MODULE_NAMES := core splats pulse minecraft photo-window
+MODULES ?= core splats simready pulse
+MODULE_NAMES := core splats simready pulse minecraft photo-window
 ifneq ($(filter-out $(MODULE_NAMES),$(MODULES)),)
 $(error Unknown MODULES: $(filter-out $(MODULE_NAMES),$(MODULES)); choose from $(MODULE_NAMES))
 endif
@@ -29,7 +30,9 @@ ifeq ($(filter core,$(MODULES)),)
 $(error MODULES must include core)
 endif
 WITH_SPLATS := $(if $(filter splats,$(MODULES)),splats)
-BUNDLED_SHADERS := $(if $(WITH_SPLATS),$(SHADERS),$(filter-out Sources/Shaders/splat-%.metal,$(SHADERS)))
+WITH_SIMREADY := $(if $(filter simready,$(MODULES)),simready)
+BUNDLED_SHADERS := $(filter-out $(if $(WITH_SPLATS),,Sources/Shaders/splat-%.metal) \
+                                $(if $(WITH_SIMREADY),,Sources/Shaders/simready-%.metal),$(SHADERS))
 # The `critter` look's 3D models. The saver bundle ships them in
 # Resources/Critter; the playground and LerpPreview read them from
 # Sources/Critter in the checkout (CritterAssets in CritterScene.swift).
@@ -228,7 +231,7 @@ endef
 # The version people see, written once: project.yml. A release stamps `v` and this.
 VERSION := $(shell sed -n 's/.*MARKETING_VERSION: "\(.*\)"/\1/p' project.yml)
 
-.PHONY: splats images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
+.PHONY: splats simready images minecraft depth-window photo-window photo-window-setup local-modules all preview playground playground-build saver saver-build midi-deps \
         verify-rotation community-test platform-seed platform-hover platform-play pulse uninstall-pulse \
         install install-example install-playground uninstall-playground mac-pack mac-project clean \
         FORCE
@@ -389,6 +392,20 @@ splats: $(SPLAT_STAMP)
 
 $(SPLAT_STAMP): Sources/Splats/captures.json scripts/splat-convert.py
 	python3 -I scripts/splat-convert.py all
+	@touch $@
+
+# NVIDIA's SimReady objects (Sources/SimReady/assets.json): meshes with real
+# materials, masses and friction. 7 GB of sources, so they are not in git:
+# `simready` downloads them once into the main checkout's build/simready-src,
+# packs them into build/simready for SimReadyAssets.swift, and drops them in
+# MuJoCo for the looks where they fall. Needs uv, and network the first time.
+SIMREADY_OUT := $(BUILD)/simready
+SIMREADY_STAMP := $(SIMREADY_OUT)/.stamp
+
+simready: $(SIMREADY_STAMP)
+
+$(SIMREADY_STAMP): Sources/SimReady/assets.json Sources/SimReady/spills.json scripts/simready-convert.py
+	uv run -q --script scripts/simready-convert.py all
 	@touch $@
 
 # Your photo becomes a window: Apple's SHARP turns one photo into 3D Gaussian
@@ -580,7 +597,7 @@ uninstall-pulse:
 	@launchctl bootout gui/$$(id -u)/$(PULSE_LABEL) 2>/dev/null || true
 	rm -f "$(PULSE_PLIST)" "$(PULSE_BIN)" "$(PULSE_BIN).new" "$(PULSE_DIR)/spotapi-bridge.py"
 
-saver-build: $(BUILD)/LerpPreview $(CORE) $(SAVER_SRC) $(BUNDLED_SHADERS) $(CRITTER_MODELS) Sources/Saver/Info.plist LICENSE NOTICE.txt $(WITH_SPLATS) images
+saver-build: $(BUILD)/LerpPreview $(CORE) $(SAVER_SRC) $(BUNDLED_SHADERS) $(CRITTER_MODELS) Sources/Saver/Info.plist LICENSE NOTICE.txt $(WITH_SPLATS) $(WITH_SIMREADY) images
 	@mkdir -p $(SAVER_DIR)/Contents/MacOS $(SAVER_DIR)/Contents/Resources/Shaders \
 		$(SAVER_DIR)/Contents/Resources/Images $(SAVER_DIR)/Contents/Resources/Critter
 	swiftc -O -whole-module-optimization -parse-as-library -emit-object \
@@ -607,6 +624,14 @@ ifeq ($(WITH_SPLATS),splats)
 	cp $(SPLAT_OUT)/*.lsplat $(SPLAT_OUT)/*.path.json $(SAVER_DIR)/Contents/Resources/Splats/
 else
 	rm -f $(SAVER_DIR)/Contents/Resources/Thumbnails/splat-*.heic
+endif
+	rm -rf $(SAVER_DIR)/Contents/Resources/SimReady
+ifeq ($(WITH_SIMREADY),simready)
+	mkdir -p $(SAVER_DIR)/Contents/Resources/SimReady/textures
+	cp $(SIMREADY_OUT)/*.simr $(SIMREADY_OUT)/*.simt $(SIMREADY_OUT)/cast.json $(SAVER_DIR)/Contents/Resources/SimReady/
+	cp $(SIMREADY_OUT)/textures/*.ltex $(SAVER_DIR)/Contents/Resources/SimReady/textures/
+else
+	rm -f $(SAVER_DIR)/Contents/Resources/Thumbnails/simready-*.heic
 endif
 	rm -f $(SAVER_DIR)/Contents/Resources/Images/*.png
 	cp $(IMAGES_OUT)/*.png $(SAVER_DIR)/Contents/Resources/Images/

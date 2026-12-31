@@ -431,6 +431,25 @@ splat-transform (https://github.com/playcanvas/splat-transform), Copyright
 PlayCanvas Ltd., MIT License. No splat-transform code is shipped.
 
 
+NVIDIA SIMREADY ASSETS
+----------------------
+The objects in the SimReady looks (Sources/Shaders/simready-*.metal) are from
+"SimReady Assets" by NVIDIA (nvidia/simready-assets),
+https://huggingface.co/datasets/nvidia/simready-assets, published under the
+Creative Commons Attribution 4.0 International license
+(https://creativecommons.org/licenses/by/4.0/). Sources/SimReady/assets.json
+lists each one used, by the dataset's own name.
+
+Changes made (scripts/simready-convert.py): USD meshes repacked into this
+project's .simr format, moved to stand on the origin, simplified to within
+0.1% of their size or less; textures resized and re-encoded as ASTC; the
+stickers of toys_rubiksCube_a01 moved so that the cube is solved. NVIDIA's
+masses, friction and bounce are used to simulate how the objects fall. The
+objects are not part of this program's source and are not covered by its AGPL
+license; `make simready` downloads them at build time. NVIDIA does not endorse
+this project.
+
+
 LICENSE INTERACTION
 -------------------
 

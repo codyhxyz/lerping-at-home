@@ -472,6 +472,16 @@ in `LerpDataProviders`, and give the shader a matching `// lerp-data:` line.
   overload instead; it defaults to the two-argument form, so providers that
   ignore parameters need no change.
 
+**Objects.** `// lerp-data: simready:<scene>` with `// lerp-requires: simready`
+draws a scene of NVIDIA's SimReady meshes into `texture(1)`; finish it with
+`lerpSimReady(scene, pos.xy, u.resolution, u.exposure)`. To add an object, put
+its dataset name in a set in `Sources/SimReady/assets.json` and run
+`make simready`. To add a scene, write a `SimReadyScene` in
+`SimReadyScenes.swift`: a function from the time, seed and parameters to where
+each object is and how it is lit. Things that fall are simulated ahead of time
+from `Sources/SimReady/spills.json`, and the bake fails if the pile does not
+come to rest.
+
 **Pictures.** `// lerp-data: image:<name>` (`ImageData.swift`) binds a photo
 at `texture(1)` — decoded into Display P3, so returning
 the sample unchanged shows the photo's own pixels — and its 16-bit nearness map

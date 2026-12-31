@@ -40,13 +40,15 @@ original. The table holds only what the files cannot say:
 | Splats | recommended | Real places and objects, captured in 3D. | `splat-castle` |
 | Simulations | recommended | Systems that grow, flow and settle. | `ink-fluid` |
 | Abstract | recommended | Light, glass and moving form. | `prism-caustics` |
+| SimReady | extra | NVIDIA's robot-training objects, dropped, sorted and taken apart. | `simready-spill` |
 | Fractals | extra | Endless detail, slowly explored. | `mandelbulb` |
 | Gradients | extra | Slow washes of color. | `mesh-gradient` |
 | Patterns | extra | Dots, waves and print textures. | `halftone-cmyk` |
 | Minecraft | extra | Worlds drawn with your own copy of the game. | `overworld` |
 
 A collection with no shader that can run on this Mac is not shown (Minecraft
-without the game, Splats in a build without captures). The first cover that can
+without the game, Splats and SimReady in a build without
+their assets). The first cover that can
 run is the one shown.
 
 ## Posters

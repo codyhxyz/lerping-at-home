@@ -1,0 +1,6 @@
+{
+ "marbles":  {"sets": ["marbles"],  "count": 260, "hulls": 0, "spread": 0.20, "height": 0.75, "pour": 7.5, "pull": 1.6, "seed": 1},
+ "bakery":   {"sets": ["bakery"],   "count": 90,  "hulls": 1, "spread": 0.30, "height": 1.20, "pour": 8.0, "pull": 0.8, "seed": 2},
+ "orchard":  {"sets": ["orchard"],  "count": 100, "hulls": 4, "spread": 0.30, "height": 1.20, "pour": 8.0, "pull": 1.2, "seed": 3},
+ "workshop": {"sets": ["workshop"], "count": 64,  "hulls": 6, "spread": 0.34, "height": 1.40, "pour": 8.0, "pull": 0.5, "seed": 4}
+}

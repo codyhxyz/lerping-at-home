@@ -281,7 +281,7 @@ enum CollectionsSelfTest {
         }
         let collections = LerpCollection.builtIn(from: shaders)
         check(collections.map(\.title) == ["Scenes", "Splats", "Simulations", "Abstract",
-                                           "Fractals", "Gradients", "Patterns", "Minecraft"],
+                                           "SimReady", "Fractals", "Gradients", "Patterns", "Minecraft"],
               "table: every collection has shaders, recommended first: \(collections.map(\.title))")
         check(collections.flatMap(\.shaderNames).sorted() == shaders.map(\.name).sorted(),
               "table: every shipped shader is in exactly one collection")
@@ -391,7 +391,7 @@ enum CollectionsSelfTest {
         check(!world.workspace.contains("julia"), "its shaders are not there at all")
         check(world.field.map { Set($0.keys) } == ["lerping/scenes", "lerping/minecraft", "lerping/splats",
                                                    "lerping/simulations", "lerping/abstract", "lerping/gradients",
-                                                   "lerping/patterns"],
+                                                   "lerping/patterns", "lerping/simready"],
               "every other shelf counts as installed, with or without shaders today")
     }
 

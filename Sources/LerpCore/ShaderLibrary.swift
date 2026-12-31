@@ -206,6 +206,7 @@ public struct LerpShader: Sendable {
                 #endif
             }
             if word == LerpMinecraft.requirement, !LerpMinecraft.isInstalled { return false }
+            if word == LerpSimReady.requirement, !LerpSimReady.isInstalled { return false }
             if word == LerpMinecraft.mobsRequirement, !LerpMinecraft.hasMobs { return false }
         }
         return true
@@ -470,6 +471,7 @@ public final class ShaderLibrary: @unchecked Sendable {
         LerpSplatAssets.addSourceRoots(extraSearchURLs)
         LerpImageAssets.addSourceRoots(extraSearchURLs)
         CritterAssets.addSourceRoots(extraSearchURLs)
+        LerpSimReady.addSourceRoots(extraSearchURLs)
     }
 
     /// Which compiler new pipelines go through: `mtl4` or `classic`.

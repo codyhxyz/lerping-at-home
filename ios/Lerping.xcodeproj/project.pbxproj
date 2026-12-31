@@ -7,6 +7,11 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		315EFE404C9DFD68F6228BD4 /* SimReadyAssets.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1195641759EE26AFE7E9607C /* SimReadyAssets.swift */; };
+		77BE89DFB52D1DADF1281866 /* SimReadyData.swift in Sources */ = {isa = PBXBuildFile; fileRef = 561A23896FD180C775A22F06 /* SimReadyData.swift */; };
+		AB8FF4F4610625D083F38EC5 /* SimReadyMetal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57B68EAB4F377E37FE552E31 /* SimReadyMetal.swift */; };
+		E94EDE753DBE1A7CE7CCD2A1 /* SimReadyRenderer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 644FCBD357DF5F473A4B2775 /* SimReadyRenderer.swift */; };
+		8C2C3224DA9E01E183E79DA5 /* SimReadyScenes.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D1AAE6A78866B501F56029A /* SimReadyScenes.swift */; };
 		061D104083C0D04EEE4A960E /* SplatCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 157F56A60CC91AB5537881DB /* SplatCaption.swift */; };
 		0E27CA60589E603FB810C8D8 /* LerpViewer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 724E1FCD6557D21E0589949A /* LerpViewer.swift */; };
 		0ECEC68C58C1392A7E02B20B /* CaptionSchedule.swift in Sources */ = {isa = PBXBuildFile; fileRef = FDB96B017B44D478E8AB0815 /* CaptionSchedule.swift */; };
@@ -117,6 +122,11 @@
 		0FE9958FA81737A7154B52F0 /* ImageData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ImageData.swift; sourceTree = "<group>"; };
 		1019495A48AC2AB1D985C4B9 /* LerpEDR.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpEDR.swift; sourceTree = "<group>"; };
 		12D0113D5C080AA1191F224B /* ShaderCategory.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ShaderCategory.swift; sourceTree = "<group>"; };
+		1195641759EE26AFE7E9607C /* SimReadyAssets.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimReadyAssets.swift; sourceTree = "<group>"; };
+		561A23896FD180C775A22F06 /* SimReadyData.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimReadyData.swift; sourceTree = "<group>"; };
+		57B68EAB4F377E37FE552E31 /* SimReadyMetal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimReadyMetal.swift; sourceTree = "<group>"; };
+		644FCBD357DF5F473A4B2775 /* SimReadyRenderer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimReadyRenderer.swift; sourceTree = "<group>"; };
+		4D1AAE6A78866B501F56029A /* SimReadyScenes.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SimReadyScenes.swift; sourceTree = "<group>"; };
 		157F56A60CC91AB5537881DB /* SplatCaption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SplatCaption.swift; sourceTree = "<group>"; };
 		16D9195C6AD238ADD674F28B /* LerpDefaults.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LerpDefaults.swift; sourceTree = "<group>"; };
 		17B5BF06C60797A167A3AE98 /* LoopExport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LoopExport.swift; sourceTree = "<group>"; };
@@ -300,6 +310,11 @@
 				0E56D6BB48ACEF87F6D835AA /* ShaderParameters.swift */,
 				857768EF545E16A78D3501CE /* ShaderReactions.swift */,
 				25C8D50CFF5399806C452C74 /* Snapshot.swift */,
+				1195641759EE26AFE7E9607C /* SimReadyAssets.swift */,
+				561A23896FD180C775A22F06 /* SimReadyData.swift */,
+				57B68EAB4F377E37FE552E31 /* SimReadyMetal.swift */,
+				644FCBD357DF5F473A4B2775 /* SimReadyRenderer.swift */,
+				4D1AAE6A78866B501F56029A /* SimReadyScenes.swift */,
 				157F56A60CC91AB5537881DB /* SplatCaption.swift */,
 				E718AC89A59D1C2A9276C2D2 /* SplatData.swift */,
 				98D29399B283BB29D8F4E762 /* SplatPath.swift */,
@@ -559,6 +574,11 @@
 				5A5B24745FA0C833D220DAF1 /* ShaderParameters.swift in Sources */,
 				9731E2D18B2F659030A46B77 /* ShaderReactions.swift in Sources */,
 				114F3C7A19F3B695609D96F2 /* Snapshot.swift in Sources */,
+				315EFE404C9DFD68F6228BD4 /* SimReadyAssets.swift in Sources */,
+				77BE89DFB52D1DADF1281866 /* SimReadyData.swift in Sources */,
+				AB8FF4F4610625D083F38EC5 /* SimReadyMetal.swift in Sources */,
+				E94EDE753DBE1A7CE7CCD2A1 /* SimReadyRenderer.swift in Sources */,
+				8C2C3224DA9E01E183E79DA5 /* SimReadyScenes.swift in Sources */,
 				061D104083C0D04EEE4A960E /* SplatCaption.swift in Sources */,
 				46168FEA80367609A7007791 /* SplatData.swift in Sources */,
 				73F6858E6F86C7D9D4EED5CF /* SplatPath.swift in Sources */,

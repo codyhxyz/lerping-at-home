@@ -277,8 +277,8 @@ make playground
   - **The selector** — the toolbar button, `⌘O`, or **View → Library…** —
     is a popover Library of one card per shader, over `Sources/Shaders/` plus
     the custom shader directory, refreshed when files change on disk. Cards sit
-    on eight shelves — **Scenes, Minecraft, Splats, Fractals, Simulations,
-    Abstract, Gradients, Patterns** — each shader naming its own with
+    on nine shelves — **Scenes, Minecraft, Splats, SimReady, Fractals,
+    Simulations, Abstract, Gradients, Patterns** — each shader naming its own with
     `// lerp-category: Scenes`; one that names none (yours, until you add
     the line) goes on **Other**, with the "+" card. ‹ › walk the shelves in the
     same order. A click opens the shader at its cover (the preset its picture
@@ -606,6 +606,27 @@ its parameters and presets wherever the file goes.
 - Protocol and registry: `Sources/LerpCore/DataProvider.swift`. Worked examples:
   `Sources/LerpCore/PipesData.swift` (derive every frame),
   `Sources/LerpCore/LifeData.swift` (bounded history). Details in `PORTING.md`.
+
+### NVIDIA SimReady objects
+
+- The `simready-*` looks draw objects from NVIDIA's
+  [SimReady Assets](https://huggingface.co/datasets/nvidia/simready-assets)
+  (CC BY 4.0), the library robots are trained on: meshes with real materials,
+  masses and friction. **Spill** pours them out and lets them float away,
+  **Weightless** drifts through them, **Flat Lay** squares them up, **Cube**
+  is a Rubik's Cube that solves itself, and **Engine** takes a V12 or a V8 apart.
+- They are meshes, not captures, so they are not splats. `SimReadyRenderer.swift`
+  is a small physically based renderer (soft shadows, ambient occlusion, image
+  based light, 4x antialiasing, depth of field) behind the same provider seam:
+  `// lerp-data: simready:<scene>`, with the scenes in `SimReadyScenes.swift`.
+- **Sensor** on each look shows what a robot's camera is given beside the picture:
+  depth, surface normals, and which object is which.
+- The falling was simulated ahead of time, by MuJoCo from NVIDIA's own masses
+  and friction, and is played back, so a frame is still a function of its time.
+- `make simready` (run by `make saver`) downloads 7 GB of sources once and packs
+  `Sources/SimReady/assets.json` into `build/simready`; it needs
+  [uv](https://docs.astral.sh/uv/). `make saver MODULES="core splats pulse"`
+  leaves them out. The iPad app does not have them.
 
 ### Gaussian splat captures
 

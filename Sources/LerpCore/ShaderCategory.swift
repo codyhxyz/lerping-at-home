@@ -15,8 +15,8 @@ import Foundation
 /// than vanishing or inventing a shelf for one typo.
 public enum LerpShaderCategory {
     /// In selector order.
-    public static let shelves = ["Scenes", "Minecraft", "Splats", "Fractals", "Simulations",
-                                 "Abstract", "Gradients", "Patterns"]
+    public static let shelves = ["Scenes", "Minecraft", "Splats", "SimReady", "Fractals",
+                                 "Simulations", "Abstract", "Gradients", "Patterns"]
     public static let other = "Other"
 
     public static let directive = "lerp-category:"
@@ -62,10 +62,10 @@ extension LerpShader {
         return LerpShelf(key: category, title: category)
     }
 
-    /// The name on its card. The `splat-` prefix identifies the capture
-    /// format, not the subject in the window, so leave it off the card.
+    /// The name on its card. The `splat-` and `simready-` prefixes say where
+    /// the subject comes from, not what it is, so leave them off the card.
     public var cardTitle: String {
-        guard name.hasPrefix("splat-"), name.count > 6 else { return displayName }
+        guard ["splat-", "simready-"].contains(where: { name.hasPrefix($0) && name.count > $0.count }) else { return displayName }
         return displayName.split(separator: " ").dropFirst().joined(separator: " ")
     }
 }

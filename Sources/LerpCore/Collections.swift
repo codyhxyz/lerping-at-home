@@ -156,6 +156,7 @@ public struct LerpCollection: Identifiable, Equatable, Sendable {
         ("Splats", .recommended, "Real places and objects, captured in 3D.", ["splat-castle"]),
         ("Simulations", .recommended, "Systems that grow, flow and settle.", ["ink-fluid"]),
         ("Abstract", .recommended, "Light, glass and moving form.", ["prism-caustics"]),
+        ("SimReady", .extra, "NVIDIA's robot-training objects, dropped, sorted and taken apart.", ["simready-spill"]),
         ("Fractals", .extra, "Endless detail, slowly explored.", ["mandelbulb"]),
         ("Gradients", .extra, "Slow washes of color.", ["mesh-gradient"]),
         ("Patterns", .extra, "Dots, waves and print textures.", ["halftone-cmyk"]),

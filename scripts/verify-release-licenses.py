@@ -30,6 +30,7 @@ RESTRICTED = re.compile(
     r"\bCC[- ]BY[- ]NC\b|\bnon[-\s]?commercial\b|\blicen[cs]e\s*[:=]\s*none\b|\bpublished with no licen[cs]e\b", re.I
 )
 SLUG = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*")
+SIMREADY_FILE = re.compile(r"[A-Za-z0-9_]+\.simr|[a-z]+\.simt|cast\.json|textures/[0-9a-f]{20}\.ltex")
 SPLAT_FILE = re.compile(r"(.+)\.(?:lsplat|path\.json)$", re.I)
 
 
@@ -82,6 +83,12 @@ class Policy:
             require(CAPTURE_LICENSES[license_name] in notice, f"NOTICE.txt: missing {license_name} license link")
             self.capture_ids.add(name)
         require(set(manifest["captures"]) == self.capture_ids, "release allowlist contains unknown capture IDs")
+
+        objects = read_json(ROOT / "Sources/SimReady/assets.json")
+        require(objects["license"] == "CC BY 4.0", f"SimReady: unreviewed license {objects['license']!r}")
+        for field in ("dataset", "author", "page"):
+            require(objects[field] in notice, f"NOTICE.txt: missing {field} for the SimReady objects")
+        self.objects = {name for group in objects["sets"].values() for name in group["assets"]}
 
         reviewed_shaders = {}
         for license_name, names in manifest["shaders_by_license"].items():
@@ -138,7 +145,7 @@ class Policy:
         require(bundle.name == SAVER and bundle.is_dir() and not bundle.is_symlink(), f"not a release bundle: {bundle}")
         resources = bundle / "Contents/Resources"
         require(resources.is_dir(), f"missing bundle resources: {resources}")
-        shaders, captures = set(), set()
+        shaders, captures, objects = set(), set(), set()
         for path in sorted(bundle.rglob("*")):
             require(not path.is_symlink(), f"unexpected symlink in release bundle: {path}")
             if path.is_dir():
@@ -158,14 +165,21 @@ class Policy:
                         and path.name == path.name.lower(), f"unexpected splat asset in release: {path}")
                 if path.suffix == ".lsplat":
                     captures.add(match[1])
+            elif resources / "SimReady" in path.parents:
+                inside = path.relative_to(resources / "SimReady").as_posix()
+                require(SIMREADY_FILE.fullmatch(inside), f"unexpected SimReady asset in release: {path}")
+                if path.suffix == ".simr":
+                    require(path.stem in self.objects, f"unlisted SimReady object in release: {path}")
+                    objects.add(path.stem)
             elif resources / "Thumbnails" in path.parents:
                 require(path.parent == resources / "Thumbnails"
                         and path.name.startswith(self.allowed_still_prefixes) and path.suffix == ".heic",
                         f"unexpected gallery still in release: {path}")
         require(shaders == self.shaders.keys(), f"{bundle.name}: missing shaders: {', '.join(sorted(self.shaders.keys() - shaders))}")
         require(captures == self.capture_ids, f"{bundle.name}: missing captures: {', '.join(sorted(self.capture_ids - captures))}")
+        require(objects == self.objects, f"{bundle.name}: missing SimReady objects: {', '.join(sorted(self.objects - objects))}")
         require((resources / "NOTICE.txt").read_bytes() == self.notice, f"{bundle.name}: staged NOTICE.txt is stale")
-        print(f"release licenses: {bundle.name}: {len(shaders)} shaders, {len(captures)} captures")
+        print(f"release licenses: {bundle.name}: {len(shaders)} shaders, {len(captures)} captures, {len(objects)} SimReady objects")
 
 
     def audit_app(self, app):
