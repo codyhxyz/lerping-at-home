@@ -683,6 +683,7 @@ test("the seed refuses what it cannot place and never uploads what is not ours",
   for (const shader of ["water", "splat-castle", "splat-sefer-torah"]) assert.equal(barred(shader), null);
   assert.equal(credit("splat-castle"), "Castle by ethan3111 (Ethan), CC BY 4.0");
   assert.equal(credit("splat-nuo-mask"), "Nuo mask by yichen1 (Yichen)");
+  assert.equal(credit("simready-spill"), "SimReady objects by NVIDIA, CC BY 4.0");
   assert.equal(credit("water"), "");
 });
 

@@ -1,5 +1,16 @@
 # Changelog
 
+## 0.2.0
+
+- **SimReady, a new collection.** Five screensavers made from the 3D objects NVIDIA builds to train robots:
+  - **Spill** pours out marbles, pastries, fruit or tools, then lets them float away.
+  - **Weightless** drifts through them.
+  - **Flat Lay** sets them out in rows.
+  - **Cube** is a Rubik's Cube that solves itself, or forty of them.
+  - **Engine** takes a V12 or a V8 apart.
+
+Needs macOS 14 or later and Apple silicon.
+
 ## 0.1.0
 
 The first download.

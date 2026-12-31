@@ -4,7 +4,7 @@
 
 - Screensaver, desktop canvas, and shader playground for macOS that renders procedural shaders and 3D Gaussian splats with Metal.
 - Shaders are single `.metal` files compiled at runtime via `MTLDevice.makeLibrary(source:)`.
-- 119 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
+- 124 built-in shaders in `Sources/Shaders/`: all 30 Paper Shaders looks ported to Metal, 25 photoreal Gaussian splat captures (`splat-*`, most with museum-style captions), `weather-window` (local daylight and Open-Meteo weather), `critter` (an island creature shaped by your day), `depth-window` (photos with head-tracked parallax), raymarched fractals (Mandelbulb, Mandelbox, Menger, Kleinian, quaternion Julia, Sierpinski), 4D slices, GPU simulations (reaction-diffusion, physarum, ink fluid, ferrofluid, frost, neural CA, sandpile, Game of Life), licensed Shadertoy / FragCoord / Vertex Shader Art ports, and originals. `NOTICE.txt` credits each one.
 - Collections of screensavers to browse, install, publish and vote on, in the app and at [lerping.codyh.xyz](https://lerping.codyh.xyz/) (a Cloudflare Worker with D1 and R2, in `platform/`)
 - Custom `.metal` files and portable `.lerplook` / `.lerpplaylist` / `.lerppiece` artifacts are supported without rebuilding the engine.
 - Builds with `swiftc` through a Makefile. The Xcode projects are for the iPad and iPhone app and for [Mac releases](#release-the-mac-app).
@@ -160,7 +160,7 @@ Xcode Cloud compiles a release from `project.yml`; this Mac signs, notarizes and
 1. Set `MARKETING_VERSION` in `project.yml`, run `make mac-project`, and add a section for it to `CHANGELOG.md`.
 2. If a shader, a capture, a 3D model or a notice changed, run `make mac-pack REMOTE=1`. It stages what Xcode Cloud cannot make, leaves out what `Packaging/release-allowlist.json` does not let a release carry, and pins every file in `Packaging/release-resources.sha256`. The cloud build stops if git has moved on from what was packed.
 3. Commit and push. Then `mac-ship ship` builds in the cloud, signs with Developer ID, notarizes, and publishes `LerpPlayground.dmg`.
-4. `python3 -I scripts/verify-release-licenses.py LerpPlayground.dmg` checks what the published DMG carries, and `scripts/release-source.sh v0.1.0` adds the AGPL Corresponding Source.
+4. `python3 -I scripts/verify-release-licenses.py LerpPlayground.dmg` checks what the published DMG carries, and `scripts/release-source.sh v0.2.0` adds the AGPL Corresponding Source.
 
 ## Live shader development
 

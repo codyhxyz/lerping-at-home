@@ -4,8 +4,8 @@ are not in git, and the stills, which need a GPU.
 
 Packs build/release, where `make mac-pack` stages it, and pins every hash in
 Packaging/release-resources.sha256. A capture is a file of its own, so a release
-that changes no capture uploads none; the rest is one tar, and the same files
-always make the same one. --remote uploads what the platform does not have yet.
+that changes no capture uploads none; the rest is tars, with the SimReady objects
+and their textures in their own, and the same files always make the same ones. --remote uploads what the platform does not have yet.
 --fetch is the other direction, for ci_scripts/ci_post_clone.sh, and stops if
 git has moved on from what was packed. Xcode Cloud runs that with the Python 3.9
 in Xcode.
@@ -21,9 +21,10 @@ import tarfile
 ROOT = Path(__file__).resolve().parent.parent
 STAGE = ROOT / "build/release"
 PINS = ROOT / "Packaging/release-resources.sha256"
-REST = "resources.tar"
 SITE = "https://lerping.codyh.xyz/release"
 RESOURCES = "Lerping@Home.saver/Contents/Resources"
+# A file goes in the first of these its path belongs to. R2 takes 300 MiB at a time.
+TARS = {"textures.tar": f"{RESOURCES}/SimReady/textures/", "simready.tar": f"{RESOURCES}/SimReady/", "resources.tar": ""}
 # What the pack holds a copy of, and where git has the original.
 IN_GIT = {f"{RESOURCES}/Shaders": "Sources/Shaders", f"{RESOURCES}/Critter": "Sources/Critter",
           f"{RESOURCES}/NOTICE.txt": "NOTICE.txt", f"{RESOURCES}/LICENSE": "LICENSE", "app/NOTICE.txt": "NOTICE.txt"}
@@ -49,14 +50,18 @@ def url(digest, name):
 
 
 def pack():
-    files = sorted(path for path in STAGE.rglob("*") if path.is_file() and path.name not in {".DS_Store", REST})
+    files = sorted(path for path in STAGE.rglob("*") if path.is_file() and path.name not in {".DS_Store", *TARS})
     captures = [path for path in files if path.suffix == ".lsplat"]
     assert captures, "build/release holds no captures: run `make mac-pack`"
-    with tarfile.open(STAGE / REST, "w", format=tarfile.USTAR_FORMAT) as tar:
-        for path in files:
-            if path not in captures:
-                tar.add(path, path.relative_to(STAGE).as_posix(), filter=plain)
-    pins = [(sha256(path), path.relative_to(STAGE).as_posix()) for path in [STAGE / REST, *captures]]
+    left = [path.relative_to(STAGE).as_posix() for path in files if path not in captures]
+    for name, prefix in TARS.items():
+        inside = [path for path in left if path.startswith(prefix)]
+        left = [path for path in left if not path.startswith(prefix)]
+        with tarfile.open(STAGE / name, "w", format=tarfile.USTAR_FORMAT) as tar:
+            for path in inside:
+                tar.add(STAGE / path, path, filter=plain)
+        assert (STAGE / name).stat().st_size < 300 << 20, f"{name} is over what R2 takes in one upload"
+    pins = [(sha256(path), path.relative_to(STAGE).as_posix()) for path in [*(STAGE / name for name in TARS), *captures]]
     PINS.write_text("".join(f"{digest}  {name}\n" for digest, name in pins))
     size = sum((STAGE / name).stat().st_size for _, name in pins)
     print(f"OK    {len(pins)} files, {size / 1e6:.0f} MB")
@@ -94,9 +99,10 @@ def main(mode):
     with ThreadPoolExecutor(4) as pool:
         if mode == "--fetch":
             list(pool.map(fetch, [line.split("  ", 1) for line in PINS.read_text().splitlines()]))
-            with tarfile.open(STAGE / REST) as tar:
-                tar.extractall(STAGE)
-            (STAGE / REST).unlink()
+            for name in TARS:
+                with tarfile.open(STAGE / name) as tar:
+                    tar.extractall(STAGE)
+                (STAGE / name).unlink()
             changed = list(stale())
             if changed:
                 sys.exit(f"error: changed since the resources were packed: {', '.join(changed)}. Run: make mac-pack REMOTE=1")

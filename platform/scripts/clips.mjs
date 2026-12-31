@@ -24,6 +24,7 @@ const CLIPS = {
   fractals: ["mandelbulb"],
   gradients: ["agate", "Malachite"],
   patterns: ["waves", "Tangled up"],
+  simready: ["simready-spill", "Bakery"],
 };
 
 const PLATFORM = fileURLToPath(new URL("..", import.meta.url));

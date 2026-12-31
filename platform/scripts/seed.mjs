@@ -34,6 +34,7 @@ function listingID(kind, id) {
 
 const readJSON = (path) => JSON.parse(readFileSync(fileURLToPath(new URL(path, import.meta.url)), "utf8"));
 const CAPTURES = readJSON("../../Sources/Splats/captures.json").captures;
+const OBJECTS = readJSON("../../Sources/SimReady/assets.json");
 const RELEASED = readJSON("../../Packaging/release-allowlist.json").captures;
 const source = (shader) => readFileSync(join(SHADERS, `${shader}.metal`), "utf8");
 const data = (shader) => source(shader).match(/^\s*\/\/\s*lerp-data:\s*(\S+)/m)?.[1].split(":") ?? [];
@@ -48,9 +49,10 @@ export function barred(shader) {
   return null;
 }
 
-/// Whose capture a splat is, which its license asks to be said beside it.
+/// Whose capture or objects a screensaver shows, which their license asks to be said beside it.
 export function credit(shader) {
   const [kind, , capture] = data(shader);
+  if (kind === "simready") return `SimReady objects by ${OBJECTS.author}, ${OBJECTS.license}`;
   if (kind !== "splat") return "";
   const { title, author, license } = CAPTURES[capture];
   return `${title} by ${author}${license === "none" ? "" : `, ${license}`}`;
