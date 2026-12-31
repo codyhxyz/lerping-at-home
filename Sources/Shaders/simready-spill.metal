@@ -11,7 +11,7 @@
 //
 // lerp-param: set        int 0 3        = 0     "Objects (marbles, bakery, orchard, workshop)"
 // lerp-param: speed      float 0.1 2    = 1     "Speed"
-// lerp-param: blur       float 0 40     = 14    "Lens blur"
+// lerp-param: blur       float 0 40     = 14    "Depth of field"
 // lerp-param: exposure   float 0.3 2    = 1     "Exposure"
 // lerp-param: rig        int 0 1        = 0     "Studio (0 bright, 1 dark)"
 // lerp-param: floor      color          = (0.86, 0.84, 0.81) "Floor"

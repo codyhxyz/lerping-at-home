@@ -424,15 +424,18 @@ private final class WeightlessScene: SimReadyScene {
                     let axis = simd_normalize(SIMD3(m.random(i, 50) - 0.5, m.random(i, 51) - 0.5, m.random(i, 52) - 0.5) + SIMD3(0.01, 0.02, 0.0))
                     let q = turn(m.random(i, 53) * 6.28 + m.time * (0.10 + 0.22 * m.random(i, 54)), axis)
                     let asset = chosen[pick]
-                    f.instances.append(SimReadyInstance(asset: asset, part: nil, model: move(p) * q * move(-cast.assets[asset].center)))
+                    f.instances.append(SimReadyInstance(asset: asset, part: nil, model: move(p) * q * move(-cast.assets[asset].center), layer: min(z, 3)))
                 }
             }
         }
+        // `slack` keeps each to its own cell, so no sheet reaches into the next.
+        // The far ones are all as soft as each other, and share one.
+        f.layers = 4
         let deep = nearest + Float(layers) * cell
         f.eye = SIMD3(cell * 0.25 * sin(m.time * 0.07), cell * 0.18 * sin(m.time * 0.053), 0)
         f.target = SIMD3(0, 0, -(nearest + cell * 1.4))
-        f.focus = nearest + cell * 1.2
-        f.blur = m.number("blur", 22)
+        f.focus = nearest + cell
+        f.blur = m.number("blur", 28)
         f.light = simd_normalize(SIMD3(-0.5, 0.9, 0.7))
         f.shadowCenter = SIMD3(0, 0, -deep * 0.5)
         f.shadowRadius = deep * 0.95

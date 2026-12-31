@@ -12,6 +12,7 @@ enum SimReadyMetal {
         float4 lens;     // focus, blur px, shadow radius, light width
         float4 sense;    // view, sweep position, near, far
         float4 room;     // ambient, rig, reflections
+        float4 layer;    // drawn in layers
     };
     struct Vertex { packed_float3 p; packed_short2 n; packed_float2 uv; ushort piece; ushort part; };
     struct Instance { float4x4 model, local; float4 extra; };
@@ -283,15 +284,19 @@ enum SimReadyMetal {
         float2 at = (pos.xy - 0.5) * 0.5;
         int2 base = int2(floor(at)), last = (int2(u.size.xy) - 1) / 2;
         float2 f = at - float2(base), sum = 0.0;
-        float weight = 0.0;
+        float weight = 0.0, nearest = 1e9;
+        // Its depth runs on in a line from here, however steep it stands.
+        float2 along = float2(dfdx(pos.z), dfdy(pos.z));
         for (int i = 0; i < 4; i++) {
             int2 o = int2(i & 1, i >> 1), cell = clamp(base + o, 0, last);
-            float off = abs(depth.read(uint2(cell) * 2) - pos.z) / pos.z;
+            float off = abs(depth.read(uint2(cell) * 2) - pos.z - dot(along, float2(cell * 2) + 0.5 - pos.xy)) / pos.z;
+            nearest = min(nearest, off);
             float2 side = mix(1.0 - f, f, float2(o));
             float w = (side.x * side.y + 0.02) / (1e-5 + off * off);
             sum += mask.read(uint2(cell)).xy * w; weight += w;
         }
-        return sum / weight;
+        // In a layer, a surface that something nearer hides has none of its own.
+        return u.layer.x > 0.0 ? mix(sum / weight, float2(1.0), smoothstep(0.1, 0.2, nearest)) : sum / weight;
     }
 
     struct Surface { float3 albedo; float roughness, metallic, f0; float3 n; float ao; };
@@ -326,7 +331,7 @@ enum SimReadyMetal {
         room = mix(room, u.floor.rgb / max(u.room.x, 0.05), below * 0.7 * u.floor.a);
         float3 r = reflect(-v, n);
         float3 seen = specular.sample(smooth, r, level(sqrt(saturate(s.roughness)) * sqrt(saturate(s.roughness)) * 6.0)).rgb;
-        if (u.floor.a > 0.0) seen = mix(seen, u.floor.rgb, smoothstep(0.1, -0.25, r.y) * 0.85);
+        if (u.floor.a > 0.0) seen = mix(seen, u.floor.rgb, smoothstep(0.1, -0.25, r.y) * 0.85 * u.floor.a);
         const float4 c0 = float4(-1.0, -0.0275, -0.572, 0.022), c1 = float4(1.0, 0.0425, 1.04, -0.04);
         float4 k = s.roughness * c0 + c1;
         float a004 = min(k.x * k.x, exp2(-9.28 * nv)) * k.x + k.y;
@@ -368,12 +373,9 @@ enum SimReadyMetal {
         return float4(c * 0.5, 0.0);
     }
 
-    fragment float4 simLightFragment(Out in [[stage_in]], bool front [[front_facing]],
-                                     constant Uniforms& u [[buffer(0)]], constant Object& o [[buffer(1)]],
-                                     texture2d<float> albedoMap [[texture(0)]], texture2d<float> normalMap [[texture(1)]],
-                                     texture2d<float> ormMap [[texture(2)]], texture2d<float> mask [[texture(3)]],
-                                     depth2d<float> depth [[texture(4)]],
-                                     texturecube<float> specular [[texture(5)]], texturecube<float> diffuse [[texture(6)]]) {
+    static float4 surfaced(Out in, bool front, constant Uniforms& u, constant Object& o,
+                           texture2d<float> albedoMap, texture2d<float> normalMap, texture2d<float> ormMap,
+                           texture2d<float> mask, depth2d<float> depth, texturecube<float> specular, texturecube<float> diffuse) {
         constexpr sampler maps(filter::linear, mip_filter::linear, address::repeat, max_anisotropy(8));
         Surface s;
         float3 v = normalize(u.eye.xyz - in.world);
@@ -402,6 +404,14 @@ enum SimReadyMetal {
         float3 color = lit(s, in.world, maskAt(in.position, mask, depth, u), u, specular, diffuse);
         return sensed(color, in, s.n, u);
     }
+    fragment float4 simLightFragment(Out in [[stage_in]], bool front [[front_facing]],
+                                     constant Uniforms& u [[buffer(0)]], constant Object& o [[buffer(1)]],
+                                     texture2d<float> albedoMap [[texture(0)]], texture2d<float> normalMap [[texture(1)]],
+                                     texture2d<float> ormMap [[texture(2)]], texture2d<float> mask [[texture(3)]],
+                                     depth2d<float> depth [[texture(4)]],
+                                     texturecube<float> specular [[texture(5)]], texturecube<float> diffuse [[texture(6)]]) {
+        return surfaced(in, front, u, o, albedoMap, normalMap, ormMap, mask, depth, specular, diffuse);
+    }
 
     fragment float4 simFloorFragment(Out in [[stage_in]], constant Uniforms& u [[buffer(0)]],
                                      texture2d<float> mask [[texture(3)]], depth2d<float> depth [[texture(4)]],
@@ -412,6 +422,8 @@ enum SimReadyMetal {
         float3 color = lit(s, in.world, maskAt(in.position, mask, depth, u), u, specular, diffuse);
         float far = distance(in.world.xz, u.target.xz);
         color = mix(color, u.background.rgb, smoothstep(u.numbers.y, u.numbers.z, far));
+        // It goes as the camera comes down to it, and is not there from below.
+        color = mix(u.background.rgb, color, u.floor.a);
         return sensed(color, in, s.n, u);
     }
 
@@ -478,6 +490,114 @@ enum SimReadyMetal {
         }
         sum = mix(sum / max(weight, 1e-4), over / max(cover, 1e-4), saturate(cover));
         to.write(float4(sum.rgb, saturate(cover)), cell);
+    }
+
+    // ---- depth of field, a layer at a time ------------------------------------
+
+    // Things in the air are drawn in sheets, the farthest first, each on nothing.
+    // A sheet spreads by its own distance from what is in focus and is laid over
+    // those behind it, so what is out of focus lets through what it is in front
+    // of, and what is sharp keeps its edge.
+    struct Sheet { float4 color [[color(0)]]; float2 circle [[color(1)]]; };
+    fragment Sheet simSheetFragment(Out in [[stage_in]], bool front [[front_facing]],
+                                    constant Uniforms& u [[buffer(0)]], constant Object& o [[buffer(1)]],
+                                    texture2d<float> albedoMap [[texture(0)]], texture2d<float> normalMap [[texture(1)]],
+                                    texture2d<float> ormMap [[texture(2)]], texture2d<float> mask [[texture(3)]],
+                                    depth2d<float> depth [[texture(4)]],
+                                    texturecube<float> specular [[texture(5)]], texturecube<float> diffuse [[texture(6)]]) {
+        float c = abs(circle(in.position.z, u));
+        return { surfaced(in, front, u, o, albedoMap, normalMap, ormMap, mask, depth, specular, diffuse), float2(c, 0.0) };
+    }
+
+    // Light let out of the curve it was resolved through, still times its cover.
+    static float4 spread(float4 c) {
+        if (c.a <= 1e-4) return float4(0.0);
+        float3 plain = c.rgb / c.a;
+        return float4(plain / max(1.0 - max(plain.r, max(plain.g, plain.b)), 0.004) * c.a, c.a);
+    }
+
+    // The widest circle in each tile of eight pixels.
+    kernel void simReach(texture2d<float> circles [[texture(0)]], texture2d<float> sheet [[texture(1)]],
+                         texture2d<float, access::write> to [[texture(2)]], uint2 cell [[thread_position_in_grid]]) {
+        uint2 last = uint2(circles.get_width(), circles.get_height()) - 1;
+        float most = 0.0;
+        for (uint y = 0; y < 8; y += 2) for (uint x = 0; x < 8; x += 2) {
+            uint2 at = min(cell * 8 + uint2(x, y), last);
+            float a = sheet.read(at).a;
+            if (a > 0.01) most = max(most, circles.read(at).x / a);
+        }
+        to.write(float4(most), cell);
+    }
+
+    // The widest that gets as far as this tile.
+    kernel void simWiden(constant Uniforms& u [[buffer(0)]], texture2d<float> from [[texture(0)]],
+                         texture2d<float, access::write> to [[texture(1)]], uint2 cell [[thread_position_in_grid]]) {
+        int most = int(ceil(u.lens.y * 1.5 / 8.0));
+        int2 end = int2(from.get_width(), from.get_height()) - 1;
+        float wide = 0.0;
+        for (int y = -most; y <= most; y++) for (int x = -most; x <= most; x++) {
+            int2 at = int2(cell) + int2(x, y);
+            if (any(at < 0) || any(at > end)) continue;
+            float c = from.read(uint2(at)).x;
+            if (c > length(max(abs(float2(x, y)) - 1.0, 0.0)) * 8.0) wide = max(wide, c);
+        }
+        to.write(float4(wide), cell);
+    }
+
+    kernel void simSpread(constant Uniforms& u [[buffer(0)]], texture2d<float> sheet [[texture(0)]],
+                          texture2d<float> circles [[texture(1)]], texture2d<float> reach [[texture(2)]],
+                          texture2d<float, access::write> to [[texture(3)]], texture2d<float, access::write> how [[texture(4)]],
+                          uint2 cell [[thread_position_in_grid]]) {
+        constexpr sampler smooth(filter::linear, mip_filter::linear, address::clamp_to_edge);
+        float2 px = float2(cell * 2) + 0.5;
+        float wide = reach.read(min(uint2(px / 8.0), uint2(reach.get_width(), reach.get_height()) - 1)).x;
+        if (wide < 0.6) { to.write(float4(0.0), cell); how.write(float4(0.0), cell); return; }
+        const int taps = 48;
+        float spin = noise(float2(cell)) * 6.2831853;
+        float detail = clamp(log2(wide / 5.0), 0.0, 3.0);
+        // The edge of a disc is two pixels wide, and adds a fifth of one to its area.
+        float each = (wide + 1.0) * (wide + 1.0) / float(taps);
+        float4 sum = 0.0;
+        float circle = 0.0, weight = 0.0;
+        for (int i = 0; i < taps; i++) {
+            float r = sqrt((float(i) + 0.5) / float(taps)) * (wide + 1.0), a = float(i) * 2.39996323 + spin;
+            float2 uv = (px + float2(cos(a), sin(a)) * r) / u.size.xy;
+            float4 light = sheet.sample(smooth, uv, level(detail));
+            if (light.a <= 1e-3) continue;
+            float c = max(circles.sample(smooth, uv, level(detail)).x / light.a, 1.0);
+            // Every sample is a disc of light as wide as its circle, and as thin as it is wide.
+            float w = smoothstep(c + 1.0, c - 1.0, r) * each / (c * c + 0.2);
+            sum += spread(light) * w;
+            circle += c * light.a * w; weight += light.a * w;
+        }
+        // How far what is here has spread, which runs on smoothly where `wide` jumps.
+        how.write(float4(circle / max(weight, 1e-4)), cell);
+        // More than all of it is a circle that changes across the disc.
+        to.write(sum / max(1.0, sum.a), cell);
+    }
+
+    // A sheet over what is behind it: sharp as it was drawn, or spread.
+    kernel void simLay(constant Uniforms& u [[buffer(0)]], constant bool& first [[buffer(1)]],
+                       texture2d<float> sheet [[texture(0)]], texture2d<float> soft [[texture(1)]],
+                       texture2d<float> how [[texture(2)]], texture2d<float, access::read> behind [[texture(3)]],
+                       texture2d<float, access::write> to [[texture(4)]], uint2 id [[thread_position_in_grid]]) {
+        constexpr sampler smooth(filter::linear, address::clamp_to_edge);
+        float3 back = first ? u.background.rgb : behind.read(id).rgb;
+        float2 uv = (float2(id) + 0.5) / u.size.xy, texel = 1.0 / float2(soft.get_width(), soft.get_height());
+        float wide = how.sample(smooth, uv).x;
+        float k = smoothstep(0.7, 1.8, wide);
+        float4 over = spread(sheet.read(id));
+        if (k > 0.0) {
+            // The tent takes out the pattern the samples were turned by.
+            float4 sum = soft.sample(smooth, uv) * 4.0;
+            float2 step = texel * clamp(wide * 0.2, 0.75, 1.5);
+            for (int i = 0; i < 4; i++) {
+                float2 side = float2(i & 1 ? 1.0 : -1.0, i & 2 ? 1.0 : -1.0);
+                sum += soft.sample(smooth, uv + side * step) + soft.sample(smooth, uv + (i & 1 ? float2(side.y, 0.0) : float2(0.0, side.y)) * step * 1.4) * 2.0;
+            }
+            over = mix(over, sum / 16.0, k);
+        }
+        to.write(float4(over.rgb + back * (1.0 - over.a), 1.0), id);
     }
 
     // The sharp picture where it is sharp, the blurred one where it is not.

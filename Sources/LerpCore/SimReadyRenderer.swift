@@ -13,6 +13,8 @@ struct SimReadyInstance {
     var local = matrix_identity_float4x4
     /// 0 whole … 1 every loose piece pulled clear of the rest.
     var explode: Float = 0
+    /// Which of the frame's `layers` it is in, 0 nearest.
+    var layer = 0
 }
 
 /// Everything the renderer draws a frame from. A scene is a function from
@@ -27,6 +29,10 @@ struct SimReadyFrame {
     /// Distance in focus, and how many pixels of a 1000-pixel-high picture
     /// something infinitely far behind it blurs to.
     var focus: Float = 2, blur: Float = 0
+    /// For things in the air, how many sheets they hang in, none reaching into
+    /// the next: each is then put out of focus by itself and laid over those
+    /// behind it. 0 for a picture blurred in one piece, floor and all.
+    var layers = 0
 
     /// Towards the key light, its light, and how wide it is (tangent of half its angle).
     var light = simd_normalize(SIMD3<Float>(-0.45, 1, 0.35))
@@ -63,6 +69,8 @@ final class SimReadyRenderer {
     private var width = 0, height = 0
     private var depth, normals, mask, maskScratch, resolved, soft, output, shadow: MTLTexture?
     private var multisampleColor, multisampleDepth: MTLTexture?
+    /// Only for a frame in layers.
+    private var multisampleCircle, circles, widest, reach, spreadBy, under: MTLTexture?
     private var instances: LerpBufferRing?
     private var instanceRoom = 0
 
@@ -88,6 +96,7 @@ final class SimReadyRenderer {
         var lens = SIMD4<Float>()       // focus, blur px, shadow radius, light width
         var sense = SIMD4<Float>()      // view, sweep position, near depth, far depth
         var room = SIMD4<Float>()       // ambient, rig, reflections, 0
+        var layer = SIMD4<Float>()      // drawn in layers, 0, 0, 0
     }
 
     struct Object {
@@ -107,12 +116,15 @@ final class SimReadyRenderer {
               let multisampleColor, let multisampleDepth else { return nil }
 
         var u = uniforms(frame, mode: mode)
+        // A sensor has no lens.
+        let layers = u.lens.y > 0.5 && mode.x < 0.5 ? frame.layers : 0
+        u.layer.x = Float(layers)
 
         // Instances sorted into runs one draw call can cover.
-        struct Run { var asset: Int; var part: Int?; var first: Int; var count: Int }
+        struct Run { var layer: Int; var asset: Int; var part: Int?; var first: Int; var count: Int }
         let order = frame.instances.indices.sorted {
             let a = frame.instances[$0], b = frame.instances[$1]
-            return (a.asset, a.part ?? -1, $0) < (b.asset, b.part ?? -1, $1)
+            return (a.layer, a.asset, a.part ?? -1, $0) < (b.layer, b.asset, b.part ?? -1, $1)
         }
         let room = max(1, order.count)
         if instances == nil || instanceRoom < room {
@@ -126,17 +138,17 @@ final class SimReadyRenderer {
             let it = frame.instances[i]
             let hue = (Float(it.asset) * 0.61803399 + Float(it.part ?? 0) * 0.27).truncatingRemainder(dividingBy: 1)
             slots[slot] = Instance(model: it.model, local: it.local, extra: SIMD4(it.explode, hue, 0, 0))
-            if let last = runs.last, last.asset == it.asset, last.part == it.part {
+            if let last = runs.last, last.layer == it.layer, last.asset == it.asset, last.part == it.part {
                 runs[runs.count - 1].count += 1
             } else {
-                runs.append(Run(asset: it.asset, part: it.part, first: slot, count: 1))
+                runs.append(Run(layer: it.layer, asset: it.asset, part: it.part, first: slot, count: 1))
             }
         }
 
-        func drawObjects(_ e: MTLRenderCommandEncoder, shaded: Bool) {
+        func drawObjects(_ e: MTLRenderCommandEncoder, shaded: Bool, layer: Int? = nil) {
             e.setVertexBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
             e.setVertexBuffer(buffer, offset: 0, index: 1)
-            for run in runs {
+            for run in runs where layer == nil || run.layer == layer {
                 let asset = cast.assets[run.asset]
                 e.setVertexBuffer(asset.vertices, offset: 0, index: 2)
                 e.setVertexBuffer(asset.pieces, offset: 0, index: 3)
@@ -188,7 +200,7 @@ final class SimReadyRenderer {
         p.setDepthStencilState(pipes.greater)
         p.setRenderPipelineState(pipes.depth)
         drawObjects(p, shaded: false)
-        if frame.floor != nil {
+        if u.floor.w > 0 {
             p.setRenderPipelineState(pipes.floorDepth)
             p.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
@@ -212,6 +224,9 @@ final class SimReadyRenderer {
         c.endEncoding()
 
         let rig = pipes.rigs[min(max(frame.rig, 0), pipes.rigs.count - 1)]
+        if layers > 0 {
+            return lay(layers, u, rig: rig, into: commands) { drawObjects($0, shaded: true, layer: $1) }
+        }
         let main = MTLRenderPassDescriptor()
         main.colorAttachments[0].texture = multisampleColor
         main.colorAttachments[0].resolveTexture = resolved
@@ -229,7 +244,7 @@ final class SimReadyRenderer {
         m.setFragmentTexture(rig.specular, index: 5); m.setFragmentTexture(rig.diffuse, index: 6)
         m.setRenderPipelineState(pipes.light)
         drawObjects(m, shaded: true)
-        if frame.floor != nil {
+        if u.floor.w > 0 {
             m.setRenderPipelineState(pipes.floor)
             m.drawPrimitives(type: .triangleStrip, vertexStart: 0, vertexCount: 4)
         }
@@ -238,7 +253,6 @@ final class SimReadyRenderer {
         m.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         m.endEncoding()
 
-        // A sensor has no lens.
         var blurred = u.lens.y > 0.5 && mode.x < 0.5
         if blurred, let blit = commands.makeBlitCommandEncoder() {
             blit.generateMipmaps(for: resolved)
@@ -258,6 +272,63 @@ final class SimReadyRenderer {
         l.dispatchThreads(MTLSize(width: width, height: height, depth: 1), threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
         l.endEncoding()
         return output
+    }
+
+    /// The frame a sheet at a time, the farthest first: drawn on nothing, put
+    /// out of focus by its own distance, and laid over those behind it.
+    private func lay(_ layers: Int, _ given: Uniforms, rig: Rig, into commands: MTLCommandBuffer,
+                     draw: (MTLRenderCommandEncoder, Int) -> Void) -> MTLTexture? {
+        guard makeRoomForLayers(), let mask, let depth, let resolved, let soft, var to = output, let multisampleColor, let multisampleDepth,
+              let multisampleCircle, let circles, let widest, let reach, let spreadBy, var from = under else { return nil }
+        var u = given
+        for layer in (0..<layers).reversed() {
+            let pass = MTLRenderPassDescriptor()
+            for (slot, many, one) in [(0, multisampleColor, resolved), (1, multisampleCircle, circles)] {
+                let c = pass.colorAttachments[slot]!
+                c.texture = many
+                c.resolveTexture = one
+                c.loadAction = .clear
+                c.clearColor = MTLClearColor(red: 0, green: 0, blue: 0, alpha: 0)
+                c.storeAction = .multisampleResolve
+            }
+            pass.depthAttachment.texture = multisampleDepth
+            pass.depthAttachment.loadAction = .clear
+            pass.depthAttachment.storeAction = .dontCare
+            pass.depthAttachment.clearDepth = 0
+            guard let m = commands.makeRenderCommandEncoder(descriptor: pass) else { return nil }
+            m.label = "simready sheet"
+            m.setDepthStencilState(pipes.greater)
+            m.setFragmentBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
+            m.setFragmentTexture(mask, index: 3); m.setFragmentTexture(depth, index: 4)
+            m.setFragmentTexture(rig.specular, index: 5); m.setFragmentTexture(rig.diffuse, index: 6)
+            m.setRenderPipelineState(pipes.sheet)
+            draw(m, layer)
+            m.endEncoding()
+
+            guard let blit = commands.makeBlitCommandEncoder() else { return nil }
+            blit.generateMipmaps(for: resolved)
+            blit.generateMipmaps(for: circles)
+            blit.endEncoding()
+
+            guard let c = commands.makeComputeCommandEncoder() else { return nil }
+            c.label = "simready depth of field"
+            func run(_ pipe: MTLComputePipelineState, _ textures: [MTLTexture], over size: MTLTexture) {
+                c.setComputePipelineState(pipe)
+                c.setTextures(textures, range: 0..<textures.count)
+                c.dispatchThreads(MTLSize(width: size.width, height: size.height, depth: 1),
+                                  threadsPerThreadgroup: MTLSize(width: 8, height: 8, depth: 1))
+            }
+            var first = layer == layers - 1
+            c.setBytes(&u, length: MemoryLayout<Uniforms>.stride, index: 0)
+            c.setBytes(&first, length: 1, index: 1)
+            run(pipes.reach, [circles, resolved, widest], over: widest)
+            run(pipes.widen, [widest, reach], over: reach)
+            run(pipes.spread, [resolved, circles, reach, soft, spreadBy], over: soft)
+            run(pipes.lay, [resolved, soft, spreadBy, from, to], over: to)
+            c.endEncoding()
+            swap(&from, &to)
+        }
+        return from
     }
 
     private func uniforms(_ f: SimReadyFrame, mode: SIMD2<Float>) -> Uniforms {
@@ -284,7 +355,8 @@ final class SimReadyRenderer {
         u.eye = SIMD4(f.eye, 1)
         u.light = SIMD4(L, 0)
         u.lightColor = SIMD4(f.lightColor, 0)
-        u.floor = SIMD4(f.floor ?? .zero, f.floor == nil ? 0 : 1)
+        let standing = f.eye.y / max(1e-4, simd_length(f.eye - f.target)) / 0.16
+        u.floor = SIMD4(f.floor ?? .zero, f.floor == nil ? 0 : min(max(standing, 0), 1))
         u.background = SIMD4(f.background, 1)
         u.target = SIMD4(f.target, 0)
         u.size = SIMD4(w, h, focal, n)
@@ -322,13 +394,32 @@ final class SimReadyRenderer {
         return output != nil && multisampleColor != nil && multisampleDepth != nil && shadow != nil
     }
 
+    private func makeRoomForLayers() -> Bool {
+        if under?.width == width, under?.height == height { return true }
+        func make(_ format: MTLPixelFormat, _ usage: MTLTextureUsage, w: Int, h: Int, samples: Int = 1, levels: Int = 1) -> MTLTexture? {
+            let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: format, width: w, height: h, mipmapped: false)
+            d.usage = usage
+            d.storageMode = samples > 1 ? .memoryless : .private
+            if samples > 1 { d.textureType = .type2DMultisample; d.sampleCount = samples }
+            d.mipmapLevelCount = levels
+            return device.makeTexture(descriptor: d)
+        }
+        multisampleCircle = make(.r16Float, .renderTarget, w: width, h: height, samples: 4)
+        circles = make(.r16Float, [.renderTarget, .shaderRead], w: width, h: height, levels: 4)
+        widest = make(.r16Float, [.shaderRead, .shaderWrite], w: (width + 7) / 8, h: (height + 7) / 8)
+        reach = make(.r16Float, [.shaderRead, .shaderWrite], w: (width + 7) / 8, h: (height + 7) / 8)
+        spreadBy = make(.r16Float, [.shaderRead, .shaderWrite], w: (width + 1) / 2, h: (height + 1) / 2)
+        under = make(.rgba16Float, [.shaderRead, .shaderWrite], w: width, h: height)
+        return multisampleCircle != nil && circles != nil && widest != nil && reach != nil && spreadBy != nil && under != nil
+    }
+
     // MARK: - Pipelines
 
     struct Rig { let specular: MTLTexture; let diffuse: MTLTexture }
 
     final class Pipelines {
-        let shadow, depth, floorDepth, light, floor, backdrop: MTLRenderPipelineState
-        let occlude, soften, lens, finish: MTLComputePipelineState
+        let shadow, depth, floorDepth, light, floor, backdrop, sheet: MTLRenderPipelineState
+        let occlude, soften, lens, finish, reach, widen, spread, lay: MTLComputePipelineState
         let less, greater, backdropDepth: MTLDepthStencilState
         let white: MTLTexture
         let rigs: [Rig]
@@ -355,12 +446,14 @@ final class SimReadyRenderer {
                 guard let f = library.makeFunction(name: name) else { throw LerpSimReady.Broken("no \(name)") }
                 return f
             }
-            func render(_ vertex: String, _ fragment: String?, _ color: MTLPixelFormat?, samples: Int = 1) throws -> MTLRenderPipelineState {
+            func render(_ vertex: String, _ fragment: String?, _ color: MTLPixelFormat?, _ second: MTLPixelFormat? = nil,
+                        samples: Int = 1) throws -> MTLRenderPipelineState {
                 let d = MTLRenderPipelineDescriptor()
                 d.label = "simready \(vertex)"
                 d.vertexFunction = try function(vertex)
                 d.fragmentFunction = try fragment.map(function)
                 if let color { d.colorAttachments[0].pixelFormat = color }
+                if let second { d.colorAttachments[1].pixelFormat = second }
                 d.depthAttachmentPixelFormat = .depth32Float
                 d.rasterSampleCount = samples
                 return try device.makeRenderPipelineState(descriptor: d)
@@ -374,10 +467,15 @@ final class SimReadyRenderer {
             light = try render("simVertex", "simLightFragment", .rgba16Float, samples: 4)
             floor = try render("simFloorVertex", "simFloorFragment", .rgba16Float, samples: 4)
             backdrop = try render("simBackdropVertex", "simBackdropFragment", .rgba16Float, samples: 4)
+            sheet = try render("simVertex", "simSheetFragment", .rgba16Float, .r16Float, samples: 4)
             occlude = try compute("simOcclude")
             soften = try compute("simSoften")
             lens = try compute("simLens")
             finish = try compute("simFinish")
+            reach = try compute("simReach")
+            widen = try compute("simWiden")
+            spread = try compute("simSpread")
+            lay = try compute("simLay")
             func state(_ how: MTLCompareFunction, write: Bool) throws -> MTLDepthStencilState {
                 let d = MTLDepthStencilDescriptor()
                 d.depthCompareFunction = how

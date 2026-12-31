@@ -14,7 +14,7 @@
 // lerp-param: orbit      float 20 300   = 80    "Orbit (s)"
 // lerp-param: revs       float 0 5      = 1     "Pulley speed"
 // lerp-param: speed      float 0.1 3    = 1     "Speed"
-// lerp-param: blur       float 0 40     = 8     "Lens blur"
+// lerp-param: blur       float 0 40     = 8     "Depth of field"
 // lerp-param: exposure   float 0.3 2    = 1     "Exposure"
 // lerp-param: rig        int 0 1        = 1     "Studio (0 bright, 1 dark)"
 // lerp-param: background color          = (0.05, 0.055, 0.065) "Background"
